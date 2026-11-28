@@ -15,6 +15,21 @@ const GATEWAY='projects/jscc-dev/locations/europe-west1/services/jscc-ops-gatewa
 const WORKER='projects/jscc-dev/locations/europe-west1/jobs/jscc-diagnostics-dev';
 const ROOT='europe-west1-docker.pkg.dev/jscc-shared/jscc-ops/';
 
+// Forward only fixed, bounded capacity counters, not raw subprocess output.
+export function projectCapacityReport(value) {
+  if(value?.event!=='maintenance_capacity')return null;
+  const valid=x=>x&&Number.isInteger(x.count)&&x.count>=0&&x.count<=1500&&typeof x.complete==='boolean'&&
+    !(x.complete&&x.count>=1500);
+  if(!valid(value.operations)||!valid(value.dispatch))return null;
+  const operations={count:value.operations.count,complete:value.operations.complete};
+  const dispatch={count:value.dispatch.count,complete:value.dispatch.complete};
+  const max=Math.max(operations.count,dispatch.count);
+  const level=max>=1500?'BLOCKED':max>=1000?'OWNER_REVIEW':
+    operations.complete&&dispatch.complete?'NORMAL':'INCOMPLETE';
+  if(value.level!==level)return null;
+  return {event:'maintenance_capacity',operations,dispatch,level};
+}
+
 export function openOperatorSession() {
   const child=spawn('python3',[SCRIPT],{stdio:['pipe','pipe','ignore']});
   const lines=createInterface({input:child.stdout,crlfDelay:Infinity});
@@ -32,6 +47,12 @@ export function openOperatorSession() {
     const p=pending;pending=null;
     try{
       const result=JSON.parse(line);
+      if(p.method==='freeze'&&Array.isArray(result.capacity_reports)&&result.capacity_reports.length<=2){
+        for(const value of result.capacity_reports){
+          const report=projectCapacityReport(value);
+          if(report)console.log(JSON.stringify(report));
+        }
+      }
       if(result.ok!==true)throw new Error('operator_step_blocked');
       p.resolve(result.result);
     }catch{p.reject(new Error('operator_step_blocked'));}
@@ -40,7 +61,7 @@ export function openOperatorSession() {
     call(method,...args){
       if(closed||pending)return Promise.reject(new Error('operator_session_unavailable'));
       return new Promise((resolve,reject)=>{
-        pending={resolve,reject};
+        pending={resolve,reject,method};
         child.stdin.write(JSON.stringify({method,args})+'\n');
       });
     },
