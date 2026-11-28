@@ -145,7 +145,8 @@ def ready(resource, name):
 class PairOperator:
     def __init__(self, api, runner=subprocess.run, health_reader=None):
         self.api = api
-        self.guard = MaintenanceGuard(api)
+        self.capacity_reports = []
+        self.guard = MaintenanceGuard(api, capacity_reporter=self.capacity_reports.append)
         self.runner = runner
         self.health_reader = health_reader or self.health
         self.old = None
@@ -520,6 +521,9 @@ def serve():
     methods = {"capture", "freeze", "deploy_worker", "deploy_gateway", "rollback_gateway",
                "rollback_worker", "verify_pair", "release", "observe_recovery"}
     for line in sys.stdin:
+        method = None
+        if operator is not None:
+            operator.capacity_reports.clear()
         try:
             request = json.loads(line)
             method = request["method"]
@@ -554,6 +558,8 @@ def serve():
         except Exception:
             # No raw exception, CLI output, environment, or credential crosses the RPC.
             reply = {"ok": False, "error": "operator_step_blocked"}
+        if method == "freeze" and operator is not None:
+            reply["capacity_reports"] = operator.capacity_reports
         print(json.dumps(reply), flush=True)
 
 
