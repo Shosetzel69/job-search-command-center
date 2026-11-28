@@ -164,6 +164,36 @@ class MaintenanceTests(unittest.TestCase):
         self.guard.release_after_verified(lambda: True)
         self.assertEqual(self.api.lease["state"], "RELEASED")
 
+    def test_capacity_reports_complete_warning_and_partial_block(self):
+        reports = []
+        self.guard.capacity_reporter = reports.append
+        def populate(count):
+            self.api.records["operations/"] = [
+                (f"operations/op-{i}.json", {"operation_id": f"op-{i}", "operation_state": "SUCCEEDED",
+                  "finished_at": "done", "execution_name": f"ex-{i}"}) for i in range(count)]
+            self.api.records["dispatch/"] = [
+                (f"dispatch/ex-{i}.json", {"operation_id": f"op-{i}", "execution_name": f"ex-{i}"})
+                for i in range(count)]
+        for count, level in ((999, "NORMAL"), (1000, "OWNER_REVIEW"), (1499, "OWNER_REVIEW")):
+            populate(count)
+            self.guard.inspect()
+            self.assertEqual(reports[-1], {"event": "maintenance_capacity", "level": level,
+                "operations": {"count": count, "complete": True},
+                "dispatch": {"count": count, "complete": True}})
+        populate(1500)
+        with self.assertRaisesRegex(guard.Blocked, "maintenance_capacity_reached"):
+            self.guard.inspect()
+        self.assertEqual(reports[-1], {"event": "maintenance_capacity", "level": "BLOCKED",
+            "operations": {"count": 1500, "complete": False},
+            "dispatch": {"count": 0, "complete": False}})
+        populate(1)
+        self.api.records["operations/"][0][1]["operation_state"] = "RUNNING"
+        with self.assertRaisesRegex(guard.Blocked, "unresolved_operation"):
+            self.guard.inspect()
+        self.assertEqual(reports[-1]["level"], "INCOMPLETE")
+        self.assertEqual(reports[-1]["operations"], {"count": 1, "complete": False})
+        self.assertEqual(self.api.writes, [])
+
     def test_policy_drift_does_not_prevent_owned_verified_release(self):
         self.guard.freeze(self.guard.inspect())
         self.api.lifecycle = {"rule": [{"action": {"type": "Delete"},

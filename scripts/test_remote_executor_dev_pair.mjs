@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runApprovedPair,inspectPairAdmission,observePairRecovery} from './gcp/remote_executor_dev_pair.mjs';
+import {runApprovedPair,inspectPairAdmission,observePairRecovery,projectCapacityReport} from './gcp/remote_executor_dev_pair.mjs';
 import {evidenceDigest,operatorPairStore,pairOperationIdentity,pinnedPairAdmission} from './gcp/remote_executor_dev_admission.mjs';
 
 const old={source_sha:'a'.repeat(40),gateway_digest:'sha256:'+'b'.repeat(64),
@@ -252,4 +252,16 @@ test('operator activation is a separately pinned target in the existing pair app
   const bad=structuredClone(bundle);mutation(bad);
   assert.throws(()=>pinnedPairAdmission(bad,evidenceDigest(bad),()=>NOW),/activation_binding_denied/);
  }
+});
+
+test('capacity RPC projects only bounded counters and derives warning and incomplete levels',()=>{
+ const base={event:'maintenance_capacity',operations:{count:1000,complete:true,secret:'do-not-log'},
+  dispatch:{count:5,complete:true},level:'OWNER_REVIEW',raw:'do-not-log'};
+ assert.deepEqual(projectCapacityReport(base),{event:'maintenance_capacity',operations:{count:1000,complete:true},
+  dispatch:{count:5,complete:true},level:'OWNER_REVIEW'});
+ assert.equal(projectCapacityReport({...base,level:'NORMAL'}),null);
+ assert.equal(projectCapacityReport({...base,operations:{count:1501,complete:false}}),null);
+ assert.equal(projectCapacityReport({...base,operations:{count:1500,complete:true}}),null);
+ assert.equal(projectCapacityReport({...base,operations:{count:1500,complete:false},level:'BLOCKED'}).level,'BLOCKED');
+ assert.equal(projectCapacityReport({...base,operations:{count:0,complete:false},dispatch:{count:0,complete:false},level:'INCOMPLETE'}).level,'INCOMPLETE');
 });
