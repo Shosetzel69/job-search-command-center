@@ -206,7 +206,6 @@ def assert_drained(api, *, admission=False, reporter=emit_capacity_report):
             require(isinstance(execution, str) and name == f"dispatch/{execution}.json"
                     and record is not None and record.get("execution_name") == execution,
                     "unresolved_dispatch")
-    
         counts["dispatch"]["complete"] = True
     finally:
         if admission:
