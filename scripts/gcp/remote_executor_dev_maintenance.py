@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 import uuid
 from urllib.error import HTTPError
@@ -27,6 +28,7 @@ JOBS = ("jscc-search-dev", "jscc-diagnostics-dev")
 TERMINAL = {"SUCCEEDED", "FAILED", "REJECTED"}
 MAX_PAGES_PER_COLLECTION = 20
 MAINTENANCE_CAPACITY_TRIGGER = 1500
+MAINTENANCE_CAPACITY_WARNING = 1000
 # Compatible with the existing gateway's numeric expiry comparison.
 # Explicit release only; the scoped lifecycle excludes the lease.
 MAINTENANCE_EXPIRY = 9007199254740991
@@ -161,32 +163,54 @@ def protected_snapshot(api):
                         "job_template": job["template"]})
 
 
-def assert_drained(api, *, admission=False):
-    for name in JOBS:
-        job = api.job(name)
-        require(job.get("name") == f"projects/{PROJECT}/locations/{REGION}/jobs/{name}"
-                and job.get("reconciling", False) is False, "job_reconciling_or_invalid")
-        for execution in api.executions(name):
-            require(isinstance(execution, dict) and isinstance(execution.get("completionTime"), str)
-                    and bool(execution["completionTime"]), "unfinished_execution")
-    operations = {}
-    for count, (name, record) in enumerate(api.objects("operations/"), 1):
-        require(not admission or count < MAINTENANCE_CAPACITY_TRIGGER,
-                "maintenance_capacity_reached")
-        operation_id = record.get("operation_id")
-        require(isinstance(operation_id, str) and name == f"operations/{operation_id}.json"
-                and operation_id not in operations, "invalid_operation_record")
-        require(record.get("operation_state") in TERMINAL and record.get("finished_at"),
-                "unresolved_operation")
-        operations[operation_id] = record
-    for count, (name, dispatch) in enumerate(api.objects("dispatch/"), 1):
-        require(not admission or count < MAINTENANCE_CAPACITY_TRIGGER,
-                "maintenance_capacity_reached")
-        execution = dispatch.get("execution_name")
-        record = operations.get(dispatch.get("operation_id"))
-        require(isinstance(execution, str) and name == f"dispatch/{execution}.json"
-                and record is not None and record.get("execution_name") == execution,
-                "unresolved_dispatch")
+def capacity_report(counts):
+    maximum = max(item["count"] for item in counts.values())
+    level = ("BLOCKED" if maximum >= MAINTENANCE_CAPACITY_TRIGGER else
+             "OWNER_REVIEW" if maximum >= MAINTENANCE_CAPACITY_WARNING else
+             "NORMAL" if all(item["complete"] for item in counts.values()) else "INCOMPLETE")
+    return {"event": "maintenance_capacity", **counts, "level": level}
+
+
+def emit_capacity_report(report):
+    print(json.dumps(report, separators=(",", ":")), file=sys.stderr, flush=True)
+
+
+def assert_drained(api, *, admission=False, reporter=emit_capacity_report):
+    counts = {name: {"count": 0, "complete": False} for name in ("operations", "dispatch")}
+    try:
+        for name in JOBS:
+            job = api.job(name)
+            require(job.get("name") == f"projects/{PROJECT}/locations/{REGION}/jobs/{name}"
+                    and job.get("reconciling", False) is False, "job_reconciling_or_invalid")
+            for execution in api.executions(name):
+                require(isinstance(execution, dict) and isinstance(execution.get("completionTime"), str)
+                        and bool(execution["completionTime"]), "unfinished_execution")
+        operations = {}
+        for count, (name, record) in enumerate(api.objects("operations/"), 1):
+            counts["operations"]["count"] = count
+            require(not admission or count < MAINTENANCE_CAPACITY_TRIGGER,
+                    "maintenance_capacity_reached")
+            operation_id = record.get("operation_id")
+            require(isinstance(operation_id, str) and name == f"operations/{operation_id}.json"
+                    and operation_id not in operations, "invalid_operation_record")
+            require(record.get("operation_state") in TERMINAL and record.get("finished_at"),
+                    "unresolved_operation")
+            operations[operation_id] = record
+        counts["operations"]["complete"] = True
+        for count, (name, dispatch) in enumerate(api.objects("dispatch/"), 1):
+            counts["dispatch"]["count"] = count
+            require(not admission or count < MAINTENANCE_CAPACITY_TRIGGER,
+                    "maintenance_capacity_reached")
+            execution = dispatch.get("execution_name")
+            record = operations.get(dispatch.get("operation_id"))
+            require(isinstance(execution, str) and name == f"dispatch/{execution}.json"
+                    and record is not None and record.get("execution_name") == execution,
+                    "unresolved_dispatch")
+    
+        counts["dispatch"]["complete"] = True
+    finally:
+        if admission:
+            reporter(capacity_report(counts))
 
 
 def assert_available(record):
@@ -239,8 +263,9 @@ def assert_scoped_lifecycle(api):
 class MaintenanceGuard:
     """Adapter for existing R6 freeze/unfreeze callbacks; no deploy authority."""
 
-    def __init__(self, api):
+    def __init__(self, api, capacity_reporter=emit_capacity_report):
         self.api = api
+        self.capacity_reporter = capacity_reporter
         self.operation_id = None
         self.generation = None
         self.baseline = None
@@ -248,7 +273,7 @@ class MaintenanceGuard:
     def inspect(self):
         assert_scoped_lifecycle(self.api)
         before = protected_snapshot(self.api)
-        assert_drained(self.api, admission=True)
+        assert_drained(self.api, admission=True, reporter=self.capacity_reporter)
         record, _ = self.api.read_lease()
         assert_available(record)
         require(protected_snapshot(self.api) == before, "protected_state_drift")
