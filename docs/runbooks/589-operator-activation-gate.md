@@ -147,10 +147,17 @@ blocks. Owned compensation/release remains independent of lifecycle drift.
 R709-F01: new maintenance admission blocks at 1,500 or more objects in either
 existing operations/ or dispatch/ collection, counted in the existing drain.
 The hard pagination ceiling remains unchanged. No threshold override, archive,
-object deletion or new storage mechanism is authorized. Before activation,
-owner selects and independent reviewer accepts a capacity procedure; no age
-cleanup of durable records and no rollback to the unconditional lifecycle.
-See #589 evidence 7243440790 and 7245237305.
+object deletion or new storage mechanism is authorized. Per owner decision
+7245571543, the existing admission drain reports both counts with completeness
+flags; incomplete counts are lower bounds, not inventory totals. No extra reads.
+The private CLI reports to stderr; the pair RPC forwards only bounded counters
+as structured Operator logs. At >=1,000 in either collection (`OWNER_REVIEW`),
+owner reviews retention/cost and records a decision on #589. At >=1,500
+(`BLOCKED`), keep admission denied until a separately approved, independently
+reviewed reduction option exists. No automatic cleanup or override. Include
+retained-object GET/list costs in activation cost admission (F716-2). Before
+activation, independently accept this procedure and prove report visibility.
+See #589 evidence 7243440790, 7245237305 and 7245571543.
 
 ## Review and release boundary
 
