@@ -52,6 +52,29 @@ function testContract(registry,createEngine,createGitHubAdapter){
  ok(gh.adapt({S02:target},{...rd,pull_request:{...pr,user:{login:"reviewer"}}}).length===0,"self review");
  ok(c(ev({S02:target},gh.adapt({S02:target},rd)),"S02").status==="UNKNOWN","review not scope");
  ok(c(ev({S16:{...daily,period:"2026-11-28"}},[e("S16","snapshot_freshness",{...daily,period:"2026-11-28"})]),"S16").status==="UNKNOWN","wrong period");
+ // A PASS across mixed candidates, attempts, PRs or artifacts is never a valid delivery verdict.
+ function delivery(action,modify=(c,t)=>t,omit=[]){
+  const targets={},evidence=[];
+  for(const r of registry.filter(x=>x.cadence===action&&!omit.includes(x.control_id))){
+   const t=modify(r,{...target,resource:"jscc-command-api-dev",digest:"sha256:"+"a".repeat(64),revision:"jscc-command-api-dev-00001-abc"});
+   targets[r.control_id]=t;
+   for(const p of r.predicates)evidence.push(e(r.control_id,p,t));
+  }
+  return ev(targets,evidence,action);
+ }
+ ok(delivery("pre-merge").action_status==="PASS","single exact operation");
+ ok(delivery("pre-merge",(c,t)=>c.control_id==="S02"?{...t,sha:"b".repeat(40)}:t).action_status==="BLOCKED","mixed SHA");
+ ok(delivery("pre-merge",(c,t)=>c.control_id==="S02"?{...t,attempt:2}:t).action_status==="BLOCKED","mixed attempt");
+ ok(delivery("pre-merge",(c,t)=>c.control_id==="S02"?{...t,pr:4}:t).action_status==="BLOCKED","mixed PR");
+ ok(delivery("pre-merge",undefined,["S05"]).action_status==="PASS","unselected advisory not applicable");
+ ok(delivery("pre-merge",undefined,["S02"]).action_status==="BLOCKED","missing critical not optional");
+ ok(delivery("pre-deploy",(c,t)=>c.control_id==="S10"?{...t,digest:"sha256:"+"b".repeat(64)}:t).action_status==="BLOCKED","mixed deploy digest");
+ ok(delivery("pre-deploy",(c,{digest,...t})=>t).action_status==="BLOCKED","missing deploy digest");
+ ok(delivery("pre-deploy").action_status==="PASS","exact deploy digest");
+ ok(delivery("post-deploy",(c,t)=>c.control_id==="S15"?{...t,revision:"jscc-command-api-dev-00002-abc"}:t).action_status==="BLOCKED","mixed revisions");
+ ok(delivery("post-deploy").action_status==="PASS","exact post deploy operation");
+ ok(Number.isNaN(eng.time("2026-02-30T01:00:00Z")),"invalid calendar date");
+ ok(one([e("S01","ci_required_checks",target,"PASS",{reason:"MISSING"})])==="UNKNOWN","contradictory PASS reason");
  return n;
 }
 test('PS1/PS2 contract and adapter',()=>{console.log('assertions='+testContract(registry,createEngine,createGitHubAdapter));});

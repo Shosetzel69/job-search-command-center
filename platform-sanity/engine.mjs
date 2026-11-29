@@ -6,7 +6,11 @@ export function createEngine(registry){
  const deliver=c=>c.startsWith("pre-")||c==="post-deploy";
  const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
  const keys=(x,ks)=>obj(x)&&Object.keys(x).every(k=>ks.includes(k));
- const time=x=>typeof x==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(x)&&Number.isFinite(Date.parse(x))?Date.parse(x):NaN;
+ function time(x){
+  if(typeof x!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(x))return NaN;
+  const n=Date.parse(x),normalized=x.replace(/(?:\.(\d{1,3}))?Z$/,(_,f)=>"."+(f??"").padEnd(3,"0")+"Z");
+  return Number.isFinite(n)&&new Date(n).toISOString()===normalized?n:NaN;
+ }
  const safeRef=x=>typeof x==="string"&&/^https:\/\/github\.com\/Shosetzel69\/(?:job-search-command-center|job-search-discovery)\/(?:actions\/runs\/[1-9]\d*(?:\/(?:job|artifacts)\/[1-9]\d*)?|(?:issues|pull)\/[1-9]\d*(?:#(?:issuecomment|pullrequestreview)-[1-9]\d*)?|commit\/[0-9a-f]{40})$/.test(x);
  const period=(c,t)=>{const d=new Date(t),y=d.getUTCFullYear(),m=d.getUTCMonth()+1;if(c==="daily")return d.toISOString().slice(0,10);if(c==="monthly")return `${y}-${String(m).padStart(2,"0")}`;if(c==="quarterly")return `${y}-Q${Math.ceil(m/3)}`;const thu=new Date(Date.UTC(y,d.getUTCMonth(),d.getUTCDate()));thu.setUTCDate(thu.getUTCDate()+4-(thu.getUTCDay()||7));const yy=thu.getUTCFullYear(),w=Math.ceil(((thu-Date.UTC(yy,0,1))/DAY+1)/7);return `${yy}-W${String(w).padStart(2,"0")}`;};
  function targetOk(t,c){
@@ -32,7 +36,7 @@ export function createEngine(registry){
  }
  const reasons=["MISSING","EXPIRED","FORBIDDEN","NOT_FOUND","TIMEOUT","TRUNCATED","SKIPPED","CANCELLED","INCOMPLETE","MISMATCH","OBSERVED_DEVIATION"];
  function validEvidence(e){
-  return keys(e,["control_id","predicate","target","observed_at","outcome","source","refs","reason"])&&["PASS","FAIL","WARN","UNAVAILABLE"].includes(e.outcome)&&["github-export","operator-attestation"].includes(e.source)&&Array.isArray(e.refs)&&e.refs.length>0&&e.refs.length<=24&&e.refs.every(safeRef)&&(e.reason===undefined||reasons.includes(e.reason));
+  return keys(e,["control_id","predicate","target","observed_at","outcome","source","refs","reason"])&&["PASS","FAIL","WARN","UNAVAILABLE"].includes(e.outcome)&&["github-export","operator-attestation"].includes(e.source)&&Array.isArray(e.refs)&&e.refs.length>0&&e.refs.length<=24&&e.refs.every(safeRef)&&(e.reason===undefined||(e.outcome!=="PASS"&&reasons.includes(e.reason)));
  }
  function evaluate(input){
   if(!keys(input,["scope","action","evaluated_at","targets","evidence"])||input.scope!=="DEV"||!actions.includes(input.action)||!Number.isFinite(time(input.evaluated_at))||!obj(input.targets)||!Array.isArray(input.evidence)||input.evidence.length>4096)throw Error("INVALID_DEV_INPUT");
@@ -64,9 +68,19 @@ export function createEngine(registry){
    const at=valid.length?Math.min(...valid.map(e=>time(e.observed_at))):null;
    return {control_id:c.control_id,contract_version:"1.0",scope:"DEV",cadence:c.cadence,target,observed_at:at===null?null:new Date(at).toISOString(),period:target?.period??null,evaluated_at:input.evaluated_at,status,reason_code,evidence_refs:[...new Set(valid.flatMap(e=>e.refs))].sort(),evidence_age:at===null?null:now-at,owner_role:c.owner_role,issue_ref:c.issue_ref,blocking_scope:c.blocking_scope,next_action:status==="PASS"?"NONE":active?"REVIEW_EXISTING_EVIDENCE":"NO_APPLICABLE_TARGET",cost_incremental:"UNKNOWN",applicable:active,missing_predicates:missing,failed_predicates:fail,warning_predicates:warn,evidence_gaps:[...gaps].sort()};
   });
+  // A delivery verdict must refer to one operation, not a collection of individually valid candidates.
+  const selected=controls.filter(c=>c.cadence===input.action&&c.applicable);
+  if(["pre-merge","pre-build","pre-deploy","post-deploy"].includes(input.action)){
+   const fields=["sha","attempt",...(input.action==="pre-merge"?["pr"]:[]),...(["pre-deploy","post-deploy"].includes(input.action)?["digest"]:[]),...(input.action==="post-deploy"?["revision","resource"]:[])];
+   const mismatch=fields.some(k=>new Set(selected.filter(c=>c.target?.[k]!==undefined).map(c=>String(c.target[k]))).size>1);
+   const missingIdentity=selected.some(c=>c.target&&fields.some(k=>!c.target[k]));
+   if(mismatch||missingIdentity){
+    for(const c of selected){c.status="BLOCKED";c.reason_code=mismatch?"DELIVERY_TARGET_MISMATCH":"DELIVERY_IDENTITY_INCOMPLETE";c.next_action="REVIEW_EXISTING_EVIDENCE";}
+   }
+  }
   const counts=Object.fromEntries(states.map(s=>[s,controls.filter(c=>c.status===s).length]));
   const status=states.find(s=>controls.some(c=>c.applicable&&c.status===s))??"UNKNOWN";
-  const relevant=controls.filter(c=>c.blocking_scope===input.action||c.cadence===input.action);
+  const relevant=controls.filter(c=>c.applicable&&(c.blocking_scope===input.action||c.cadence===input.action));
   const action_status=input.action==="observe"?"UNKNOWN":states.find(s=>relevant.some(c=>c.status===s))??"UNKNOWN";
   return {contract_version:"1.0",scope:"DEV",mode:"SHADOW_ADVISORY",evaluated_at:input.evaluated_at,action:input.action,status,action_status,counts,controls};
  }
