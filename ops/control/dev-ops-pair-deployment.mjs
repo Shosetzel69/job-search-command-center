@@ -163,6 +163,7 @@ export async function executeApprovedDevOpsPair(plan,{
     // A remote call may have mutated its resource before throwing. Always
     // attempt rollback of BOTH elements after entering the mutation phase.
     const errors=[];
+    const rollbackAttempted=frozen;
     if(frozen) {
       try {
         await rollbackGateway({
@@ -192,7 +193,7 @@ export async function executeApprovedDevOpsPair(plan,{
     return Object.freeze({
       state:errors.length?'ROLLBACK_BLOCKED':'ROLLED_BACK',
       environment:'dev',source_sha:plan.source_sha,
-      pair_verified:false,rollback_attempted:frozen||done.length>0,
+      pair_verified:false,rollback_attempted:rollbackAttempted,
       manual_intervention_required:errors.length>0,
       coarse_error:errors.length?'rollback_incomplete':'deployment_failed',
       rollback_errors:errors,
