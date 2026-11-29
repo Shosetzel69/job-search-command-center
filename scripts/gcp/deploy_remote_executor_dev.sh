@@ -34,6 +34,19 @@ gcloud run jobs describe jscc-diagnostics-dev \
   --region="$REGION" \
   --impersonate-service-account="$DEPLOYER" >/dev/null
 
+# Resolve the existing DEV-only Workspace Manager before any workload mutation.
+# The gateway's set-env-vars replaces its entire plain environment; include the
+# manager binding explicitly so a legacy release cannot silently disable it.
+DEV_WORKSPACE_MANAGER_URL="$(gcloud run services describe jscc-dev-workspace-manager \
+  --project="$PROJECT" \
+  --region="$REGION" \
+  --impersonate-service-account="$DEPLOYER" \
+  --format='value(status.url)')"
+[[ "$DEV_WORKSPACE_MANAGER_URL" =~ ^https://jscc-dev-workspace-manager-[a-z0-9-]+[.]run[.]app$ ]] || {
+  echo "DEV Workspace Manager URL missing or invalid; refusing legacy deployment" >&2
+  exit 3
+}
+
 # The old set-env-vars route cannot preserve activated operator bindings.
 # Observe desired and effective revision before either workload is mutated.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,6 +76,6 @@ gcloud run deploy jscc-ops-gateway-dev \
   --concurrency=20 \
   --timeout=60 \
   --remove-secrets=OAUTH_CLIENT_SIGNING_KEY \
-  --set-env-vars="GCP_PROJECT=$PROJECT,GCP_REGION=$REGION,OPS_BUCKET=$OPS_BUCKET,GCP_RUNTIME_BUCKET=$RUNTIME_BUCKET,SOURCE_SHA=$SOURCE_SHA,GATEWAY_IMAGE_DIGEST=$GATEWAY_DIGEST,WORKER_IMAGE_DIGEST=$WORKER_DIGEST,DIAGNOSTICS_JOB=jscc-diagnostics-dev,LEGACY_CHATGPT_CLIENT_ID=$LEGACY_CHATGPT_CLIENT_ID"
+  --set-env-vars="GCP_PROJECT=$PROJECT,GCP_REGION=$REGION,OPS_BUCKET=$OPS_BUCKET,GCP_RUNTIME_BUCKET=$RUNTIME_BUCKET,SOURCE_SHA=$SOURCE_SHA,GATEWAY_IMAGE_DIGEST=$GATEWAY_DIGEST,WORKER_IMAGE_DIGEST=$WORKER_DIGEST,DIAGNOSTICS_JOB=jscc-diagnostics-dev,DEV_WORKSPACE_MANAGER_URL=$DEV_WORKSPACE_MANAGER_URL,LEGACY_CHATGPT_CLIENT_ID=$LEGACY_CHATGPT_CLIENT_ID"
 
 echo "Remote Executor DEV updated through dedicated deployer identity."
