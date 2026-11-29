@@ -57,6 +57,13 @@ test('legacy deploy resolves fixed DEV manager before writes and includes its bi
   assert.ok(!out.calls[job].includes('DEV_WORKSPACE_MANAGER_URL='));
 });
 
+test('legacy regional a.run.app manager URL is accepted',()=>{
+  const url='https://jscc-dev-workspace-manager-fixture-ew.a.run.app';
+  const out=runFixture(url);
+  assert.equal(out.status,0,out.stderr);
+  assert.ok(out.calls.some(x=>x.startsWith('run deploy jscc-ops-gateway-dev ')&&x.includes('DEV_WORKSPACE_MANAGER_URL='+url+',')));
+});
+
 test('missing or noncanonical manager URL blocks all workload mutations',()=>{
   for(const url of ['', 'http://jscc-dev-workspace-manager-fixture.run.app',
     'https://other-service-fixture.run.app','https://jscc-dev-workspace-manager-fixture.run.app.evil.example',
