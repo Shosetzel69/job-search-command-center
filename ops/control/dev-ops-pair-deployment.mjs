@@ -119,7 +119,6 @@ export async function executeApprovedDevOpsPair(plan,{
   if(live.gateway_image!==plan.previous.gateway_image ||
      live.worker_image!==plan.previous.worker_image)
     throw new Error('deployment_state_drift');
-  const done=[];
   let frozen=false,freezeAttempted=false,unfreezeAttempted=false;
   try {
     freezeAttempted=true;
@@ -130,13 +129,11 @@ export async function executeApprovedDevOpsPair(plan,{
       image:plan.next.worker_image,source_sha:plan.source_sha,
       service_account:'jscc-diagnostics-dev@jscc-dev.iam.gserviceaccount.com',
     });
-    done.push('worker');
     await deployGateway({
       resource:'projects/jscc-dev/locations/europe-west1/services/'+GATEWAY,
       image:plan.next.gateway_image,source_sha:plan.source_sha,
       service_account:'jscc-ops-gateway-dev@jscc-dev.iam.gserviceaccount.com',
     });
-    done.push('gateway');
     const verified=await verifyPair(plan);
     checkProof(verified,'DEPLOYED_PAIR',plan);
     if(verified.gateway_image!==plan.next.gateway_image ||
