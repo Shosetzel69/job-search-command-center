@@ -42,7 +42,7 @@ DEV_WORKSPACE_MANAGER_URL="$(gcloud run services describe jscc-dev-workspace-man
   --region="$REGION" \
   --impersonate-service-account="$DEPLOYER" \
   --format='value(status.url)')"
-[[ "$DEV_WORKSPACE_MANAGER_URL" =~ ^https://jscc-dev-workspace-manager-[a-z0-9-]+[.]run[.]app$ ]] || {
+[[ "$DEV_WORKSPACE_MANAGER_URL" =~ ^https://jscc-dev-workspace-manager-[a-z0-9-]+([.]a)?[.]run[.]app$ ]] || {
   echo "DEV Workspace Manager URL missing or invalid; refusing legacy deployment" >&2
   exit 3
 }
