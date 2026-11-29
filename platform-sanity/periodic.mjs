@@ -44,8 +44,12 @@ export function collectPeriodic(input){
   evidence.push({control_id:d.control_id,predicate:d.predicate,target:targets[d.control_id],observed_at:d.observed_at,outcome:'UNAVAILABLE',source:'operator-attestation',refs:d.refs,reason:'INCOMPLETE'});
  }
  if(input.chat_snapshot!==undefined){
-  const es=createGitHubAdapter(engine).adapt(targets,{scope:'DEV',evaluated_at:input.evaluated_at,chat_snapshot:input.chat_snapshot});evidence.push(...es);
-  if(es.length)diagnostics.push({control_id:'S16',predicate:'snapshot_freshness',scope:'DEV',resource:resource.S16,period:w.daily.period,observed_at:es[0].observed_at,refs:es[0].refs,disposition:'ADMITTED',reason:null});
+  const es=createGitHubAdapter(engine).adapt(targets,{scope:'DEV',evaluated_at:input.evaluated_at,chat_snapshot:input.chat_snapshot});
+  if(es.length){
+   const at=engine.time(es[0].observed_at),reason=at>now?'INVALID_OR_FUTURE_TIME':at<engine.time(w.daily.window_start)?'STALE':null;
+   if(!reason)evidence.push(...es);
+   diagnostics.push({control_id:'S16',predicate:'snapshot_freshness',scope:'DEV',resource:resource.S16,period:w.daily.period,observed_at:es[0].observed_at,refs:es[0].refs,disposition:reason?'UNAVAILABLE':'ADMITTED',reason});
+  }
   else diagnostics.push({control_id:'S16',predicate:'snapshot_freshness',scope:'DEV',resource:resource.S16,period:w.daily.period,observed_at:null,refs:[],disposition:'UNAVAILABLE',reason:'SNAPSHOT_UNVERIFIED_OR_EXPIRED'});
  }
  // Historical finding references are context, never converted to observations or current verdicts.
