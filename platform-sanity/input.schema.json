@@ -1,0 +1,216 @@
+{
+  "title": "Platform Sanity DEV shadow input",
+  "type": "object",
+  "required": [
+    "scope",
+    "action",
+    "evaluated_at",
+    "targets",
+    "evidence"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "scope": {
+      "const": "DEV"
+    },
+    "action": {
+      "enum": [
+        "observe",
+        "pre-merge",
+        "pre-build",
+        "pre-deploy",
+        "post-deploy",
+        "pilot",
+        "pre-destructive"
+      ]
+    },
+    "evaluated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "targets": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08",
+          "S09",
+          "S10",
+          "S11",
+          "S12",
+          "S13",
+          "S14",
+          "S15",
+          "S16",
+          "S17",
+          "S18",
+          "S19",
+          "S20",
+          "S21",
+          "S22",
+          "S23",
+          "S24",
+          "S25",
+          "S26",
+          "S27",
+          "S28",
+          "S29",
+          "S30",
+          "S31",
+          "S32"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/target"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "github": {
+      "type": "object",
+      "description": "Optional existing GitHub export, see README; structural validation in adapter."
+    }
+  },
+  "$defs": {
+    "target": {
+      "type": "object",
+      "required": [
+        "scope",
+        "resource"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "const": "DEV"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "attempt": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "pr": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "revision": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "period": {
+          "type": "string"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "control_id",
+        "predicate",
+        "target",
+        "observed_at",
+        "outcome",
+        "source",
+        "refs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "control_id": {
+          "enum": [
+            "S01",
+            "S02",
+            "S03",
+            "S04",
+            "S05",
+            "S06",
+            "S07",
+            "S08",
+            "S09",
+            "S10",
+            "S11",
+            "S12",
+            "S13",
+            "S14",
+            "S15",
+            "S16",
+            "S17",
+            "S18",
+            "S19",
+            "S20",
+            "S21",
+            "S22",
+            "S23",
+            "S24",
+            "S25",
+            "S26",
+            "S27",
+            "S28",
+            "S29",
+            "S30",
+            "S31",
+            "S32"
+          ]
+        },
+        "predicate": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "WARN",
+            "UNAVAILABLE"
+          ]
+        },
+        "source": {
+          "enum": [
+            "github-export",
+            "operator-attestation"
+          ]
+        },
+        "refs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
