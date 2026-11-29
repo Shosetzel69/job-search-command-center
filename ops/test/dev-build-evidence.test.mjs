@@ -73,5 +73,27 @@ test('ops delivery binds the original build to exact artifact and pair evidence 
  const drift=await observeOpsDelivery(request,{...options,observePair:async()=>({operation_id:key,state:'SUCCEEDED',
   live_pair:'MIXED_OR_DRIFT',protected_match:false,lease_state:'OWNED_RELEASED'})});
  assert.equal(drift.ops_delivery.disposition,'RECOVERY_REQUIRED');
+ put(pairRef,'deploy_ops_pair',pairBundle,{state:'ROLLED_BACK',controller_operation_id:key});
+ const rollbackJournal={...journal,record:{...journal.record,state:'ROLLED_BACK',history:
+  ['freeze','rollback_gateway','rollback_worker','verify_previous','release'].map(step=>({step,outcome:'CONFIRMED'}))}};
+ const rollbackLive={operation_id:key,state:'ROLLED_BACK',live_pair:'PREVIOUS_PAIR',
+  protected_match:true,lease_state:'OWNED_RELEASED'};
+ const rollbackOptions={...options,readPair:async()=>rollbackJournal,observePair:async()=>rollbackLive};
+ const restored=await observeOpsDelivery(request,rollbackOptions);
+ assert.equal(restored.ops_delivery.disposition,'ROLLBACK_VERIFIED');
+ assert.equal(restored.ops_delivery.automatic_retry,false);
+ assert.equal(restored.ops_delivery.acceptance,'PENDING');
+ assert.deepEqual(projectOperatorResult(req,{generation:'1',data:{...req,...restored}}).ops_delivery,restored.ops_delivery);
+ for(const invalid of [{protected_match:false},{lease_state:'OWNED_ACTIVE'},{live_pair:'MIXED_OR_DRIFT'}]){
+  const unresolved=await observeOpsDelivery(request,{...rollbackOptions,
+   observePair:async()=>({...rollbackLive,...invalid})});
+  assert.equal(unresolved.ops_delivery.disposition,'RECOVERY_REQUIRED');
+ }
+ const missingVerification={...rollbackJournal,record:{...rollbackJournal.record,
+  history:rollbackJournal.record.history.filter(e=>e.step!=='verify_previous')}};
+ const unverified=await observeOpsDelivery(request,{...rollbackOptions,readPair:async()=>missingVerification});
+ assert.equal(unverified.ops_delivery.disposition,'RECOVERY_REQUIRED');
+ assert.throws(()=>projectOperatorResult(req,{generation:'1',data:{...req,...restored,
+  ops_delivery:{...restored.ops_delivery,protected_match:false}}}),/rollback_evidence_invalid/);
  await assert.rejects(()=>observeOpsDelivery({...request,environment:'test'},options));
 });
