@@ -626,6 +626,27 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
     // T-B01-c: the in-flight reader may observe the complete N snapshot or
     // the incomplete N+1 snapshot, never mixed page/count generations.
     // An independent subsequent request MUST observe N+1 and reject N's cursor.
+    // #659: compare the full raw listing snapshot to the previous deployed SQL
+    // on the same tenant and anchor, including pending, watermark, totals,
+    // selected posting, payload, evaluation and every returned field.
+    const {baselineListingQuery}=await import('./fixtures/listing-cef4804e.mjs');
+    const {buildGlobalListingQuery,normalizeGlobalQuery,readEvaluationBasisTx}=await import('../src/multiuser-repository.js');
+    const assertListingParity=async()=>withTenantTransaction(user,async tx=>{
+      const basis=await readEvaluationBasisTx(tx,jobNomenclatures);
+      for(const sort of ['fit','title','country','work_mode','publication','retrieve']){
+        for(const dir of ['asc','desc']){
+          const spec=normalizeGlobalQuery({sort,dir,limit:20,q:'R6SORT'});
+          const before=baselineListingQuery(tx.tenantId,basis,spec,matrixNow);
+          const after=buildGlobalListingQuery(tx.tenantId,basis,spec,matrixNow);
+          assert.deepEqual(after.params,before.params);
+          const expected=(await tx.query(before.sql,before.params)).rows;
+          const actual=(await tx.query(after.sql,after.params)).rows;
+          assert.deepEqual(actual,expected,'#659 raw parity '+sort+' '+dir);
+        }
+      }
+    },{env,db:runtimeDb});
+    await assertListingParity();
+    console.log('P659_LISTING_BASELINE_EXACT_PARITY=PASS');
     const beforeRetrieve=await listGlobalProfileJobs(user,jobNomenclatures,{sort:'fit',dir:'desc',limit:20,q:'R6SORT'},env,{db:runtimeDb,now:matrixNow});
     assert.equal(beforeRetrieve.count_status,'EXACT');assert.equal(beforeRetrieve.totals.all,65);
     assert.ok(beforeRetrieve.next_cursor);
@@ -658,6 +679,8 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
     }
     const freshN1=await listGlobalProfileJobs(user,jobNomenclatures,{sort:'fit',dir:'desc',limit:20,q:'R6SORT'},env,{db:runtimeDb,now:matrixNow});
     assert.equal(freshN1.count_status,'INCOMPLETE');assert.equal(freshN1.pending,1);
+    await assertListingParity();
+    console.log('P659_LISTING_BASELINE_PROVISIONAL_PARITY=PASS');
     assert.equal(freshN1.totals,null);assert.ok(!freshN1.jobs.some(job=>job.id===matrixIds[0]));
     await assert.rejects(listGlobalProfileJobs(user,jobNomenclatures,{sort:'fit',dir:'desc',limit:20,q:'R6SORT',cursor:beforeRetrieve.next_cursor},env,{db:runtimeDb,now:matrixNow}),/STALE_CURSOR/);
     const afterRetrieve=await advanceProfileEvaluation(user,jobNomenclatures,env,{db:runtimeDb,now:matrixNow});
