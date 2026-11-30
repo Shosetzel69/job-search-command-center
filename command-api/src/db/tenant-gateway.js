@@ -1,5 +1,6 @@
 import { getPool, withTransaction } from './pool.js';
 import { devPurgeActive } from '../runtime-gcp.js';
+import { devProductRuntime } from '../dev-installation.js';
 
 import { PERSONAL_TABLES } from './personal-table-registry.js';
 export { PERSONAL_TABLES };
@@ -242,7 +243,7 @@ export async function lockActiveEvaluationProfile(tx) {
   return String(locked.rows[0].search_profile_id);
 }
 export async function guardDevProjectionWrite(tx, env) {
-  if (env.APP_ENV!=='dev' || env.GCP_PROJECT_ID!=='jscc-dev' || env.JSCC_RUNTIME_BACKEND!=='gcp') return;
+  if (!devProductRuntime(env)) return;
   const profileId=await lockActiveEvaluationProfile(tx);
   if (await devPurgeActive(env)) throw httpError('DEV DB Purge in progress',409);
   return profileId;
