@@ -71,8 +71,16 @@ test('static frontend leaves canonical multiuser endpoints to Command API', () =
 });
 
 test('R6 evaluation requests carry the bounded scan cursor without altering profile or search',()=>{
-  assert.match(main,/scanCursor=result\.scan_cursor\?\?null/);
-  assert.match(main,/scan_cursor='\+encodeURIComponent\(scanCursor\)/);
-  assert.match(main,/if\(result\.status==='INVALIDATED'\)scanCursor=null/);
-  assert.match(main,/await loadJobsPage\(auth\.token,savedCriteria,filtersRef\.current\)/);
+  const start=main.indexOf("const path='/me/evaluation/advance'");
+  const end=main.indexOf('timer=setTimeout(step,150);return',start);
+  assert.ok(start>=0&&end>start,'evaluation polling effect must exist');
+  const effect=main.slice(start,end);
+  assert.match(effect,/scan_cursor='\+encodeURIComponent\(state\.cursor\)/);
+  assert.match(effect,/commandApi\(path,auth\.token,\{method:'POST',signal:controller\.signal\}\)/);
+  assert.match(effect,/evaluationPollTransition\(state,result\);state=next\.state/);
+  assert.match(effect,/if\(!isCurrent\(\)\)return/);
+  assert.match(effect,/await loadJobsPage\(auth\.token,savedCriteria,filtersRef\.current,\{generation\}\)/);
+  assert.match(effect,/page\?\.order_status==='GLOBAL'&&page\.count_status==='EXACT'&&page\.pending===0/);
+  assert.match(effect,/timer=setTimeout\(step,next\.delay\)/);
+  assert.doesNotMatch(effect,/\/me\/(?:refresh|preferences)|\/admin\/refresh/);
 });
