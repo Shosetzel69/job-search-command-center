@@ -20,7 +20,7 @@ import { crossTenantNomenclatureReferenceCount } from './db/cross-tenant-referen
 import { FIT_ALGORITHM_VERSION, evaluateSharedJob, materializeCachedJob } from './profile-evaluation.js';
 import { userRefreshScopes } from './retrieve-scope.js';
 import { performance } from 'node:perf_hooks';
-import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
+import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_ROW_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
 import { devPurgeActive, readFailedRunCompletion } from './runtime-gcp.js';
 import { measureNileSql } from './performance-telemetry.js';
 
@@ -2080,7 +2080,137 @@ export function encodeGlobalCursor(c){return Buffer.from(JSON.stringify({v:3,...
 export function buildGlobalListingQuery(tenant,basis,spec,anchor){
   const p=[tenant,anchor,basis.search_profile_id,basis.preference_digest,FIT_ALGORITHM_VERSION,
     basis.profile_version,JSON.stringify(basis.personal),JSON.stringify(basis.policy)];
-  const add=v=>{p.push(v);return '$'+p.length;};
+  const add=v=>{p.push(v);return 'export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=process.env,
+ {db=getPool(env),now=new Date()}={}){
+  const spec=normalizeGlobalQuery(query);
+  const anchor=spec.cursor?new Date(spec.cursor.as_of):new Date(now);
+  if(anchor>new Date(now))throw stale();
+  return withTenantTransaction(authContext,async tx=>{
+    const basis=await readEvaluationBasisTx(tx,nomenclatures);
+    // Bind continuation to tenant, active profile, effective policy and threshold.
+    spec.filter_hash=hash([spec.filter_hash,tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preferences.fit_threshold??80,basis.policy]);
+    if(spec.cursor&&(spec.cursor.sort!==spec.sort||spec.cursor.dir!==spec.dir||
+      spec.cursor.filter_hash!==spec.filter_hash||spec.cursor.profile_eval_digest!==basis.preference_digest))throw stale();
+    const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor);
+    const snapshot=(await measureNileSql('global_listing_sql',tx,q.sql,q.params,env)).rows?.[0];
+    if(!snapshot?.basis_ok)throw stale();
+    const pending=Number(snapshot.pending);
+    if(!Number.isSafeInteger(pending)||pending<0||!HEX.test(snapshot.watermark)||!Array.isArray(snapshot.page))throw error('Global listing unavailable',503);
+    const status=pending===0?'GLOBAL':'PROVISIONAL';
+    if(spec.cursor&&(spec.cursor.watermark!==snapshot.watermark||spec.cursor.order_status!==status))throw stale();
+    const rows=snapshot.page.slice(0,spec.limit);
+    const jobs=rows.map(row=>materializeCachedJob(row,{
+      eligible:row.eligible,eligibilityState:row.eligibility_state,eligibilityReasonCode:row.eligibility_reason_code,
+      score:row.score,fitMatrix:row.fit_matrix,pros:row.pros,risks:row.risks,exclusionReason:row.exclusion_reason,
+    },basis.preferences,anchor));
+    const last=rows.at(-1);
+    const next_cursor=snapshot.page.length>spec.limit&&last?encodeGlobalCursor({
+      sort:spec.sort,dir:spec.dir,value:last.cursor_value??null,null_flag:last.cursor_value==null,
+      job_id:String(last.job_id),filter_hash:spec.filter_hash,profile_eval_digest:basis.preference_digest,
+      watermark:snapshot.watermark,order_status:status,as_of:anchor.toISOString(),
+    }):null;
+    const t=snapshot.totals||{};
+    return {schema_version:'3.0',bounded:true,generated_at:anchor.toISOString(),search_profile_id:basis.search_profile_id,
+      profile_version:basis.profile_version,fit_algorithm_version:FIT_ALGORITHM_VERSION,limit:spec.limit,
+      order_status:status,count_status:pending===0?'EXACT':'INCOMPLETE',pending,next_cursor,
+      totals:pending===0?{all:Number(t.all_count),high:Number(t.high),b2b:Number(t.b2b),
+        remote:Number(t.remote),repost:Number(t.repost),new24h:Number(t.new24h)}:null,
+      results:jobs.length,jobs};
+  },{env,db});
+}
+
+
+// #589 / #659: diagnostics share the production SQL builders. No request SQL,
+// tenant identifiers, filters, cursor, or raw query-plan data cross this boundary.
+const DIAGNOSTIC_PLAN_TYPES = new Set(['fit_verify_plan','global_listing_plan','fit_verify_analyze','global_listing_analyze','schema_inventory','runtime_health','migration_013_preflight','tenant_invariants','account_readiness']);
+const DIAGNOSTIC_PLAN_ENUMS=Object.freeze({
+  'Node Type':new Set(['Aggregate','Append','BitmapAnd','BitmapOr','Bitmap Heap Scan','Bitmap Index Scan','CTE Scan','Custom Scan','Foreign Scan','Function Scan','Gather','Gather Merge','Group','Hash','Hash Join','Incremental Sort','Index Scan','Index Only Scan','Limit','LockRows','Materialize','Memoize','Merge Append','Merge Join','Nested Loop','ProjectSet','Recursive Union','Result','Sample Scan','Seq Scan','SetOp','Sort','Subquery Scan','Tid Scan','Tid Range Scan','Unique','Values Scan','WindowAgg','WorkTable Scan']),
+  'Join Type':new Set(['Inner','Left','Right','Full','Semi','Anti','Right Anti','Right Semi']),
+  'Strategy':new Set(['Plain','Sorted','Hashed','Mixed'])
+});
+function summarizeDiagnosticPlan(node, budget={remaining:128}, depth=0) {
+  if(!node || typeof node!=='object' || depth>16 || --budget.remaining<0) throw Error('plan_limit');
+  const out={};
+  for(const [key,allowed] of Object.entries(DIAGNOSTIC_PLAN_ENUMS))if(allowed.has(node[key]))out[key]=node[key];
+  for(const key of ['Plan Rows','Plan Width','Startup Cost','Total Cost','Actual Rows','Actual Loops','Actual Total Time','Shared Hit Blocks','Shared Read Blocks'])
+    if(Number.isFinite(node[key])) out[key]=node[key];
+  if(Array.isArray(node.Plans)) out.children=node.Plans.map(child=>summarizeDiagnosticPlan(child,budget,depth+1));
+  return out;
+}
+export async function observeDevNilePlan(operation,nomenclatures,env=process.env,{db=getPool(env),now=new Date()}={}) {
+  if(env.APP_ENV!=='dev'||env.JSCC_DEV_NILE_DIAGNOSTICS!=='true'||!DIAGNOSTIC_PLAN_TYPES.has(operation)) throw httpError('Diagnostic denied',403);
+  let stage='account';
+  try {
+    const userId=requireUuid(env.JSCC_DEV_NILE_DIAGNOSTIC_USER_ID,'diagnostic user');
+    if(operation==='account_readiness'){
+      const start=performance.now();
+      const account=await withDevDiagnosticAccountLookup(async tx=>{
+        const row=await accountStateForUser(tx,userId);
+        let state;
+        if(!row)state='NOT_FOUND';
+        else if(row.deletion_started_at)state='DELETION_PENDING';
+        else if(row.status!=='ACTIVE')state='NOT_ACTIVE';
+        else if(!row.profile_id||!row.provisioned_at)state='PROVISIONING_INCOMPLETE';
+        else if(row.role!=='ADMIN')state='ROLE_NOT_ADMITTED';
+        else{
+          stage='tenant_mapping';
+          await verifyTenantMapping(String(row.profile_id),{env,db:tx});
+          state='READY';
+        }
+        return {database:'jobsearch_dev',read_only:true,scope:'configured_diagnostic_account',
+          state,tenant_mapping:state==='READY'?'VERIFIED':'NOT_CHECKED',
+          user_session_verified:false,root_cause:'INSUFFICIENT_EVIDENCE'};
+      },{env,db});
+      return {status:'COLLECTED',operation,elapsed_ms:Math.round(performance.now()-start),account};
+    }
+    const row=await withDevDiagnosticAccountLookup(tx=>verifyAccountReadyForSession(tx,userId),{env,db});
+    const context=accountContext(row);
+    if(context.role!=='ADMIN') throw httpError('Diagnostic account not authorized',403);
+    stage='transaction';
+    return await withDevDiagnosticTransaction(context,async tx=>{
+      if(operation==='schema_inventory'){
+        stage='schema';
+        const start=performance.now();
+        const schema=await collectDevSchemaInventory(tx);
+        return {status:'COLLECTED',operation,elapsed_ms:Math.round(performance.now()-start),schema};
+      }
+      if(operation==='migration_013_preflight'){
+        stage='migration_013_preflight';
+        const start=performance.now();
+        const migration=await inspectEvaluation013ReadOnly(tx);
+        return {status:'COLLECTED',operation,elapsed_ms:Math.round(performance.now()-start),migration};
+      }
+      if(operation==='tenant_invariants'){
+        stage='tenant_invariants';
+        const start=performance.now();
+        const invariants=await collectDevTenantInvariants(tx);
+        return {status:'COLLECTED',operation,elapsed_ms:Math.round(performance.now()-start),invariants};
+      }
+      if(operation==='runtime_health'){
+        stage='runtime_health';
+        const start=performance.now();
+        const health=await collectDevRuntimeHealth(tx,db);
+        return {status:'COLLECTED',operation,elapsed_ms:Math.round(performance.now()-start),health};
+      }
+      stage='basis';
+      const basis=await readEvaluationBasisTx(tx,nomenclatures);
+      let q;
+      if(operation.startsWith('fit_verify_')) q={sql:EVALUATION_VERIFY_SQL,params:[tx.tenantId,now,basis.search_profile_id,basis.preference_digest,FIT_ALGORITHM_VERSION]};
+      else q=buildGlobalListingQuery(tx.tenantId,basis,normalizeGlobalQuery({sort:'publication',dir:'desc',limit:20}),now);
+      stage='explain';
+      const start=performance.now();
+      const prefix=operation.endsWith('_analyze')?'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ':'EXPLAIN (FORMAT JSON) ';
+      const raw=(await tx.query(prefix+q.sql,q.params)).rows?.[0]?.['QUERY PLAN']?.[0];
+      const elapsed_ms=Math.round(performance.now()-start);
+      const timing={};
+      for(const k of ['Planning Time','Execution Time'])if(Number.isFinite(raw?.[k]))timing[k]=raw[k];
+      return {status:'COLLECTED',operation,elapsed_ms,timing,plan:summarizeDiagnosticPlan(raw?.Plan)};
+    },{env,db});
+  } catch(error) {
+    return {status:'ERROR',operation,stage:error?.diagnosticStage||stage,sqlstate:/^[0-9A-Z]{5}$/.test(error?.code||'')?error.code:null};
+  }
+}
++p.length;};
   const threshold=add(Number(basis.preferences.fit_threshold??80));
   const structural=[];
   if(spec.result_view==='archived')structural.push('archived_at IS NOT NULL');
@@ -2121,6 +2251,9 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    (NOT ${cursorNull}::boolean AND (${expression} IS NULL OR ${expression} ${compare} ${value}::${cast}
     OR (${expression}=${value}::${cast} AND job_id>${cursorId}::uuid)))
    OR (${cursorNull}::boolean AND ${expression} IS NULL AND job_id>${cursorId}::uuid))`;
+  // #659: hash each input once and keep full payloads/FIT details out of the
+  // materialized listing population. Rehydrate only the bounded page inside
+  // the same SQL statement and tenant snapshot using the selected posting ID.
   return {params:p,sql:`WITH ${TENANT_EVALUATION_CTE}, basis_guard AS (
    SELECT p.search_profile_id FROM search_profile p
     LEFT JOIN search_profile_preferences pref ON pref.tenant_id=p.tenant_id AND pref.search_profile_id=p.search_profile_id
@@ -2128,17 +2261,24 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    WHERE p.tenant_id=$1 AND p.search_profile_id=$3 AND p.status='ACTIVE'
     AND p.profile_version=$6 AND COALESCE(pref.preferences,'{}'::jsonb)=$7::jsonb
     AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb
-  ), population AS (
-   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, state.state->>'review_required_at' AS review_required_at,
-    eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.eligible,
-    eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,
+  ), input_population AS MATERIALIZED (
+   SELECT j.job_id,j.title,j.company,j.location,j.role_family,j.role_subfamily,j.job_version,
+    sp.posting_id,publication.effective_posted_at,${INPUT_DIGEST_SQL} AS input_digest,
+    state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.sort_title,
     eval.display_country,eval.display_work_mode,eval.display_contract_type,
-    eval.b2b,eval.publication_at,eval.publication_precision,eval.retrieve_at,
-    eval.is_repost,eval.is_remote,eval.evaluated_at,
-    NOT ${EVALUATION_PENDING_SQL} AND eval.fit_matrix IS NOT NULL AS current_evaluation
+    eval.b2b,eval.publication_at,eval.retrieve_at,eval.is_repost,eval.is_remote,
+    eval.fit_matrix IS NOT NULL AS has_fit_matrix,eval.input_digest AS cached_input_digest,
+    eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
    WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)
+  ), population AS (
+   SELECT input_population.*,
+    (has_fit_matrix AND cached_input_digest IS NOT DISTINCT FROM input_digest
+     AND cached_algorithm_version IS NOT DISTINCT FROM $5::text
+     AND cached_job_version IS NOT DISTINCT FROM job_version) AS current_evaluation
+   FROM input_population
   ), summary AS (
    SELECT COUNT(*) FILTER(WHERE NOT current_evaluation)::integer AS pending,
     encode(sha256(convert_to(COALESCE(string_agg(
@@ -2167,11 +2307,23 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    ORDER BY CASE WHEN summary.pending=0 THEN ${sortExpr} END ${direction} NULLS LAST,
     CASE WHEN summary.pending>0 THEN publication_at END DESC NULLS LAST,job_id ASC
    LIMIT ${limit}::integer
+  ), hydrated_page AS (
+   SELECT ${EVALUATION_ROW_FIELDS_SQL},page.effective_posted_at,page.input_digest,
+    page.archived_at,page.review_required_at,
+    page.score,page.eligibility_state,page.eligibility_reason_code,eval.eligible,
+    eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,page.sort_title,
+    page.display_country,page.display_work_mode,page.display_contract_type,
+    page.b2b,page.publication_at,eval.publication_precision,page.retrieve_at,
+    page.is_repost,page.is_remote,eval.evaluated_at,page.current_evaluation,page.cursor_value
+   FROM page
+   JOIN canonical_jobs j ON j.job_id=page.job_id
+   JOIN source_postings sp ON sp.posting_id=page.posting_id AND sp.job_id=page.job_id
+   ${EVALUATION_JOIN_SQL}
   )
   SELECT EXISTS(SELECT 1 FROM basis_guard) AS basis_ok,summary.pending,summary.watermark,
-   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY
-    CASE WHEN summary.pending=0 THEN page.${sortExpr} END ${direction} NULLS LAST,
-    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page),'[]'::jsonb) AS page
+   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(hydrated_page) ORDER BY
+    CASE WHEN summary.pending=0 THEN hydrated_page.${sortExpr} END ${direction} NULLS LAST,
+    CASE WHEN summary.pending>0 THEN hydrated_page.publication_at END DESC NULLS LAST,hydrated_page.job_id ASC) FROM hydrated_page),'[]'::jsonb) AS page
   FROM summary CROSS JOIN totals`};
 }
 
