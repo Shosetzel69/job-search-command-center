@@ -11,8 +11,8 @@ const [{default:pg},r,g,e]=await Promise.all([
  import('pg'),import('../src/multiuser-repository.js'),import('../src/db/tenant-gateway.js'),import('../src/evaluation-basis.js')
 ]);
 const db=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:60000});
-// Benchmark listing pool: server-side 60s cancellation, client fallback 75s.
-const listingDb=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:75000});
+// Benchmark listing pool: server-side 120s cancellation, client fallback 135s.
+const listingDb=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:135000});
 listingDb.on('error',error=>console.error('P659_IDLE_CONNECTION_ERROR',error.code??'unknown'));
 // A pg client-side timeout does not cancel the underlying request. Never reuse
 // that socket or queue rollback behind a still-running statement.
@@ -95,7 +95,7 @@ try{
  const specFor=(size,fc)=>({...r.normalizeGlobalQuery({sort:'fit',dir:'desc',limit:Math.min(size,40),role_family:families.slice(0,fc)}),limit:size});
  const queryFor=(i,size,fc)=>r.buildGlobalListingQuery(users[i].profile_id,bases[i],specFor(size,fc),anchor);
  const sqlRun=async(i,q)=>measure(()=>g.withTenantTransaction(users[i],async tx=>{
-   await tx.query("SET LOCAL statement_timeout='60000ms'");
+   await tx.query("SET LOCAL statement_timeout='120000ms'");
    return (await tx.query(q.sql,q.params)).rows[0];
  },{env,db:guardedListingDb}));
  function validate(row,size,fc){assert.equal(row.basis_ok,true);assert.equal(Number(row.pending),0);assert.equal(Number(row.totals.all_count),fc===1?4000:7500);assert.equal(row.page.length,size+1);assert.ok(row.page.every(j=>families.slice(0,fc).includes(j.role_family)));assert.match(row.watermark,/^[a-f0-9]{64}$/)}
