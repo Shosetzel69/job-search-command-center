@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 
+from dev_installation import dev_product_runtime
+
 import diagnostics
 import job_search as engine
 import job_search_apify as apify
@@ -1112,9 +1114,7 @@ def collect_api_sources(config, state, now, plan, run_id=None, progress_callback
 def nile_only_dev_retrieve(env=None):
     """The admitted DEV Cloud Run worker must not read or publish job snapshots."""
     env = os.environ if env is None else env
-    return (env.get("APP_ENV") == "dev"
-            and env.get("CLOUD_RUN_JOB") == "jscc-search-dev"
-            and env.get("GCP_RUNTIME_BUCKET") == "jscc-dev-runtime-828902654738")
+    return dev_product_runtime(env)
 
 
 def run(config, now, run_id=None, retrieve_scope=None, request_signature=None):
