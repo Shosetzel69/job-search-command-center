@@ -79,19 +79,21 @@ test('P4 W2 review queue is manual and archived-only never includes active jobs'
  assert.match(archivedSql,/state\.state->>'review_required_at'/);
 });
 
-test('#659 listing computes current digest once and hydrates only the bounded page',()=>{
+test('#659 V2 computes digest once and carries full rows without secondary joins',()=>{
  const {sql}=buildGlobalListingQuery(id,basis,normalizeGlobalQuery({sort:'fit',limit:20}),anchor);
  assert.equal(sql.split(INPUT_DIGEST_SQL).length-1,1);
  const input=sql.slice(sql.indexOf('input_population AS MATERIALIZED ('),sql.indexOf('), population AS ('));
  assert.match(input,/eval\.fit_matrix IS NOT NULL AS has_fit_matrix/);
- assert.doesNotMatch(input,/eval\.(?:pros|risks|exclusion_reason|eligible|evaluated_at|publication_precision)\b/);
+ assert.match(input,/eval\.pros,eval\.risks,eval\.exclusion_reason,eval\.fit_matrix/);
+ assert.match(input,/sp\.payload AS posting_payload/);
  assert.match(sql,/cached_input_digest IS NOT DISTINCT FROM input_digest/);
  assert.match(sql,/cached_algorithm_version IS NOT DISTINCT FROM \$5::text/);
  assert.match(sql,/cached_job_version IS NOT DISTINCT FROM job_version/);
- const hydration=sql.slice(sql.indexOf('hydrated_page AS ('));
- assert.ok(sql.indexOf('LIMIT ')<sql.indexOf('hydrated_page AS ('));
- assert.match(hydration,/FROM page\s+JOIN canonical_jobs j ON j\.job_id=page\.job_id/);
- assert.match(hydration,/JOIN source_postings sp ON sp\.posting_id=page\.posting_id AND sp\.job_id=page\.job_id/);
- assert.match(hydration,/eval\.pros,eval\.risks,eval\.exclusion_reason,eval\.fit_matrix/);
- assert.match(hydration,/LEFT JOIN tenant_evaluation eval ON eval\.job_id=j\.job_id/);
+ const page=sql.slice(sql.indexOf('), page AS ('),sql.indexOf('FROM matched CROSS JOIN summary'));
+ assert.match(page,/posting_payload/);
+ assert.match(page,/current_evaluation/);
+ assert.doesNotMatch(page,/cached_|has_fit_matrix/);
+ assert.doesNotMatch(sql,/hydrated_page|JOIN canonical_jobs j ON j\.job_id=page\.job_id|JOIN source_postings sp ON sp\.posting_id=page\.posting_id/);
+ assert.equal(sql.split('LEFT JOIN tenant_evaluation eval ON eval.job_id=j.job_id').length-1,1);
+ assert.match(sql,/jsonb_agg\(to_jsonb\(page\)/);
 });
