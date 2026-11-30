@@ -303,6 +303,9 @@ test('portable DEV installation binds all four resources and rejects fallback', 
   for (const key of ['GCP_PROJECT_ID','GCP_RUNTIME_BUCKET','GCP_SEARCH_JOB','GCP_REGION','JSCC_DEV_INSTALLATION']) {
     assert.throws(()=>assertEnvironmentConfig({...portable,[key]:'wrong'}),/DEV installation identity mismatch/);
   }
+  for (const bad of [{APP_ENV:'DEV'}, {APP_ENV:' dev '}, {JSCC_RUNTIME_BACKEND:'GCP'}, {JSCC_RUNTIME_BACKEND:' gcp '}]) {
+    assert.throws(()=>assertEnvironmentConfig({...portable,...bad}),/DEV installation identity mismatch/);
+  }
   const {JSCC_DEV_INSTALLATION,...unbound}=portable;
   assert.throws(()=>assertEnvironmentConfig(unbound),/DEV installation identity mismatch/);
   for (const APP_ENV of ['test','prod']) assert.equal(devProductRuntime({...portable,APP_ENV}),false);
