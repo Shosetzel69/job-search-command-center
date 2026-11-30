@@ -633,16 +633,18 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
     const {buildGlobalListingQuery,normalizeGlobalQuery,readEvaluationBasisTx}=await import('../src/multiuser-repository.js');
     const assertListingParity=async()=>withTenantTransaction(user,async tx=>{
       const basis=await readEvaluationBasisTx(tx,jobNomenclatures);
-      for(const sort of ['fit','title','country','work_mode','publication','retrieve']){
-        for(const dir of ['asc','desc']){
-          const spec=normalizeGlobalQuery({sort,dir,limit:20,q:'R6SORT'});
+      const cases=['fit','title','country','work_mode','publication','retrieve'].flatMap(sort=>
+        ['asc','desc'].map(dir=>({sort,dir,limit:20,q:'R6SORT'})));
+      cases.push({sort:'fit',dir:'desc',limit:40,q:'R6SORT'},
+        {sort:'fit',dir:'desc',limit:20,q:'R6SORT_NO_MATCH_659_V2'});
+      for(const query of cases){
+          const spec=normalizeGlobalQuery(query);
           const before=baselineListingQuery(tx.tenantId,basis,spec,matrixNow);
           const after=buildGlobalListingQuery(tx.tenantId,basis,spec,matrixNow);
           assert.deepEqual(after.params,before.params);
           const expected=(await tx.query(before.sql,before.params)).rows;
           const actual=(await tx.query(after.sql,after.params)).rows;
-          assert.deepEqual(actual,expected,'#659 raw parity '+sort+' '+dir);
-        }
+          assert.deepEqual(actual,expected,'#659 raw parity '+JSON.stringify(query));
       }
     },{env,db:runtimeDb});
     await assertListingParity();
