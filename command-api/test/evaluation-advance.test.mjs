@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluationPreferenceDigest, INPUT_DIGEST_SQL, EVALUATION_SOURCE_SQL } from '../src/evaluation-basis.js';
+import { evaluationPreferenceDigest, INPUT_DIGEST_SQL, EVALUATION_SOURCE_SQL, EVALUATION_BATCH_SOURCE_SQL, PREFERRED_POSTING_FULL_JOIN_SQL, PREFERRED_POSTING_BATCH_JOIN_SQL } from '../src/evaluation-basis.js';
 import { ADVANCE_BATCH_MAX, ADVANCE_BUDGET_MS, evaluationAdvanceProgress, encodeEvaluationScanCursor, decodeEvaluationScanCursor, readEvaluationBasisTx, evaluationProjection, persistIncrementalEvaluationTx } from '../src/evaluation-advance.js';
 
 test('only evaluation-relevant preferences and nomenclature affect the digest',()=>{
@@ -17,6 +17,12 @@ test('SQL basis covers the chosen posting, both payloads, classification and pre
   for(const field of ['sp.posting_id','j.payload','sp.payload','j.job_version','j.role_subfamily','$4::text','publication.effective_posted_at'])
     assert.ok(INPUT_DIGEST_SQL.includes(field),field);
   assert.match(EVALUATION_SOURCE_SQL,/posting_id ASC/);
+  assert.match(EVALUATION_SOURCE_SQL,/SELECT DISTINCT ON \(job_id\)/);
+  assert.match(EVALUATION_BATCH_SOURCE_SQL,/JOIN LATERAL \(\s*SELECT posting_id/);
+  assert.match(EVALUATION_BATCH_SOURCE_SQL,/WHERE job_id = j\.job_id/);
+  assert.match(EVALUATION_BATCH_SOURCE_SQL,/LIMIT 1/);
+  assert.equal(EVALUATION_SOURCE_SQL.replace(PREFERRED_POSTING_FULL_JOIN_SQL,'__PREFERRED__'),
+    EVALUATION_BATCH_SOURCE_SQL.replace(PREFERRED_POSTING_BATCH_JOIN_SQL,'__PREFERRED__'));
   assert.equal(ADVANCE_BATCH_MAX,100);
   assert.equal(ADVANCE_BUDGET_MS,8000);
 });
