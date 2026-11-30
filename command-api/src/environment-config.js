@@ -75,7 +75,7 @@ export function assertEnvironmentConfig(env = {}, buildIdentity = {}) {
     gcpSearchJob = requiredString(env.GCP_SEARCH_JOB, 'GCP_SEARCH_JOB');
     gcpRegion = requiredString(env.GCP_REGION || 'europe-west1', 'GCP_REGION');
     runtimeRef = 'gcp-runtime';
-    if (appEnv === 'dev') devProductRuntime(env);
+    if (appEnv === 'dev' && !devProductRuntime(env)) throw configError('DEV installation identity mismatch');
   }
   const sourceSha = identitySha('SOURCE_SHA', env.SOURCE_SHA, buildIdentity.sourceSha);
   const runtimeDataSha = identitySha('RUNTIME_DATA_SHA', env.RUNTIME_DATA_SHA, buildIdentity.runtimeDataSha);
