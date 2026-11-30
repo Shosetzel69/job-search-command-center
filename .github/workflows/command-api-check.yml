@@ -516,6 +516,35 @@ jobs:
         run: node scripts/nile-ci-test-gate.mjs /tmp/w025-nile-process-evidence.json "$(git rev-parse HEAD)"
 
 
+
+      - name: Isolated #659 benchmark pilot (branch only, fresh Nile)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-benchmark-pilot'
+        working-directory: command-api
+        shell: bash
+        env:
+          JSCC_659_PILOT: "1"
+        run: |
+          set -euo pipefail
+          image=ghcr.io/niledatabase/testingcontainer@sha256:8e670df2a40b0cde96e01cccd62fc34d93bf97c065307d653a5cac940a82b869
+          id="$(docker run -d --name "p659-pilot-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -e NILE_TESTING_DB_NAME=jobsearch_dev -p 127.0.0.1:55432:5432 "$image")"
+          cleanup() {
+            docker rm -f "$id" >/dev/null
+            ! docker inspect "$id" >/dev/null 2>&1
+          }
+          trap cleanup EXIT
+          export W025_NILE_CONTAINER_ID="$id"
+          for i in $(seq 1 90); do
+            if docker logs "$id" 2>&1 | grep -q 'Database has been created and is ready'; then break; fi
+            sleep 2
+          done
+          node scripts/nile-ci-local-admission.mjs
+          export W025_NATIVE_RUN_ID=migration
+          export W025_NATIVE_CHALLENGE="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
+          node scripts/db-nile-migrate-evidence.mjs
+          export W025_NATIVE_RUN_ID=multiuser
+          export W025_NATIVE_CHALLENGE="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
+          timeout 900 node scripts/benchmark-659-pilot.mjs
+
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
     if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/dev-portability'
