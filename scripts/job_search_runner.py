@@ -344,7 +344,7 @@ def validate_result():
 def verify_dev_worker_ownership(env=None, storage=None):
     """No canonical Cloud Run DEV collector/recovery writes without its owned lock."""
     env=dict(os.environ if env is None else env)
-    if env.get("APP_ENV")!="dev" or env.get("CLOUD_RUN_JOB")!="jscc-search-dev":
+    if not orchestration.nile_only_dev_retrieve(env):
         return
     from gcp_dev_run_supervisor import admit, Storage, LOCK, ACTIVE
     run_id=admit(env)
