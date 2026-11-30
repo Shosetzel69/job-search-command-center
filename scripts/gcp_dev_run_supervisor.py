@@ -19,8 +19,10 @@ from pathlib import Path
 
 try:
     from .gcp_finalize_run import finalize
+    from .dev_installation import dev_product_runtime
 except ImportError:
     from gcp_finalize_run import finalize
+    from dev_installation import dev_product_runtime
 
 RUN_ID = re.compile(r"run-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 LOCK = "locks/heavy-search.lock"
@@ -69,8 +71,7 @@ class Storage:
 def admit(env):
     run_id = env.get("JSCC_RUN_ID", "")
     source = env.get("SOURCE_SHA", "")
-    if (env.get("APP_ENV") != "dev" or env.get("CLOUD_RUN_JOB") != "jscc-search-dev"
-            or env.get("GCP_RUNTIME_BUCKET") != "jscc-dev-runtime-828902654738"
+    if (not dev_product_runtime(env)
             or not RUN_ID.fullmatch(run_id) or not re.fullmatch(r"[0-9a-f]{40}", source)
             or source != env.get("JSCC_JOB_BUILD_SHA")):
         raise RuntimeError("DEV supervisor scope denied")
