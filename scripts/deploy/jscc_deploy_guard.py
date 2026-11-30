@@ -544,10 +544,53 @@ def cleanup_tag(obj, sha, tag, digest, revision):
         deny("CLEANUP_TAG_NOT_OWNED")
     print("JSCC_DEPLOY_TAG_CLEANUP_OWNERSHIP=PASS")
 
+
+def search_pair(obj, sha, digest):
+    """Read-only precondition for both existing Service deploy routes (#699)."""
+    if not SHA_RE.fullmatch(sha) or not DIGEST_RE.fullmatch(digest):
+        deny("SEARCH_PAIR_INVALID_IDENTITY")
+    # Cloud Run v1 gcloud JSON and v2 API JSON. CLOUD_RUN_JOB is injected
+    # by Cloud Run, not required as a user-supplied template variable.
+    if not isinstance(obj, dict):
+        deny("SEARCH_PAIR_TEMPLATE_UNKNOWN")
+    name = obj.get("metadata", {}).get("name") or obj.get("name")
+    if name not in ("jscc-search-dev",
+                    "projects/jscc-dev/locations/europe-west1/jobs/jscc-search-dev"):
+        deny("SEARCH_PAIR_WRONG_JOB")
+    spec = obj.get("spec", {}).get("template", {}).get("spec", {}).get("template", {}).get("spec")
+    if spec is None:
+        spec = obj.get("template", {}).get("template")
+    if not isinstance(spec, dict):
+        deny("SEARCH_PAIR_TEMPLATE_UNKNOWN")
+    if (spec.get("serviceAccountName") or spec.get("serviceAccount")) != RUNTIME_SA:
+        deny("SEARCH_PAIR_WRONG_RUNTIME_IDENTITY")
+    containers = spec.get("containers")
+    if not isinstance(containers, list) or len(containers) != 1 or not isinstance(containers[0], dict):
+        deny("SEARCH_PAIR_TEMPLATE_UNKNOWN")
+    container = containers[0]
+    image = "europe-west1-docker.pkg.dev/jscc-shared/jscc/jscc@" + digest
+    if container.get("image") != image:
+        deny("SEARCH_PAIR_DIGEST_MISMATCH")
+    entries = container.get("env")
+    if not isinstance(entries, list) or any(not isinstance(e, dict) for e in entries):
+        deny("SEARCH_PAIR_ENV_UNKNOWN")
+    values = {e.get("name"): e.get("value") for e in entries}
+    if len(values) != len(entries) or any(not isinstance(k, str) or not k for k in values):
+        deny("SEARCH_PAIR_ENV_INVALID")
+    required = {"APP_ENV": "dev", "SOURCE_SHA": sha,
+                "GCP_RUNTIME_BUCKET": "jscc-dev-runtime-828902654738"}
+    if any(values.get(k) != v for k, v in required.items()):
+        deny("SEARCH_PAIR_ENV_MISMATCH")
+    if "CLOUD_RUN_JOB" in values and values["CLOUD_RUN_JOB"] != "jscc-search-dev":
+        deny("SEARCH_PAIR_ENV_MISMATCH")
+    print("JSCC_SEARCH_PAIR_PREFLIGHT=PASS")
+
 def main(argv):
     if len(argv)<2:
         deny("INVALID_COMMAND")
     cmd=argv[1]
+    if cmd=="search-pair" and len(argv)==5:
+        return search_pair(read(argv[2]),argv[3],argv[4])
     if cmd=="serving" and len(argv)==3:
         print(serving(read(argv[2])))
         return
