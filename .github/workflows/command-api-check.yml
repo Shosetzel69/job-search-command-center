@@ -274,7 +274,7 @@ jobs:
   nile-contract-evidence:
     name: Nile-only native provider CI
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-benchmark-pilot' && 330 || 25 }}
     env:
       APP_ENV: dev
       NILE_TESTING_DB_NAME: jobsearch_dev
@@ -517,7 +517,7 @@ jobs:
 
 
 
-      - name: Isolated #659 benchmark pilot (branch only, fresh Nile)
+      - name: Isolated benchmark 659 pilot (branch only, fresh Nile)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-benchmark-pilot'
         working-directory: command-api
         shell: bash
@@ -543,7 +543,7 @@ jobs:
           node scripts/db-nile-migrate-evidence.mjs
           export W025_NATIVE_RUN_ID=multiuser
           export W025_NATIVE_CHALLENGE="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
-          timeout 900 node scripts/benchmark-659-pilot.mjs
+          timeout --signal=TERM --kill-after=30s 18000 node scripts/benchmark-659-pilot.mjs
 
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
