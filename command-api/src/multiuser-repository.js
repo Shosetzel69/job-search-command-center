@@ -20,7 +20,7 @@ import { crossTenantNomenclatureReferenceCount } from './db/cross-tenant-referen
 import { FIT_ALGORITHM_VERSION, evaluateSharedJob, materializeCachedJob } from './profile-evaluation.js';
 import { userRefreshScopes } from './retrieve-scope.js';
 import { performance } from 'node:perf_hooks';
-import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
+import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
 import { devPurgeActive, readFailedRunCompletion } from './runtime-gcp.js';
 import { measureNileSql } from './performance-telemetry.js';
 
@@ -1992,7 +1992,7 @@ export async function advanceProfileEvaluation(authContext,nomenclatures,env=pro
       if(ids.length){
         await budget();
         const batch=await measureNileSql('advance_batch_sql', tx, `WITH ${TENANT_EVALUATION_CTE} SELECT ${EVALUATION_FIELDS_SQL}
-          ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
+          ${EVALUATION_BATCH_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
           WHERE ${EVALUATION_VISIBLE_SQL} AND j.job_id=ANY($6::uuid[])
             AND ${EVALUATION_PENDING_SQL}
           ORDER BY j.job_id ASC LIMIT ${ADVANCE_BATCH_MAX}`,[...args,ids],env);
