@@ -1,3 +1,4 @@
+import { devProductRuntime } from './dev-installation.js';
 const ENVIRONMENTS = new Set(['dev', 'test', 'prod']);
 const SEARCH_MODES = new Set(['disabled', 'smoke', 'live']);
 const SHA_RE = /^[0-9a-f]{40}$/i;
@@ -74,6 +75,7 @@ export function assertEnvironmentConfig(env = {}, buildIdentity = {}) {
     gcpSearchJob = requiredString(env.GCP_SEARCH_JOB, 'GCP_SEARCH_JOB');
     gcpRegion = requiredString(env.GCP_REGION || 'europe-west1', 'GCP_REGION');
     runtimeRef = 'gcp-runtime';
+    if (appEnv === 'dev') devProductRuntime(env);
   }
   const sourceSha = identitySha('SOURCE_SHA', env.SOURCE_SHA, buildIdentity.sourceSha);
   const runtimeDataSha = identitySha('RUNTIME_DATA_SHA', env.RUNTIME_DATA_SHA, buildIdentity.runtimeDataSha);
