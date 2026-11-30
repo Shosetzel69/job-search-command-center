@@ -12,6 +12,7 @@ import { CONTRACT_TYPE_OPTIONS, COUNTRY_NAMES, COUNTRY_OPTIONS, REGION_COUNTRIES
 import './index.css';
 import { completionNotice, isActiveRunStatus, pollingDelayMs, terminalForBaseline, statusForTrackedRun, initialTrackedRun } from './run-polling.mjs';
 import { runProgressModel } from './run-progress.mjs';
+import { evaluationPollTransition } from './evaluation-polling.mjs';
 import { JOBS_PAGE_SIZE, JOBS_PAGE_SIZES, jobPageSize, buildJobsPath, ignorePageResponse, isSearchProfileConfigured, navigateJobPage, needsPageReload, pageRequestKey, scanResultCount, refreshOutcomeNotice, validateJobsPage } from './job-page-model.mjs';
 import { clearUiState, readUiState, sanitizeUiState, writeUiState } from './ui-state.mjs';
 import { registerPwa } from './pwa.mjs';
@@ -730,16 +731,27 @@ function App(){
 
   useEffect(()=>{
     if(auth.status!=='authenticated'||!auth.token||dataState.status!=='ready'||jobPage.orderStatus!=='PROVISIONAL'||!['jobs','analysis','archived'].includes(view))return;
-    let active=true;let timer=null,scanCursor=null;const controller=new AbortController();
+    let active=true;let timer=null,state={cursor:null,stalls:0};const controller=new AbortController();
+    const generation=sessionGenerationRef.current;
+    const isCurrent=()=>active&&generation===sessionGenerationRef.current;
     const step=async()=>{try{
-      const path='/me/evaluation/advance'+(scanCursor?'?scan_cursor='+encodeURIComponent(scanCursor):'');
+      const path='/me/evaluation/advance'+(state.cursor?'?scan_cursor='+encodeURIComponent(state.cursor):'');
       const result=await commandApi(path,auth.token,{method:'POST',signal:controller.signal});
-      if(!active)return;
-      if(result.status==='COMPLETE'){await loadJobsPage(auth.token,savedCriteria,filtersRef.current);return;}
-      if(result.status==='INCOMPLETE'){scanCursor=result.scan_cursor??null;setJobPage(current=>({...current,pending:result.pending}));}
-      if(result.status==='INVALIDATED')scanCursor=null;
-      timer=setTimeout(step,result.status==='INCOMPLETE'?150:1200);
-    }catch(error){if(active)notify('Evaluarea FIT a fost intrerupta: '+error.message,'error');}};
+      if(!isCurrent())return;
+      const next=evaluationPollTransition(state,result);state=next.state;
+      if(result.status==='INCOMPLETE')setJobPage(current=>({...current,pending:result.pending}));
+      if(next.action==='refresh'){
+        // A fresh GLOBAL/EXACT listing is authoritative. Never infer COMPLETE
+        // from a timeout, retry or a client cursor.
+        const page=await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});
+        if(!isCurrent())return;
+        if(page?.order_status==='GLOBAL'&&page.count_status==='EXACT'&&page.pending===0)return;
+        if(page?.ignored)return;
+        notify('Evaluarea FIT nu progreseaza. Reincarca pagina pentru a relua evaluarea.','error');
+        return;
+      }
+      timer=setTimeout(step,next.delay);
+    }catch(error){if(isCurrent())notify('Evaluarea FIT a fost intrerupta: '+error.message,'error');}};
     timer=setTimeout(step,150);return()=>{active=false;clearTimeout(timer);controller.abort();};
   },[auth.status,auth.token,dataState.status,jobPage.orderStatus,view,savedCriteria,loadJobsPage,notify]);
   useEffect(()=>{if(dataState.status!=='ready'||restoredScrollRef.current)return;restoredScrollRef.current=true;requestAnimationFrame(()=>window.scrollTo({top:initialUi.scrollY||0,behavior:'auto'}));},[dataState.status,initialUi.scrollY]);
