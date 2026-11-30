@@ -88,6 +88,40 @@ def ci_fixture():
     return {"check_runs":checks, "workflow_runs":runs}
 
 class DeployRoutes(unittest.TestCase):
+
+    def test_search_pair_guard_requires_exact_dev_job_and_digest(self):
+        container={"image":"europe-west1-docker.pkg.dev/jscc-shared/jscc/jscc@"+DIGEST,
+                   "env":[{"name":"APP_ENV","value":"dev"},
+                          {"name":"SOURCE_SHA","value":SHA},
+                          {"name":"GCP_RUNTIME_BUCKET","value":"jscc-dev-runtime-828902654738"}]}
+        task={"serviceAccountName":guard.RUNTIME_SA,"containers":[container]}
+        v1={"metadata":{"name":"jscc-search-dev"},
+            "spec":{"template":{"spec":{"template":{"spec":task}}}}}
+        v2={"name":"projects/jscc-dev/locations/europe-west1/jobs/jscc-search-dev",
+            "template":{"template":{"serviceAccount":guard.RUNTIME_SA,
+                                    "containers":[container]}}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            guard.search_pair(v1,SHA,DIGEST)
+            guard.search_pair(v2,SHA,DIGEST)
+        for variant in ("name","identity","image","sha","bucket","env","duplicate","cloud_job"):
+            bad=copy.deepcopy(v1)
+            t=bad["spec"]["template"]["spec"]["template"]["spec"]
+            e=t["containers"][0]["env"]
+            if variant=="name": bad["metadata"]["name"]="jscc-search-test"
+            if variant=="identity": t["serviceAccountName"]="other"
+            if variant=="image": t["containers"][0]["image"]="latest"
+            if variant=="sha": e[1]["value"]="b"*40
+            if variant=="bucket": e[2]["value"]="other"
+            if variant=="env": e[0]["value"]="prod"
+            if variant=="duplicate": e.append(copy.deepcopy(e[0]))
+            if variant=="cloud_job": e.append({"name":"CLOUD_RUN_JOB","value":"other"})
+            self.assertEqual(deny(guard.search_pair,bad,SHA,DIGEST),86,variant)
+        engine=ENGINE.read_text()
+        self.assertIn('gcp run jobs describe jscc-search-dev',engine)
+        self.assertLess(engine.index("\nverify_search_pair\n"),engine.index('gcp run services update "$service"'))
+        self.assertIn("verify_search_pair\nstage_attempted=1",engine)
+        self.assertIn("verify_search_pair\ncutover_attempted=1",engine)
+
     def test_baseline_guards_environment_and_tag(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(guard.baseline(service(),SHA,TAG),OLD)
