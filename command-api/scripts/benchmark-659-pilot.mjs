@@ -81,23 +81,12 @@ try{
  const queryFor=(i,size,fc)=>r.buildGlobalListingQuery(users[i].profile_id,bases[i],specFor(size,fc),anchor);
  const sqlRun=async(i,q)=>measure(()=>g.withTenantTransaction(users[i],async tx=>(await tx.query(q.sql,q.params)).rows[0],{env,db}));
  function validate(row,size,fc){assert.equal(row.basis_ok,true);assert.equal(Number(row.pending),0);assert.equal(Number(row.totals.all_count),fc===1?4000:7500);assert.equal(row.page.length,size+1);assert.ok(row.page.every(j=>families.slice(0,fc).includes(j.role_family)));assert.match(row.watermark,/^[a-f0-9]{64}$/)}
- // Pilot baseline: 3 sequential observations, then 3 waves of ten distinct tenants.
- for(const size of [20,30,40,50])for(const fc of [1,2]){
-   const single=[],concurrent=[],waves=[];
-   const first=await sqlRun(0,queryFor(0,size,fc));validate(first.value,size,fc);
-   emit('P659_FIRST_TOUCH',{size,families:fc,ms:round(first.ms),cold_verified:false});
-   for(let rep=0;rep<3;rep++){const x=await sqlRun(0,queryFor(0,size,fc));validate(x.value,size,fc);single.push(x.ms)}
-   for(let rep=0;rep<3;rep++){
-     const wave=await measure(()=>Promise.all(users.map((_,i)=>sqlRun(i,queryFor(i,size,fc)))));
-     waves.push(wave.ms);for(const x of wave.value){validate(x.value,size,fc);concurrent.push(x.ms)}
-   }
-   emit('P659_V2_BASELINE',{size,families:fc,one:stats(single),ten:stats(concurrent),wave_ms:stats(waves),container:resource()});
- }
+ // R3: prioritize missing comparisons; R2 baseline 20/30 evidence retained in #659.
  // A/B/C comparative pilot at 20 rows, two complete families. GLOBAL, static corpus.
  // These are simulations of avoided work, not deployable implementations.
  const q=queryFor(0,20,2);
  const ref=(await sqlRun(0,q)).value;validate(ref,20,2);
- const d=replaceOnce(q.sql,e.INPUT_DIGEST_SQL,'eval.input_digest');
+ const d=replaceOnce(q.sql,e.INPUT_DIGEST_SQL,'CASE WHEN $4::text IS NOT NULL THEN eval.input_digest ELSE NULL::text END');
  const waterStart=q.sql.indexOf('encode(sha256(convert_to(COALESCE(string_agg(');
  const waterEnd=q.sql.indexOf(' AS watermark',waterStart);
  assert.ok(waterStart>0&&waterEnd>waterStart);
@@ -106,14 +95,15 @@ try{
  const totalsEnd=q.sql.indexOf('  ), page AS (',totalsStart);
  assert.ok(totalsStart>0&&totalsEnd>totalsStart);
  const tkeys=['all_count','high','b2b','remote','repost','new24h'];
- const totals=q.sql.slice(0,totalsStart)+'  ), totals AS (\n   SELECT '+tkeys.map(k=>Number(ref.totals[k])+'::integer AS '+k).join(',')+'\n'+q.sql.slice(totalsEnd);
+ const totals=q.sql.slice(0,totalsStart)+'  ), totals AS (\n   SELECT '+tkeys.map(k=>Number(ref.totals[k])+'::integer AS '+k).join(',')+' WHERE $9::numeric IS NOT NULL\n'+q.sql.slice(totalsEnd);
  const variants=[['V2',q.sql],['A_DIGEST_HIT',d],['B_WATERMARK_HIT',w],['C_TOTALS_HIT',totals]];
  const results=Object.fromEntries(variants.map(([k])=>[k,[]]));
  for(let rep=0;rep<3;rep++)for(let j=0;j<variants.length;j++){
    const [key,sql]=variants[(j+rep)%variants.length];
-   const x=await sqlRun(0,{sql,params:q.params});
+   try{const x=await sqlRun(0,{sql,params:q.params});
    assert.deepEqual(x.value,ref,key+' static GLOBAL parity');
-   results[key].push(x.ms);
+   results[key].push(x.ms);emit('P659_VARIANT_SAMPLE',{key,rep,ms:round(x.ms)});
+   }catch(error){emit('P659_VARIANT_ERROR',{key,rep,sqlstate:error.code??null,reason:String(error.message).slice(0,200)});throw error}
  }
  for(const [key,a] of Object.entries(results))emit('P659_VARIANT',{key,classification:key==='V2'?'MEASURED':'SIMULATED_UPPER_BOUND',...stats(a)});
  // E & G: exact response reuse / serialization and reduced raw payload bounds.
@@ -128,7 +118,7 @@ try{
  emit('P659_G_PAYLOAD',{classification:'SIMULATED_UPPER_BOUND',raw_bytes:Buffer.byteLength(json),reduced_bytes:Buffer.byteLength(short),gzip_bytes:gzipSync(json).length,reduced_gzip_bytes:gzipSync(short).length,full_gzip:stats(fullGzip),reduced_gzip:stats(shortGzip),network:'NOT_MEASURED'});
  // H: distinct independent tenant requests, same query and same pool.
  const seq=[],parallel=[];
- for(let rep=0;rep<3;rep++){
+ for(let rep=0;rep<1;rep++){
    const s=await measure(async()=>{for(let i=0;i<10;i++)validate((await sqlRun(i,queryFor(i,20,2))).value,20,2)});seq.push(s.ms);
    const p=await measure(()=>Promise.all(users.map((_,i)=>sqlRun(i,queryFor(i,20,2)))));
    p.value.forEach(x=>validate(x.value,20,2));parallel.push(p.ms);
@@ -140,5 +130,5 @@ try{
    const a=[];for(let i=0;i<3;i++){const x=await sqlRun(0,q);assert.deepEqual(x.value,ref);a.push(x.ms)}
    emit('P659_D_INDEX',{classification:'MEASURED_ISOLATED',create_ms:round(created.ms),...stats(a),physical_plan:'UNVERIFIED'});
  }catch(error){emit('P659_D_INDEX',{classification:'BLOCKED',sqlstate:error.code??null,reason:String(error.message).slice(0,180)})}
- emit('P659_PILOT=PASS',{population:n,tenants:10,container:resource(),limitations:['pilot not full matrix','first-touch is not verified cold','50 SQL only','GLOBAL only','synthetic payload distribution','no managed SLO claim']});
+ emit('P659_PILOT_R3_COMPARISONS_COMPLETE',{population:n,tenants:10,container:resource(),limitations:['pilot not full matrix','R2 20/30 baseline retained; 40/50 baseline not repeated in R3','H one serial/parallel pair','first-touch is not verified cold','50 SQL only','GLOBAL only','synthetic payload distribution','no managed SLO claim']});
 }finally{await Promise.all([db.end(),admin.end()])}
