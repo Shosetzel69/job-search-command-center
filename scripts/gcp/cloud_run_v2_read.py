@@ -165,6 +165,67 @@ def legacy_ops_deploy_guard(service, revision):
     return "JSCC_LEGACY_OPS_DEPLOY_ALLOWED"
 
 
+
+def workspace_binding_plan(gateway, revision, manager):
+    """Read-only exact-resource preflight; no environment values or secrets exported."""
+    root = "projects/jscc-dev/locations/europe-west1/services/"
+    numeric = root.replace("projects/jscc-dev/", "projects/828902654738/")
+    gw = "jscc-ops-gateway-dev"
+    wm = "jscc-dev-workspace-manager"
+    for resource, name in ((gateway, gw), (manager, wm)):
+        if resource.get("name") not in (root + name, numeric + name):
+            raise ValueError("workspace resource identity mismatch")
+        active = primary_revision(resource)
+        if (resource.get("reconciling", False) or
+                resource.get("terminalCondition", {}).get("state") != "CONDITION_SUCCEEDED" or
+                not resource.get("generation") or
+                resource.get("generation") != resource.get("observedGeneration") or
+                resource.get("latestReadyRevision", "").rsplit("/", 1)[-1] != active or
+                resource.get("latestCreatedRevision", "").rsplit("/", 1)[-1] != active or
+                resource.get("template", {}).get("serviceAccount") !=
+                name + "@jscc-dev.iam.gserviceaccount.com"):
+            raise ValueError("workspace resource not settled or identity mismatch")
+    if manager.get("invokerIamDisabled") is not False:
+        raise ValueError("workspace manager IAM enforcement not proven")
+    uri = manager.get("uri", "")
+    if not re.fullmatch(r"https://jscc-dev-workspace-manager-[a-z0-9-]+(?:[.]a)?[.]run[.]app", uri):
+        raise ValueError("workspace manager URI invalid")
+    active = primary_revision(gateway)
+    if (revision.get("name") not in (root + gw + "/revisions/" + active,
+                                    numeric + gw + "/revisions/" + active) or
+            revision.get("serviceAccount") != gw + "@jscc-dev.iam.gserviceaccount.com"):
+        raise ValueError("gateway revision identity mismatch")
+    immutable = revision_image(revision)
+    if not immutable.startswith("europe-west1-docker.pkg.dev/jscc-shared/jscc-ops/jscc-ops-gateway@"):
+        raise ValueError("gateway image repository mismatch")
+
+    def binding(template):
+        containers = template.get("containers", [])
+        if len(containers) != 1 or containers[0].get("image") != immutable:
+            raise ValueError("gateway container image mismatch")
+        env = containers[0].get("env", [])
+        if not isinstance(env, list) or any(not isinstance(row, dict) for row in env):
+            raise ValueError("gateway environment invalid")
+        rows = [row for row in env if row.get("name") == "DEV_WORKSPACE_MANAGER_URL"]
+        if len(rows) > 1 or (rows and ("valueSource" in rows[0] or not isinstance(rows[0].get("value"), str))):
+            raise ValueError("workspace binding ambiguous")
+        if any(row.get("name") == "JSCC_DEV_OPERATOR_ENABLED" and row.get("value") != "false" for row in env):
+            raise ValueError("workspace repair requires disabled operator")
+        return rows[0]["value"] if rows else None
+
+    old = binding(gateway["template"])
+    if binding(revision) != old:
+        raise ValueError("desired/effective workspace binding drift")
+    if old not in (None, "", uri):
+        raise ValueError("unexpected existing workspace binding")
+    return {"status": "ALREADY_CONFIGURED" if old == uri else "REPAIR_REQUIRED",
+            "gateway_revision": active, "gateway_image": immutable,
+            "manager_revision": primary_revision(manager), "manager_uri": uri,
+            "gateway_generation": gateway["generation"],
+            "invoker_policy_verified": False,
+            "mutation_performed": False}
+
+
 def main(argv):
     if len(argv) < 4:
         raise ValueError("usage: cloud_run_v2_read.py PROJECT REGION SERVICE MODE [ARG]")
@@ -191,6 +252,11 @@ def main(argv):
         if (project, region, service) != ("jscc-dev", "europe-west1", "jscc-ops-gateway-dev"):
             raise ValueError("legacy ops deploy target denied")
         return legacy_ops_deploy_guard(d, fetch_revision(project, region, service, primary_revision(d)))
+    if mode == "workspace-binding-plan":
+        if (project, region, service) != ("jscc-dev", "europe-west1", "jscc-ops-gateway-dev"):
+            raise ValueError("workspace binding target denied")
+        manager = fetch_v2(project, region, "services", "jscc-dev-workspace-manager")
+        return json.dumps(workspace_binding_plan(d, fetch_revision(project, region, service, primary_revision(d)), manager), sort_keys=True)
     if mode == "effective-image":
         rev = primary_revision(d)
         return revision_image(fetch_revision(project, region, service, rev))
