@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { devProductRuntime } from './dev-installation.js';
 import { CANDIDATE_MANAGED_DATA_FILES } from '../../shared/runtime-data.mjs';
 import sources from '../../data/sources.json' with { type:'json' };
 import sourceCategories from '../../data/source-categories.json' with { type:'json' };
@@ -222,8 +223,7 @@ export async function canAccessRuntimeRepository(env) {
 // DEV registry is operator-owned state, not a candidate binary artifact.
 // All other environments and candidate-managed files retain the immutable contract.
 function devSourcesEnabled(env) {
-  return env.APP_ENV === 'dev' && env.GCP_PROJECT_ID === 'jscc-dev'
-    && env.JSCC_RUNTIME_BACKEND === 'gcp';
+  return devProductRuntime(env);
 }
 
 // Read the operational source of truth; GCS remains an exact-run recovery
@@ -418,7 +418,7 @@ export async function dispatchWorkflow(env, runtime, runTrigger = 'manual-ui', c
 // cannot supply a bucket, object name, generation or operation purpose.
 const PURGE_LOCK='locks/heavy-search.lock';
 function requireDevPurgeRuntime(env) {
-  if (!devSourcesEnabled(env) || bucket(env)!=='jscc-dev-runtime-828902654738' || job(env)!=='jscc-search-dev' || region(env)!=='europe-west1')
+  if (env.GCP_PROJECT_ID !== 'jscc-dev' || !devSourcesEnabled(env) || bucket(env)!=='jscc-dev-runtime-828902654738' || job(env)!=='jscc-search-dev' || region(env)!=='europe-west1')
     throw runtimeError('DB Purge is DEV only',403);
 }
 export async function devPurgeActive(env) {

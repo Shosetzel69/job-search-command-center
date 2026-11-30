@@ -5,15 +5,18 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:
+    from .dev_installation import dev_product_runtime
+except ImportError:
+    from dev_installation import dev_product_runtime
+
 
 def finalize(*, env=None, request=None):
     env = os.environ if env is None else env
     request = urllib.request.urlopen if request is None else request
     run_id = env["JSCC_RUN_ID"]
     bucket = env["GCP_RUNTIME_BUCKET"]
-    nile_only = (env.get("APP_ENV") == "dev"
-                 and env.get("CLOUD_RUN_JOB") == "jscc-search-dev"
-                 and bucket == "jscc-dev-runtime-828902654738")
+    nile_only = dev_product_runtime(env)
     generation = None if nile_only else env["GCP_CURRENT_GENERATION"]
     with open(os.path.join(env["JSCC_RUNTIME_DATA_DIR"], "run-status.json"), encoding="utf-8") as stream:
         status = json.load(stream)

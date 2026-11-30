@@ -291,3 +291,24 @@ test('DEV latest marker cannot revive a running status after lock removal',async
   assert.equal((await readRuntimeJson(gcp,{sourceSha:SHA},'data/run-status.json')).payload.status,'completed');
  }finally{globalThis.fetch=old;}
 });
+
+
+test('portable DEV installation binds all four resources and rejects fallback', async () => {
+  const {devProductRuntime} = await import('../src/dev-installation.js');
+  const expected = {project:'new-jscc-dev',bucket:'new-jscc-runtime',job:'new-jscc-search',region:'europe-west4'};
+  const portable = {...gcp,GCP_PROJECT_ID:expected.project,GCP_RUNTIME_BUCKET:expected.bucket,GCP_SEARCH_JOB:expected.job,GCP_REGION:expected.region,JSCC_DEV_INSTALLATION:JSON.stringify(expected)};
+  assert.equal(devProductRuntime(gcp),true);
+  assert.equal(devProductRuntime(portable),true);
+  assert.equal(assertEnvironmentConfig(portable).gcpProjectId,expected.project);
+  for (const key of ['GCP_PROJECT_ID','GCP_RUNTIME_BUCKET','GCP_SEARCH_JOB','GCP_REGION','JSCC_DEV_INSTALLATION']) {
+    assert.throws(()=>assertEnvironmentConfig({...portable,[key]:'wrong'}),/DEV installation identity mismatch/);
+  }
+  for (const bad of [{APP_ENV:'DEV'}, {APP_ENV:' dev '}, {JSCC_RUNTIME_BACKEND:'GCP'}, {JSCC_RUNTIME_BACKEND:' gcp '}]) {
+    assert.throws(()=>assertEnvironmentConfig({...portable,...bad}),/DEV installation identity mismatch/);
+  }
+  const {JSCC_DEV_INSTALLATION,...unbound}=portable;
+  assert.throws(()=>assertEnvironmentConfig(unbound),/DEV installation identity mismatch/);
+  for (const APP_ENV of ['test','prod']) assert.equal(devProductRuntime({...portable,APP_ENV}),false);
+  const {acquireDevPurgeLock}=await import('../src/runtime-gcp.js');
+  await assert.rejects(()=>acquireDevPurgeLock(portable),/DB Purge is DEV only/);
+});

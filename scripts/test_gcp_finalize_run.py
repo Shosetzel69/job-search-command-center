@@ -38,6 +38,29 @@ class FakeGCS:
 
 
 class FinalizerTests(unittest.TestCase):
+    def test_portable_dev_finalization_never_publishes_legacy_corpus(self):
+        env, gcs, run = self.run_case("completed")
+        expected = {"project": "new-jscc-dev", "bucket": "new-jscc-runtime",
+                    "job": "new-jscc-search", "region": "europe-west4"}
+        env.update(APP_ENV="dev", GCP_PROJECT_ID=expected["project"],
+                   GCP_REGION=expected["region"], CLOUD_RUN_JOB=expected["job"],
+                   GCP_RUNTIME_BUCKET=expected["bucket"],
+                   JSCC_DEV_INSTALLATION=json.dumps(expected))
+        run()
+        self.assertEqual(len(gcs.writes), 2)
+        self.assertFalse(any(row[0] == "current.json" for row in gcs.writes))
+
+    def test_portable_dev_wrong_bucket_fails_before_network(self):
+        env, gcs, run = self.run_case("completed")
+        expected = {"project": "new-jscc-dev", "bucket": "new-jscc-runtime",
+                    "job": "new-jscc-search", "region": "europe-west4"}
+        env.update(APP_ENV="dev", GCP_PROJECT_ID=expected["project"],
+                   GCP_REGION=expected["region"], CLOUD_RUN_JOB=expected["job"],
+                   JSCC_DEV_INSTALLATION=json.dumps(expected))
+        with self.assertRaisesRegex(RuntimeError, "DEV installation identity mismatch"):
+            run()
+        self.assertEqual(gcs.writes, [])
+
     def run_case(self, state, reject=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

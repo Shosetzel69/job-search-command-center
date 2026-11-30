@@ -75,6 +75,22 @@ class StorageTest(unittest.TestCase):
 
 
 class SupervisorTest(unittest.TestCase):
+    def test_portable_admission_binds_identity_and_build(self):
+        expected = {"project": "new-jscc-dev", "bucket": "new-jscc-runtime",
+                    "job": "new-jscc-search", "region": "europe-west4"}
+        env = dict(self.env, GCP_PROJECT_ID=expected["project"],
+                   GCP_REGION=expected["region"], CLOUD_RUN_JOB=expected["job"],
+                   GCP_RUNTIME_BUCKET=expected["bucket"],
+                   JSCC_DEV_INSTALLATION=json.dumps(expected))
+        self.assertEqual(supervisor.admit(env), env["JSCC_RUN_ID"])
+        for key in ("GCP_PROJECT_ID", "GCP_REGION", "CLOUD_RUN_JOB",
+                    "GCP_RUNTIME_BUCKET", "JSCC_DEV_INSTALLATION",
+                    "APP_ENV", "JSCC_JOB_BUILD_SHA"):
+            with self.subTest(key=key):
+                with self.assertRaises(RuntimeError):
+                    supervisor.admit(dict(env, **{key: "wrong"}))
+
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

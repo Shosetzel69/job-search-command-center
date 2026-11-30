@@ -17,7 +17,52 @@ WORKDIR /app
 COPY requirements-search.txt ./
 RUN python3 -m pip install --no-cache-dir --disable-pip-version-check -r requirements-search.txt
 
-COPY scripts/ ./scripts/
+# Product runtime only: explicitly list Python modules, excluding tests and
+# engineering/control-plane directories. Preserve all provider connectors.
+COPY scripts/dev_installation.py \
+    scripts/diagnostics.py \
+    scripts/finalize_source_registry.py \
+    scripts/gcp_dev_run_supervisor.py \
+    scripts/gcp_finalize_run.py \
+    scripts/gcp_nile_protocol_probe.py \
+    scripts/gcp_source_snapshot.py \
+    scripts/job_identity.py \
+    scripts/job_search.py \
+    scripts/job_search_apify.py \
+    scripts/job_search_ashby.py \
+    scripts/job_search_bamboohr.py \
+    scripts/job_search_breezyhr.py \
+    scripts/job_search_eightfold.py \
+    scripts/job_search_eightfold_public.py \
+    scripts/job_search_greenhouse.py \
+    scripts/job_search_jobicy.py \
+    scripts/job_search_lever.py \
+    scripts/job_search_optimized.py \
+    scripts/job_search_phenom.py \
+    scripts/job_search_pinpoint.py \
+    scripts/job_search_public_boards.py \
+    scripts/job_search_recruitee.py \
+    scripts/job_search_runner.py \
+    scripts/job_search_smartrecruiters.py \
+    scripts/job_search_softgarden.py \
+    scripts/job_search_successfactors.py \
+    scripts/job_search_traefik.py \
+    scripts/job_search_web.py \
+    scripts/job_search_workable.py \
+    scripts/job_search_workday.py \
+    scripts/job_search_zoho_recruit.py \
+    scripts/nomenclatures.py \
+    scripts/retrieve_provider_queries.py \
+    scripts/role_taxonomy.py \
+    scripts/shared_corpus_import.py \
+    scripts/shared_corpus_repository.py \
+    scripts/source_orchestration.py \
+    scripts/source_validation.py \
+    scripts/web_browser.py \
+    scripts/web_transport.py \
+    scripts/zoho_detail.py \
+    scripts/zoho_public_jobs.py \
+    ./scripts/
 COPY shared/ ./shared/
 COPY config/ ./config/
 COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
