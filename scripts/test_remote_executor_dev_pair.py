@@ -166,6 +166,51 @@ class PairTests(unittest.TestCase):
         self.assertIn("--to-revisions="+NEW_REV+"=100", self.api.calls[-1])
         self.p.guard.release_after_verified.assert_called_once()
 
+    def test_staged_revision_ready_with_service_latest_ready_still_serving_old(self):
+        self.p.freeze()
+        self.p.deploy_worker()
+        original_run = self.p.runner
+        def run(argv, **kwargs):
+            original_run(argv, **kwargs)
+            if argv[2:4] == ["services", "update"]:
+                self.api.service_data["latestReadyRevision"] = OLD_REV
+        self.p.runner = run
+        self.p.deploy_gateway()
+        self.assertEqual(self.p.candidate, NEW_REV)
+        self.assertEqual(pair.primary_revision(self.api.service_data), NEW_REV)
+        self.assertEqual(self.p.verify_pair(False)["gateway_image"], pair.image("gateway", NEW))
+
+    def test_staged_revision_not_ready_never_routes(self):
+        self.p.freeze()
+        self.p.deploy_worker()
+        original_run = self.p.runner
+        def run(argv, **kwargs):
+            original_run(argv, **kwargs)
+            if argv[2:4] == ["services", "update"]:
+                self.api.service_data["latestReadyRevision"] = OLD_REV
+                self.api.revisions[NEW_REV]["conditions"] = [
+                    {"type": "Ready", "state": "CONDITION_PENDING"}]
+        self.p.runner = run
+        with self.assertRaisesRegex(pair.Blocked, "revision_not_ready"):
+            self.p.deploy_gateway()
+        self.assertEqual(pair.primary_revision(self.api.service_data), OLD_REV)
+        self.assertFalse(any("update-traffic" in argv for argv in self.api.calls))
+
+    def test_staged_revision_wrong_digest_never_routes(self):
+        self.p.freeze()
+        self.p.deploy_worker()
+        original_run = self.p.runner
+        def run(argv, **kwargs):
+            original_run(argv, **kwargs)
+            if argv[2:4] == ["services", "update"]:
+                self.api.service_data["latestReadyRevision"] = OLD_REV
+                self.api.revisions[NEW_REV]["containers"][0]["image"] = pair.image("gateway", OLD)
+        self.p.runner = run
+        with self.assertRaisesRegex(pair.Blocked, "effective_revision_binding_mismatch"):
+            self.p.deploy_gateway()
+        self.assertEqual(pair.primary_revision(self.api.service_data), OLD_REV)
+        self.assertFalse(any("update-traffic" in argv for argv in self.api.calls))
+
     def test_rollback_restores_previous_pair_and_effective_revision(self):
         self.p.freeze()
         self.p.deploy_worker()
