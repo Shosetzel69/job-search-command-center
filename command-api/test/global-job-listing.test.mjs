@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildGlobalListingQuery,normalizeGlobalQuery,decodeGlobalCursor,encodeGlobalCursor} from '../src/global-job-listing.js';
+import {INPUT_DIGEST_SQL} from '../src/evaluation-basis.js';
 const id='00000000-0000-4000-8000-000000000001',digest='a'.repeat(64);
 const basis={search_profile_id:id,profile_version:1,preference_digest:digest,personal:{},policy:{},preferences:{fit_threshold:80}};
 const anchor=new Date('2026-11-16T00:00:00Z');
@@ -76,4 +77,21 @@ test('P4 W2 review queue is manual and archived-only never includes active jobs'
  assert.match(archivedSql,/archived_at IS NOT NULL/);
  assert.doesNotMatch(archivedSql,/archived_at IS NULL/);
  assert.match(archivedSql,/state\.state->>'review_required_at'/);
+});
+
+test('#659 listing computes current digest once and hydrates only the bounded page',()=>{
+ const {sql}=buildGlobalListingQuery(id,basis,normalizeGlobalQuery({sort:'fit',limit:20}),anchor);
+ assert.equal(sql.split(INPUT_DIGEST_SQL).length-1,1);
+ const input=sql.slice(sql.indexOf('input_population AS MATERIALIZED ('),sql.indexOf('), population AS ('));
+ assert.match(input,/eval\.fit_matrix IS NOT NULL AS has_fit_matrix/);
+ assert.doesNotMatch(input,/eval\.(?:pros|risks|exclusion_reason|eligible|evaluated_at|publication_precision)\b/);
+ assert.match(sql,/cached_input_digest IS NOT DISTINCT FROM input_digest/);
+ assert.match(sql,/cached_algorithm_version IS NOT DISTINCT FROM \$5::text/);
+ assert.match(sql,/cached_job_version IS NOT DISTINCT FROM job_version/);
+ const hydration=sql.slice(sql.indexOf('hydrated_page AS ('));
+ assert.ok(sql.indexOf('LIMIT ')<sql.indexOf('hydrated_page AS ('));
+ assert.match(hydration,/FROM page\s+JOIN canonical_jobs j ON j\.job_id=page\.job_id/);
+ assert.match(hydration,/JOIN source_postings sp ON sp\.posting_id=page\.posting_id AND sp\.job_id=page\.job_id/);
+ assert.match(hydration,/eval\.pros,eval\.risks,eval\.exclusion_reason,eval\.fit_matrix/);
+ assert.match(hydration,/LEFT JOIN tenant_evaluation eval ON eval\.job_id=j\.job_id/);
 });

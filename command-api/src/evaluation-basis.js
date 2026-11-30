@@ -118,12 +118,13 @@ export const EVALUATION_SOURCE_SQL = EVALUATION_SOURCE_TEMPLATE_SQL.replace(
   '__PREFERRED_POSTING_JOIN__', PREFERRED_POSTING_FULL_JOIN_SQL);
 export const EVALUATION_BATCH_SOURCE_SQL = EVALUATION_SOURCE_TEMPLATE_SQL.replace(
   '__PREFERRED_POSTING_JOIN__', PREFERRED_POSTING_BATCH_JOIN_SQL);
-export const EVALUATION_FIELDS_SQL = `j.job_id,j.title,j.company,j.location,j.country_codes,j.work_mode,
+export const EVALUATION_ROW_FIELDS_SQL = `j.job_id,j.title,j.company,j.location,j.country_codes,j.work_mode,
  j.role_family,j.role_subfamily,j.seniority,j.contract_type,j.remote_scope,j.job_version,
  j.classification_status,j.classification_confidence,j.classification_version,
  j.lifecycle_status,j.payload,j.last_seen_at,sp.posting_id,sp.source_name,sp.canonical_url,
  sp.posted_at,sp.last_seen_at AS posting_last_seen_at,sp.repost_of_posting_id,
- sp.payload AS posting_payload,publication.effective_posted_at,
+ sp.payload AS posting_payload`;
+export const EVALUATION_FIELDS_SQL = `${EVALUATION_ROW_FIELDS_SQL},publication.effective_posted_at,
  ${INPUT_DIGEST_SQL} AS input_digest`;
 
 export const EVALUATION_VISIBLE_SQL = `(j.lifecycle_status <> 'INACTIVE' OR j.retention_until IS NULL OR j.retention_until > $2)`;

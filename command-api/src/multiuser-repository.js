@@ -20,7 +20,7 @@ import { crossTenantNomenclatureReferenceCount } from './db/cross-tenant-referen
 import { FIT_ALGORITHM_VERSION, evaluateSharedJob, materializeCachedJob } from './profile-evaluation.js';
 import { userRefreshScopes } from './retrieve-scope.js';
 import { performance } from 'node:perf_hooks';
-import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
+import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_ROW_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
 import { devPurgeActive, readFailedRunCompletion } from './runtime-gcp.js';
 import { measureNileSql } from './performance-telemetry.js';
 
@@ -2121,6 +2121,9 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    (NOT ${cursorNull}::boolean AND (${expression} IS NULL OR ${expression} ${compare} ${value}::${cast}
     OR (${expression}=${value}::${cast} AND job_id>${cursorId}::uuid)))
    OR (${cursorNull}::boolean AND ${expression} IS NULL AND job_id>${cursorId}::uuid))`;
+  // #659: hash each input once and keep full payloads/FIT details out of the
+  // materialized listing population. Rehydrate only the bounded page inside
+  // the same SQL statement and tenant snapshot using the selected posting ID.
   return {params:p,sql:`WITH ${TENANT_EVALUATION_CTE}, basis_guard AS (
    SELECT p.search_profile_id FROM search_profile p
     LEFT JOIN search_profile_preferences pref ON pref.tenant_id=p.tenant_id AND pref.search_profile_id=p.search_profile_id
@@ -2128,17 +2131,24 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    WHERE p.tenant_id=$1 AND p.search_profile_id=$3 AND p.status='ACTIVE'
     AND p.profile_version=$6 AND COALESCE(pref.preferences,'{}'::jsonb)=$7::jsonb
     AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb
-  ), population AS (
-   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, state.state->>'review_required_at' AS review_required_at,
-    eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.eligible,
-    eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,
+  ), input_population AS MATERIALIZED (
+   SELECT j.job_id,j.title,j.company,j.location,j.role_family,j.role_subfamily,j.job_version,
+    sp.posting_id,publication.effective_posted_at,${INPUT_DIGEST_SQL} AS input_digest,
+    state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.sort_title,
     eval.display_country,eval.display_work_mode,eval.display_contract_type,
-    eval.b2b,eval.publication_at,eval.publication_precision,eval.retrieve_at,
-    eval.is_repost,eval.is_remote,eval.evaluated_at,
-    NOT ${EVALUATION_PENDING_SQL} AND eval.fit_matrix IS NOT NULL AS current_evaluation
+    eval.b2b,eval.publication_at,eval.retrieve_at,eval.is_repost,eval.is_remote,
+    eval.fit_matrix IS NOT NULL AS has_fit_matrix,eval.input_digest AS cached_input_digest,
+    eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
    WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)
+  ), population AS (
+   SELECT input_population.*,
+    (has_fit_matrix AND cached_input_digest IS NOT DISTINCT FROM input_digest
+     AND cached_algorithm_version IS NOT DISTINCT FROM $5::text
+     AND cached_job_version IS NOT DISTINCT FROM job_version) AS current_evaluation
+   FROM input_population
   ), summary AS (
    SELECT COUNT(*) FILTER(WHERE NOT current_evaluation)::integer AS pending,
     encode(sha256(convert_to(COALESCE(string_agg(
@@ -2167,11 +2177,23 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    ORDER BY CASE WHEN summary.pending=0 THEN ${sortExpr} END ${direction} NULLS LAST,
     CASE WHEN summary.pending>0 THEN publication_at END DESC NULLS LAST,job_id ASC
    LIMIT ${limit}::integer
+  ), hydrated_page AS (
+   SELECT ${EVALUATION_ROW_FIELDS_SQL},page.effective_posted_at,page.input_digest,
+    page.archived_at,page.review_required_at,
+    page.score,page.eligibility_state,page.eligibility_reason_code,eval.eligible,
+    eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,page.sort_title,
+    page.display_country,page.display_work_mode,page.display_contract_type,
+    page.b2b,page.publication_at,eval.publication_precision,page.retrieve_at,
+    page.is_repost,page.is_remote,eval.evaluated_at,page.current_evaluation,page.cursor_value
+   FROM page
+   JOIN canonical_jobs j ON j.job_id=page.job_id
+   JOIN source_postings sp ON sp.posting_id=page.posting_id AND sp.job_id=page.job_id
+   ${EVALUATION_JOIN_SQL}
   )
   SELECT EXISTS(SELECT 1 FROM basis_guard) AS basis_ok,summary.pending,summary.watermark,
-   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY
-    CASE WHEN summary.pending=0 THEN page.${sortExpr} END ${direction} NULLS LAST,
-    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page),'[]'::jsonb) AS page
+   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(hydrated_page) ORDER BY
+    CASE WHEN summary.pending=0 THEN hydrated_page.${sortExpr} END ${direction} NULLS LAST,
+    CASE WHEN summary.pending>0 THEN hydrated_page.publication_at END DESC NULLS LAST,hydrated_page.job_id ASC) FROM hydrated_page),'[]'::jsonb) AS page
   FROM summary CROSS JOIN totals`};
 }
 
