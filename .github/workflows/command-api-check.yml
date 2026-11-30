@@ -9,6 +9,9 @@ on:
       - "scripts/**"
       - "shared/**"
       - "requirements-search.txt"
+      - "Dockerfile"
+      - "Dockerfile.service"
+      - ".dockerignore"
       - "data/sources.json"
       - "data/source-categories.json"
       - "data/nomenclatures.json"
@@ -38,6 +41,9 @@ on:
       - "scripts/**"
       - "shared/**"
       - "requirements-search.txt"
+      - "Dockerfile"
+      - "Dockerfile.service"
+      - ".dockerignore"
       - "data/sources.json"
       - "data/source-categories.json"
       - "data/nomenclatures.json"
@@ -508,3 +514,76 @@ jobs:
         if: always()
         working-directory: command-api
         run: node scripts/nile-ci-test-gate.mjs /tmp/w025-nile-process-evidence.json "$(git rev-parse HEAD)"
+
+
+  lot1-product-image-smoke:
+    name: LOT1 product image build and isolated smoke
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/dev-portability'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Build and verify both local images
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 scripts/validate_container_packaging.py Dockerfile
+          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-search:local -f Dockerfile .
+          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-service:local -f Dockerfile.service .
+          for image in lot1-search:local lot1-service:local; do
+            test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$EXPECTED_SHA"
+            docker image inspect --format 'IMAGE={{.Id}} BYTES={{.Size}}' "$image"
+          done
+      - name: Search image import and browser smoke (no network)
+        shell: bash
+        run: |
+          docker run --rm --network none --entrypoint python3 -e JSCC_RUNTIME_DATA_DIR=/tmp/lot1-runtime lot1-search:local -c '
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "/app/scripts")
+          import job_search_runner, source_orchestration, gcp_dev_run_supervisor, gcp_finalize_run, psycopg
+          from playwright.sync_api import sync_playwright
+          assert not Path("/app/scripts/gcp").exists()
+          assert not list(Path("/app/scripts").glob("test_*.py"))
+          assert {p.name for p in Path("/app/data").iterdir()} == {"sources.json","source-categories.json","nomenclatures.json"}
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.set_content("<title>LOT1</title>")
+              assert page.title() == "LOT1"
+              browser.close()
+          print("SEARCH_IMAGE_SMOKE=PASS")
+          '
+      - name: Service image startup and anonymous protection (no network)
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --entrypoint sh -e EXPECTED_SHA="$EXPECTED_SHA" lot1-service:local -ec '
+          node --input-type=module -e "import {BUILD_IDENTITY} from \"./command-api/src/build-identity.generated.js\"; if(BUILD_IDENTITY.sourceSha!==process.env.EXPECTED_SHA)process.exit(1)"
+          node command-api/src/server.js &
+          pid=$!
+          trap "kill $pid 2>/dev/null || true" EXIT
+          node --input-type=module -e "
+          let ready=false;
+          for(let i=0;i<30;i++){
+            try{
+              const response=await fetch(\"http://127.0.0.1:8080/\");
+              if(response.ok && (await response.text()).includes(\"<html\")){ready=true;break;}
+            }catch{}
+            await new Promise(r=>setTimeout(r,500));
+          }
+          if(!ready)throw Error(\"SPA startup failed\");
+          const protectedResponse=await fetch(\"http://127.0.0.1:8080/me/jobs\");
+          if(protectedResponse.status!==401)throw Error(\"Anonymous protection failed: \"+protectedResponse.status);
+          console.log(\"SERVICE_IMAGE_SMOKE=PASS\");
+          "
+          '
