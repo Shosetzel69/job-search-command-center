@@ -413,9 +413,14 @@ class PairOperator:
         svc = self.gateway()
         require(primary_revision(svc) == self.old["revision"] and tags(svc) == self.old["tags"],
                 "unexpected_staging_traffic")
-        candidate = svc.get("latestReadyRevision", "").rsplit("/", 1)[-1]
-        require(candidate != self.old["revision"] and
-                candidate == svc.get("latestCreatedRevision", "").rsplit("/", 1)[-1],
+        # With --no-traffic Cloud Run can retain the serving revision in the
+        # service-level latestReadyRevision during staging. The new immutable
+        # revision is identified by latestCreatedRevision and must independently
+        # pass Ready, identity, digest and environment checks before cutover.
+        candidate = svc.get("latestCreatedRevision", "").rsplit("/", 1)[-1]
+        latest_ready = svc.get("latestReadyRevision", "").rsplit("/", 1)[-1]
+        require(REV.fullmatch(candidate) and candidate != self.old["revision"] and
+                latest_ready in (self.old["revision"], candidate),
                 "candidate_revision_not_proven")
         self.verify_revision(candidate, self.new)
         self.candidate = candidate
