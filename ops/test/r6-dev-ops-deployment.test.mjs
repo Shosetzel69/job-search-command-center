@@ -129,6 +129,17 @@ test('R6 gateway deploy failure triggers paired rollback and verification',async
  assert.deepEqual(events,['freeze','worker','gateway','rollback_gateway','rollback_worker','unfreeze']);
 });
 
+test('R6 failed first deploy step with successful compensation reports rollback attempted',async()=>{
+ const {events,callbacks}=approvedCallbacks({
+  deployWorker:async()=>{events.push('worker');throw Error('worker_partial_apply');},
+ });
+ const r=await executeApprovedDevOpsPair(plan(),callbacks);
+ assert.equal(r.state,'ROLLED_BACK');
+ assert.equal(r.rollback_attempted,true);
+ assert.equal(r.manual_intervention_required,false);
+ assert.deepEqual(events,['freeze','worker','rollback_gateway','rollback_worker','unfreeze']);
+});
+
 test('R6 partial rollback failure retains freeze and reports manual intervention',async()=>{
  const {events,callbacks}=approvedCallbacks({
   deployWorker:async()=>{events.push('worker');throw Error('worker_partial_apply');},

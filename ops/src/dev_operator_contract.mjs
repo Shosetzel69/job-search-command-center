@@ -518,10 +518,11 @@ export function projectOperatorResult(request,record){
    (m.live_pair===null||['PREVIOUS_PAIR','PROPOSED_PAIR','MIXED_OR_DRIFT'].includes(m.live_pair))&&
    (m.protected_match===null||typeof m.protected_match==='boolean')&&
    (m.lease_state===null||['OWNED_ACTIVE','OWNED_RELEASED','ABSENT','OTHER','AMBIGUOUS'].includes(m.lease_state))&&
-   ['PAIR_APPROVAL_REQUIRED','PAIR_REQUEST_PENDING','RECOVERY_REQUIRED','INDEPENDENT_ACCEPTANCE_REQUIRED'].includes(m.disposition)&&
+   ['PAIR_APPROVAL_REQUIRED','PAIR_REQUEST_PENDING','RECOVERY_REQUIRED','INDEPENDENT_ACCEPTANCE_REQUIRED','ROLLBACK_VERIFIED'].includes(m.disposition)&&
    (m.disposition==='PAIR_APPROVAL_REQUIRED'?m.pair_approval_ref===null:m.pair_approval_ref!==null)&&
    (m.disposition==='INDEPENDENT_ACCEPTANCE_REQUIRED'?m.pair_state==='SUCCEEDED'&&m.live_pair==='PROPOSED_PAIR'&&m.protected_match===true&&m.lease_state==='OWNED_RELEASED':true),
    'operator_ops_delivery_invalid');
+  operatorRequire(m.disposition!=='ROLLBACK_VERIFIED'||(m.pair_state==='ROLLED_BACK'&&m.live_pair==='PREVIOUS_PAIR'&&m.protected_match===true&&m.lease_state==='OWNED_RELEASED'),'operator_ops_rollback_evidence_invalid');
   out.ops_delivery={source_sha:m.source_sha,build_id:m.build_id,images:Object.fromEntries(packages.map(k=>[k,m.images[k]])),
    pair_approval_ref:m.pair_approval_ref,pair_state:m.pair_state,live_pair:m.live_pair,protected_match:m.protected_match,
    lease_state:m.lease_state,disposition:m.disposition,automatic_retry:false,acceptance:'PENDING',source_provenance:'UNVERIFIED'};
