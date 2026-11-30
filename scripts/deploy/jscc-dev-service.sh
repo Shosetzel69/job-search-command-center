@@ -76,6 +76,20 @@ python3 "$guard" fetch-ci "$sha" "$work/checks.json"
 immutable="$(gcp artifacts repositories describe jscc --project="$shared" \
  --location="$region" --format='value(dockerConfig.immutableTags)')"
 [[ "$immutable" == True || "$immutable" == true ]] || { echo JSCC_DEPLOY_REGISTRY_NOT_IMMUTABLE; exit 86; }
+
+# #699: the existing routes may never create a new incompatible Service/Job pair.
+# The Search Job is installed separately under explicit paired-release approval.
+verify_search_pair(){
+  local job_digest
+  job_digest="$(gcp artifacts docker images describe "europe-west1-docker.pkg.dev/jscc-shared/jscc/jscc:$sha" --project="$shared" --format='value(image_summary.digest)')" || {
+    echo JSCC_SEARCH_PAIR_IMAGE_UNVERIFIED; return 86;
+  }
+  gcp run jobs describe jscc-search-dev --project="$project" --region="$region" \
+    --format=json >"$work/search-job.json" || { echo JSCC_SEARCH_PAIR_READ_DENIED; return 86; }
+  python3 "$guard" search-pair "$work/search-job.json" "$sha" "$job_digest"
+}
+verify_search_pair
+
 gcp run services describe "$service" --project="$project" --region="$region" \
  --format=json >"$work/before.json"
 serving_rev="$(python3 "$guard" serving "$work/before.json")"
@@ -182,6 +196,7 @@ python3 "$guard" unchanged "$work/before.json" "$work/prestage.json" "$sha" "$ta
 rev_digest="$(gcp run revisions describe "$old_rev" --project="$project" --region="$region" --format='value(status.imageDigest)')"
 [[ "${rev_digest##*@}" == "$old_digest" ]] || exit 86
 # The failure handler is active before creating a staged revision.
+verify_search_pair
 stage_attempted=1
 gcp run services update "$service" --project="$project" --region="$region" \
   --image="$image_repo@$digest" --update-env-vars="SOURCE_SHA=$sha,RUNTIME_DATA_SHA=$sha" \
@@ -207,6 +222,7 @@ python3 "$guard" db "$work/stage-db.json"
 gcp run services describe "$service" --project="$project" --region="$region" \
  --format=json >"$work/precutover.json"
 python3 "$guard" stage "$work/before.json" "$work/precutover.json" "$sha" "$tag" >/dev/null
+verify_search_pair
 cutover_attempted=1
 gcp run services update-traffic "$service" --project="$project" --region="$region" \
  --to-revisions="$staged_rev=100" --quiet >"$work/cutover.log" 2>&1
