@@ -528,8 +528,14 @@ jobs:
           image=ghcr.io/niledatabase/testingcontainer@sha256:8e670df2a40b0cde96e01cccd62fc34d93bf97c065307d653a5cac940a82b869
           id="$(docker run -d --name "p659-pilot-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -e NILE_TESTING_DB_NAME=jobsearch_dev -p 127.0.0.1:55432:5432 "$image")"
           cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              docker inspect --format 'P659_CONTAINER_STATE={{json .State}}' "$id" || true
+              docker logs --tail 100 "$id" 2>&1 | grep -Ei 'error|fatal|panic|out of memory|terminated' | cut -c1-500 || true
+            fi
             docker rm -f "$id" >/dev/null
             ! docker inspect "$id" >/dev/null 2>&1
+            return "$rc"
           }
           trap cleanup EXIT
           export W025_NILE_CONTAINER_ID="$id"

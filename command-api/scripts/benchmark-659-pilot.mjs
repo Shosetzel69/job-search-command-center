@@ -13,20 +13,37 @@ const [{default:pg},r,g,e]=await Promise.all([
 const db=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:60000});
 // Benchmark listing pool: server-side 120s cancellation, client fallback 135s.
 const listingDb=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:135000});
-listingDb.on('error',error=>console.error('P659_IDLE_CONNECTION_ERROR',error.code??'unknown'));
+const admin=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:1,query_timeout:60000});
+// pg-pool removes its idle error listener when a client is checked out.
+// Install a persistent listener on every physical client before use. This
+// is benchmark-only; do not suppress unhandled errors globally.
+const failedClients=new WeakMap();
+const monitorPool=(pool,name)=>{
+  pool.on('connect',client=>{
+    client.on('error',error=>{
+      failedClients.set(client,error);
+      console.error(JSON.stringify({event:'P659_CONNECTION_ERROR',pool:name,sqlstate:error.code??null,reason:String(error.message).slice(0,200)}));
+    });
+  });
+  pool.on('error',error=>console.error(JSON.stringify({event:'P659_IDLE_CONNECTION_ERROR',pool:name,sqlstate:error.code??null,reason:String(error.message).slice(0,200)})));
+};
+monitorPool(db,'fit');monitorPool(admin,'admin');monitorPool(listingDb,'listing');
 // A pg client-side timeout does not cancel the underlying request. Never reuse
 // that socket or queue rollback behind a still-running statement.
 const guardedListingDb={async connect(){
   const client=await listingDb.connect();let poisoned=false;
   return {async query(sql,params=[]){
-    if(poisoned)throw Error('timed-out connection must be discarded');
-    try{return await client.query(sql,params)}catch(error){
-      if(/query read timeout|connection terminated|connection closed/i.test(String(error.message)))poisoned=true;
+    if(poisoned||failedClients.has(client))throw failedClients.get(client)??Error('timed-out connection must be discarded');
+    try{
+      const result=await client.query(sql,params);
+      if(failedClients.has(client))throw failedClients.get(client);
+      return result;
+    }catch(error){
+      if(failedClients.has(client)||/^08/.test(error.code??'')||/query read timeout|connection terminated|connection closed|connection error/i.test(String(error.message)))poisoned=true;
       throw error;
     }
-  },release(discard){client.release(Boolean(discard||poisoned));}};
+  },release(discard){client.release(Boolean(discard||poisoned||failedClients.has(client)));}};
 }};
-const admin=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:1,query_timeout:60000});
 const env={APP_ENV:'dev',NILE_DATABASE_URL:process.env.NILE_TEST_DATABASE_URL,NILE_MIGRATION_DATABASE_URL:process.env.NILE_MIGRATION_DATABASE_URL,JSCC_MAX_USERS:'50',BOOTSTRAP_ADMIN_GOOGLE_SUB:'p659-pilot-0'};
 const anchor=new Date('2026-11-30T22:00:00.000Z');
 const n=10000;
@@ -110,7 +127,7 @@ try{
  const baseline=(i,size,fc)=>async()=>{const x=await sqlRun(i,queryFor(i,size,fc));validate(x.value,size,fc);return x;};
  // All eight baseline cells; record failures independently. No retries hide
  // timeouts. First touch is not a verified cold cache.
- for(const size of [20,30,40,50])for(const fc of [1,2]){
+ for(const size of [40,50,20,30])for(const fc of [1,2]){
    emit('P659_CELL_START',{size,families:fc});
    const first=await sample('P659_FIRST_TOUCH',{size,families:fc,cold_verified:false},baseline(0,size,fc));
    if(size===20&&fc===2&&first)ref=first.value;
@@ -175,6 +192,6 @@ try{
    if(created)for(let rep=0;rep<3;rep++)a.push(await sample('P659_D_SAMPLE',{rep},async()=>{const x=await sqlRun(0,q);assert.deepEqual(x.value,ref);return x}));
    emit('P659_D_INDEX',{classification:created?'MEASURED_ISOLATED':'BLOCKED',create_ms:created?round(created.ms):null,...report(a),physical_plan:'UNVERIFIED'});
  }else emit('P659_D_INDEX',{classification:'BLOCKED',reason:'no valid reference response'});
- emit('P659_PILOT_R4_TERMINAL',{status:failures||!ref?'COMPLETED_WITH_FAILURES':'PASS',failures,population:n,tenants:10,container:resource(),limitations:['pilot not full matrix','first-touch is not verified cold','50 SQL only','GLOBAL only','synthetic payload distribution','no managed SLO claim']});
+ emit('P659_PILOT_R6_TERMINAL',{status:failures||!ref?'COMPLETED_WITH_FAILURES':'PASS',failures,population:n,tenants:10,container:resource(),limitations:['pilot not full matrix','40/50 prioritized; pooled connections with per-client error listeners','first-touch is not verified cold','50 SQL only','GLOBAL only','synthetic payload distribution','no managed SLO claim']});
  if(failures||!ref)process.exitCode=1;
 }finally{await Promise.all([db.end(),admin.end(),listingDb.end()])}
