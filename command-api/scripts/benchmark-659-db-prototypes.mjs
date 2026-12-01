@@ -404,6 +404,76 @@ try{
  emit('P659_PHASE3_HYBRID',{variant:'B14',rows:n,read_ms:round(hx.ms),compute_ms:round(hy.ms),write_ms:round(hz.ms),wall_ms:round(performance.now()-ht),parity:true,scope:'one tenant frozen full refresh; not integrated B3/B4 publication'});
  emit('P659_PHASE3A_TERMINAL',{status:'PASS',variants:['B14','B16','B20','B22'],limitations:['scratch tables only','no durable event queue','no all-writer proof','B9-B13 separate engine comparison deferred']});
 
+
+ // Phase 3B: alternate engines, isolated dependencies, exact numeric and
+ // normalized projection oracles. No claim of full FIT port or native Nile equivalence.
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {evaluateFitV2,FIT_CRITERIA}=await import('../../shared/fit-v2.mjs');
+ const root=mkdtempSync(join(tmpdir(),'p659-engines-'));
+ let pgid=null;
+ try{
+   const matrix=[];const rows=[];
+   for(let p=0;p<5;p++){
+     const weights=[20,20,20,15,15,10];
+     const cfg=Object.fromEntries(FIT_CRITERIA.map((k,i)=>[k,i===0?{weight:weights[i]}:{weight:weights[i],ratings:{remote:(p%5)+1,hybrid:3,onsite:1,contract:5,'synthetic employer 1':4,technology:4,training:5}}]));
+     for(const row of corpus.value){
+       const payload={...row.payload,...row.posting_payload};
+       const fit=evaluateFitV2(cfg,{compensation:payload.compensation??null,work_mode:row.work_mode,contract_type:row.contract_type,industry:payload.industry??null,career:payload.career_opportunities??null,company:row.company});
+       assert.equal(fit.state,'CONFIGURED');
+       const m={expected:Math.round(fit.score*10)};
+       fit.matrix.forEach((v,i)=>{m['w'+i]=v.weight;m['g'+i]=v.grade});
+       matrix.push(m);
+       if(p===0)rows.push({job_id:String(row.job_id),family:row.role_family,score10:m.expected});
+     }
+   }
+   const groups=[...new Set(rows.map(r=>r.family))].sort().map(f=>{const a=rows.filter(r=>r.family===f);return [f,a.length,a.reduce((s,r)=>s+r.score10,0)]});
+   const page=rows.filter(r=>r.family==='PROJECT_DELIVERY_MANAGEMENT').sort((a,b)=>b.score10-a.score10||(a.job_id<b.job_id?-1:a.job_id>b.job_id?1:0)).slice(0,40).map(r=>[r.job_id,r.score10]);
+   writeFileSync(join(root,'fixture.json'),JSON.stringify({rows,matrix,groups,page}));
+   writeFileSync(join(root,'engines.py'),"\nimport json, sys, time, os, subprocess\nfrom pathlib import Path\nimport numpy as np\nimport polars as pl\nimport duckdb\nroot=Path(sys.argv[1])\ndata=json.loads((root/'fixture.json').read_text())\nrows=data['rows']\ndef emit(event,**fields):\n print(json.dumps(dict(event=event,**fields)),flush=True)\ndef timed(fn):\n t=time.perf_counter(); v=fn(); return v,round((time.perf_counter()-t)*1000,3)\nweights=[f'w{i}' for i in range(6)]\ngrades=[f'g{i}' for i in range(6)]\ndf,load=timed(lambda:pl.DataFrame(data['matrix']))\nexpected=df['expected'].to_list()\nassert len(set(expected))>1\n# Exact numeric reduction only, inputs from actual configured JS FIT matrices.\nout,ms=timed(lambda:df.select((pl.sum_horizontal([pl.col(w)*pl.col(g) for w,g in zip(weights,grades)])*2).alias('score10'))['score10'].to_list())\nassert out==expected\nemit('P659_PHASE3B_POLARS',variant='B9',rows=len(expected),load_ms=load,compute_ms=ms,parity=True,version=pl.__version__,scope='numeric reduction of authoritative JS grades; not eligibility or evidence extraction')\narrays,load=timed(lambda:(df.select(weights).to_numpy(),df.select(grades).to_numpy()))\nout,ms=timed(lambda:(np.sum(arrays[0]*arrays[1],axis=1)*2).tolist())\nassert out==expected\nemit('P659_PHASE3B_NUMPY',variant='B10',rows=len(expected),load_ms=load,compute_ms=ms,parity=True,version=np.__version__,scope='numeric reduction only')\n# Identical projection and deterministic query in all three SQL stores.\ncon=duckdb.connect()\ncon.execute('SET threads=2')\nprojection=pl.DataFrame(rows)\n# Avoid Arrow dependency: explicit NDJSON ingestion.\nnd=root/'rows.ndjson'\n_,serialize=timed(lambda:nd.write_text(''.join(json.dumps(r,separators=(',',':'))+'\\n' for r in rows)))\n_,load=timed(lambda:con.execute(\"CREATE TABLE jobs AS SELECT * FROM read_json_auto(?, format='newline_delimited')\",[str(nd)]))\nquery=\"SELECT family, count(*) AS n, sum(score10)::BIGINT AS total FROM jobs GROUP BY family ORDER BY family\"\npage=\"SELECT job_id,score10 FROM jobs WHERE family='PROJECT_DELIVERY_MANAGEMENT' ORDER BY score10 DESC,job_id ASC LIMIT 40\"\nexpected_groups=[tuple(x) for x in data['groups']]\nexpected_page=[tuple(x) for x in data['page']]\ndef checks(c, q=query, p=page):\n a=c.execute(q).fetchall(); b=c.execute(p).fetchall()\n assert a==expected_groups and b==expected_page,(a,b[:2])\n return True\n_,ms=timed(lambda:checks(con))\nemit('P659_PHASE3B_DUCKDB',variant='B11',rows=len(rows),serialize_ms=serialize,load_ms=load,query_ms=ms,parity=True,version=duckdb.__version__)\npq=root/'jobs.parquet'\n_,write=timed(lambda:con.execute(\"COPY jobs TO ? (FORMAT PARQUET, COMPRESSION ZSTD)\",[str(pq)]))\ncon.execute('DROP TABLE jobs')\ncon.execute(\"CREATE VIEW jobs AS SELECT * FROM read_parquet(\"+ \"'\"+str(pq).replace(\"'\",\"''\")+\"'\"+\")\")\n_,ms=timed(lambda:checks(con))\nemit('P659_PHASE3B_PARQUET',variant='B12',rows=len(rows),write_ms=write,query_ms=ms,bytes=pq.stat().st_size,parity=True)\ncon.close()\n");
+   const run=(cmd,args,opts={})=>execFileSync(cmd,args,{encoding:'utf8',timeout:180000,maxBuffer:32*1024*1024,...opts});
+   const setup=await measure(()=>{
+     run('python3',['-m','venv',join(root,'venv')]);
+     run(join(root,'venv/bin/python'),['-m','pip','install','--disable-pip-version-check','--only-binary=:all:','numpy==2.2.6','polars==1.31.0','duckdb==1.3.2'],{stdio:'inherit'});
+   });
+   emit('P659_PHASE3B_DEPS',{ms:round(setup.ms),scope:'temporary CI venv only'});
+   run(join(root,'venv/bin/python'),[join(root,'engines.py'),root],{stdio:'inherit'});
+   // B13: same narrow projection and SQL in isolated native PostgreSQL
+   // and Nile. No ports, no external DB, no production secrets.
+   const csv=rows.map(r=>[r.job_id,r.family,r.score10].join(',')).join('\n')+'\n';
+   const q="SELECT family,count(*)::int AS n,sum(score10)::bigint AS total FROM p659_engine_jobs GROUP BY family ORDER BY family";
+   const p="SELECT job_id,score10 FROM p659_engine_jobs WHERE family='PROJECT_DELIVERY_MANAGEMENT' ORDER BY score10 DESC,job_id ASC LIMIT 40";
+   await admin.query('CREATE TABLE p659_engine_jobs (job_id text PRIMARY KEY,family text NOT NULL,score10 integer NOT NULL)');
+   const nl=await measure(async()=>{for(let i=0;i<rows.length;i+=250){
+     const args=[],tuples=[];for(const row of rows.slice(i,i+250)){args.push(row.job_id,row.family,row.score10);tuples.push('($'+(args.length-2)+',$'+(args.length-1)+',$'+args.length+')')}
+     await admin.query('INSERT INTO p659_engine_jobs VALUES '+tuples.join(','),args);
+   }});
+   const nq=await measure(async()=>{const a=(await admin.query(q)).rows.map(r=>[r.family,r.n,Number(r.total)]);const b=(await admin.query(p)).rows.map(r=>[r.job_id,r.score10]);assert.deepEqual(a,groups);assert.deepEqual(b,page)});
+   const image='postgres:16.9-bookworm';
+   run('docker',['pull',image],{stdio:'inherit'});
+   const imageId=run('docker',['image','inspect','--format','{{.Id}}',image]).trim();
+   pgid=run('docker',['run','-d','--network','none','-e','POSTGRES_HOST_AUTH_METHOD=trust',image]).trim();
+   assert.match(pgid,/^[a-f0-9]{64}$/);
+   const psql=(sql,extra={})=>run('docker',['exec','-i',pgid,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-At','-F','|','-c',sql],extra);
+   let ready=false;
+   for(let i=0;i<60;i++){try{if(psql('SELECT 1').trim()==='1'){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,500))}
+   assert.ok(ready,'native PostgreSQL startup');
+   psql('CREATE TABLE p659_engine_jobs (job_id text PRIMARY KEY,family text NOT NULL,score10 integer NOT NULL)');
+   const pload=await measure(()=>psql('COPY p659_engine_jobs FROM STDIN WITH (FORMAT csv)',{input:csv}));
+   // Measure query execution within a persistent psql invocation separately
+   // from docker exec startup using server EXPLAIN ANALYZE execution times.
+   const pq=await measure(()=>[psql(q),psql(p)]);
+   assert.deepEqual(pq.value[0].trim().split('\n').map(l=>{const [f,n,t]=l.split('|');return [f,Number(n),Number(t)]}),groups);
+   assert.deepEqual(pq.value[1].trim().split('\n').map(l=>{const [id,s]=l.split('|');return [id,Number(s)]}),page);
+   const plans=[q,p].map(sql=>JSON.parse(psql('EXPLAIN (ANALYZE, FORMAT JSON) '+sql))[0]['Execution Time']);
+   emit('P659_PHASE3B_POSTGRES',{variant:'B13',rows:n,image_id:imageId,version:psql('SHOW server_version').trim(),nile_load_ms:round(nl.ms),nile_query_client_ms:round(nq.ms),postgres_copy_ms:round(pload.ms),postgres_query_cli_ms:round(pq.ms),postgres_server_execution_ms:plans,parity:true,scope:'same narrow projection and query results; transport/load methods differ; no full product SQL comparison'});
+   emit('P659_PHASE3B_TERMINAL',{status:'PASS',variants:['B9','B10','B11','B12','B13'],limitations:['numeric FIT reduction only','synthetic normalized projection','single query pair','no full native PostgreSQL product schema','different transport and load methods','temporary dependencies pinned by version not hash']});
+ }finally{
+   if(pgid)execFileSync('docker',['rm','-f',pgid],{timeout:30000,stdio:'inherit'});
+   rmSync(root,{recursive:true,force:true});
+ }
+
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
  const e=await import('../src/evaluation-basis.js');
  const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
