@@ -195,8 +195,31 @@ try{
    const q=b2(q0(i,specFor(20,1)));
    const t=await measure(()=>tx(i,async c=>{
      await c.query("SET LOCAL statement_timeout='120000ms'");
-     // Bind $2 explicitly even though source date was precomputed at anchor.
-     await c.query(populationPrefix(q)+" INSERT INTO p659_db_profile (tenant_id,search_profile_id,"+cols+") SELECT $1::uuid,$3::uuid,"+cols+" FROM population WHERE $2::timestamptz IS NOT NULL",q.params.slice(0,8));
+     // Nile rejects the tenant-routing shape of INSERT ... SELECT (0A000).
+     // Keep the original population read, then use the product's proven
+     // parameterized VALUES pattern, with a bare tenant parameter per tuple.
+     const read=await measure(()=>c.query(populationPrefix(q)+" SELECT "+cols+" FROM population WHERE $2::timestamptz IS NOT NULL",q.params.slice(0,8)));
+     const rows=read.value.rows,fields=cols.split(',');
+     assert.equal(rows.length,n,'projection population cardinality');
+     assert.equal(rows.filter(row=>row.current_evaluation===true).length,n,'B2 exact input digest parity before writes');
+     const write=await measure(async()=>{
+       let inserted=0;
+       for(let start=0;start<rows.length;start+=100){
+         const args=[users[i].profile_id,bases[i].search_profile_id];
+         const tuples=rows.slice(start,start+100).map(row=>{
+           const values=fields.map(field=>{
+             assert.ok(Object.hasOwn(row,field),'missing projection field '+field);
+             args.push(row[field]);return '$'+args.length;
+           });
+           return '($1,$2,'+values.join(',')+')';
+         });
+         const result=await c.query("INSERT INTO p659_db_profile (tenant_id,search_profile_id,"+cols+") VALUES "+tuples.join(','),args);
+         assert.equal(result.rowCount,tuples.length,'projection batch cardinality');
+         inserted+=result.rowCount;
+       }
+       assert.equal(inserted,n);
+     });
+     emit('P659_DB_PROFILE_BUILD_PHASES',{user:i,read_ms:round(read.ms),write_ms:round(write.ms),rows:n,batch_size:100});
      const p=(await c.query("SELECT count(*)::int AS n,count(*) FILTER(WHERE NOT current_evaluation)::int AS pending FROM p659_db_profile WHERE tenant_id=$1 AND search_profile_id=$2",[users[i].profile_id,bases[i].search_profile_id])).rows[0];
      assert.equal(p.n,n);assert.equal(p.pending,0,'B2 exact input digest parity for all corpus rows');
      await c.query("INSERT INTO p659_db_profile_state VALUES($1,$2,1,$3,$4,$5,$6)",[users[i].profile_id,bases[i].search_profile_id,bases[i].preference_digest,q.params[4],bases[i].profile_version,anchor]);return p;
