@@ -1,0 +1,321 @@
+// #659 isolated database prototype pilot only. Never run against managed Nile.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {performance} from 'node:perf_hooks';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {admitNileCi,attestNativeDatabase} from './nile-ci-local-admission.mjs';
+assert.equal(process.env.JSCC_659_DB_PROTOTYPES,'1');
+admitNileCi();
+const [{default:pg},r,g]=await Promise.all([
+ import('pg'),import('../src/multiuser-repository.js'),import('../src/db/tenant-gateway.js')
+]);
+const db=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:60000});
+// Benchmark listing pool: server-side 120s cancellation, client fallback 135s.
+const listingDb=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:135000});
+const admin=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:1,query_timeout:60000});
+// pg-pool removes its idle error listener when a client is checked out.
+// Install a persistent listener on every physical client before use. This
+// is benchmark-only; do not suppress unhandled errors globally.
+const failedClients=new WeakMap();
+const monitorPool=(pool,name)=>{
+  pool.on('connect',client=>{
+    client.on('error',error=>{
+      failedClients.set(client,error);
+      console.error(JSON.stringify({event:'P659_CONNECTION_ERROR',pool:name,sqlstate:error.code??null,reason:String(error.message).slice(0,200)}));
+    });
+  });
+  pool.on('error',error=>console.error(JSON.stringify({event:'P659_IDLE_CONNECTION_ERROR',pool:name,sqlstate:error.code??null,reason:String(error.message).slice(0,200)})));
+};
+monitorPool(db,'fit');monitorPool(admin,'admin');monitorPool(listingDb,'listing');
+// A pg client-side timeout does not cancel the underlying request. Never reuse
+// that socket or queue rollback behind a still-running statement.
+const guardedListingDb={async connect(){
+  const client=await listingDb.connect();let poisoned=false;
+  return {async query(sql,params=[]){
+    if(poisoned||failedClients.has(client))throw failedClients.get(client)??Error('timed-out connection must be discarded');
+    try{
+      const result=await client.query(sql,params);
+      if(failedClients.has(client))throw failedClients.get(client);
+      return result;
+    }catch(error){
+      if(failedClients.has(client)||/^08/.test(error.code??'')||/query read timeout|connection terminated|connection closed|connection error/i.test(String(error.message)))poisoned=true;
+      throw error;
+    }
+  },release(discard){client.release(Boolean(discard||poisoned||failedClients.has(client)));}};
+}};
+const env={APP_ENV:'dev',NILE_DATABASE_URL:process.env.NILE_TEST_DATABASE_URL,NILE_MIGRATION_DATABASE_URL:process.env.NILE_MIGRATION_DATABASE_URL,JSCC_MAX_USERS:'50',BOOTSTRAP_ADMIN_GOOGLE_SUB:'p659-pilot-0'};
+const anchor=new Date('2026-11-30T22:00:00.000Z');
+const n=10000;
+const families=['PROJECT_DELIVERY_MANAGEMENT','SERVICE_OPERATIONS_MANAGEMENT','PRODUCT_AGILE'];
+const nomen=JSON.parse(await readFile(new URL('../../data/nomenclatures.json',import.meta.url),'utf8'));
+const taxonomy=JSON.parse(await readFile(new URL('../../shared/role-taxonomy.json',import.meta.url),'utf8'));
+const sub=families.map(f=>taxonomy.families[f].members.map(m=>m.code));
+const titles=[['Project Manager','Program Manager','PMO Manager','Delivery Manager'],['IT Service Manager','IT Operations Manager','Technical Support Manager'],['Product Manager','Product Owner','Scrum Master']];
+const emit=(event,fields={})=>console.log(JSON.stringify({event,...fields}));
+const round=x=>Math.round(x*100)/100;
+const quant=(a,p)=>[...a].sort((x,y)=>x-y)[Math.max(0,Math.ceil(a.length*p)-1)];
+const stats=a=>({n:a.length,min_ms:a.length?round(Math.min(...a)):null,p50_ms:a.length?round(quant(a,.5)):null,p95_ms:a.length>=30?round(quant(a,.95)):null,p99_ms:a.length>=100?round(quant(a,.99)):null,max_ms:a.length?round(Math.max(...a)):null});
+const measure=async f=>{const t=performance.now();const value=await f();return {ms:performance.now()-t,value}};
+const resource=()=>{try{return execFileSync('docker',['stats','--no-stream','--format','{{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}',process.env.W025_NILE_CONTAINER_ID],{encoding:'utf8',timeout:10000}).trim()}catch{return null}};
+let users=[],bases=[];
+try{
+ await attestNativeDatabase(admin);
+ const before=await admin.query('SELECT count(*)::int AS n FROM canonical_jobs');
+ assert.equal(before.rows[0].n,0,'fresh isolated DB required');
+ const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+ emit('P659_DB_START',{sha,population:n,users:10,variants:['B0','B1','B2','B3','B4'],page_sizes:[20,40],limits:[1,5,10],cache_state:'WARM_UNCONTROLLED',container:resource()});
+ const seed=await measure(async()=>{
+   // 40/35/25 family split, all subfamilies represented; variable descriptions and dates.
+   for(let start=1;start<=n;start+=1000){
+     const end=Math.min(start+999,n);
+     await admin.query(
+       "INSERT INTO canonical_jobs(job_id,title,company,location,country_codes,work_mode,role_family,lifecycle_status,first_seen_at,last_seen_at,payload,job_version,role_subfamily,seniority,contract_type,remote_scope,classification_status,classification_confidence,classification_version,evaluation_basis_hash) "+
+       "SELECT ('65900000-1111-4111-8111-'||lpad(i::text,12,'0'))::uuid,($4::jsonb->f->>(i%jsonb_array_length($4::jsonb->f))), 'Synthetic employer '||(i%251),'City '||(i%19),ARRAY['RO']::text[],CASE i%3 WHEN 0 THEN 'remote' WHEN 1 THEN 'hybrid' ELSE 'onsite' END,($3::text[])[f+1],'ACTIVE',$1::timestamptz-((i%720)*interval '1 hour'),$1::timestamptz,jsonb_build_object('description',repeat('Synthetic technical delivery and stakeholder governance requirement '||md5(i::text),20+(i%45)),'compensation',i%500+250,'source','benchmark'),1,ARRAY[($5::jsonb->f->>(i%jsonb_array_length($5::jsonb->f)))],'mid','contract','Country','matched',1,'2026.10.08-1',repeat('d',64) "+
+       "FROM (SELECT i,CASE WHEN i%100<40 THEN 0 WHEN i%100<75 THEN 1 ELSE 2 END AS f FROM generate_series($2::integer,$6::integer) i) AS s",
+       [anchor,start,families,JSON.stringify(titles),JSON.stringify(sub),end]);
+     await admin.query(
+       "INSERT INTO source_postings(posting_id,job_id,source_id,source_name,external_job_id,canonical_url,identity_kind,identity_value,posted_at,lifecycle_status,first_seen_at,last_seen_at,seen_run_id,payload) "+
+       "SELECT ('65910000-1111-4111-8111-'||lpad(i::text,12,'0'))::uuid,('65900000-1111-4111-8111-'||lpad(i::text,12,'0'))::uuid,'p659-pilot','Synthetic',i::text,'https://example.test/benchmark/'||i,'EXTERNAL_ID',i::text,CASE WHEN i%5=0 THEN NULL ELSE $1::timestamptz-((i%720)*interval '1 hour') END,'ACTIVE',$1::timestamptz,$1::timestamptz,'p659-pilot',jsonb_build_object('description',repeat('Synthetic posting '||md5(i::text),10+(i%40)),'date_posted',to_char(($1::timestamptz-((i%720)*interval '1 hour')) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')) FROM generate_series($2::integer,$3::integer) i",
+       [anchor,start,end]);
+   }
+ });
+ const volume=(await admin.query('SELECT count(*)::int AS n, sum(octet_length(payload::text))::bigint AS bytes FROM canonical_jobs')).rows[0];
+ const posting=(await admin.query('SELECT count(*)::int AS n, sum(octet_length(payload::text))::bigint AS bytes FROM source_postings')).rows[0];
+ assert.equal(volume.n,n);assert.equal(posting.n,n);
+ emit('P659_SEED',{ms:round(seed.ms),canonical:volume,posting,container:resource()});
+ for(let i=0;i<10;i++){
+   const bootstrapSeed={config:{target_role_families:families,target_role_subfamilies:sub.flat(),target_regions:['EU'],work_modes:{remote:true,hybrid:true,onsite:true},contract_types:['contract'],collection_freshness_hours:720,source_strategy:'shared',jobspipe_mode:'disabled'},applications:{schema_version:'1.0',applications:[]}};
+   const u=await r.resolveOrProvisionGoogleIdentity({sub:'p659-pilot-'+i,email:'p659-pilot-'+i+'@example.test',email_verified:true},env,{db,...(i===0?{bootstrapSeed}:{})});
+   users.push(u);
+   const config=await r.effectiveConfig(u,env,{db});
+   await r.savePreferences(u,{...config,target_role_families:families,target_role_subfamilies:sub.flat(),work_modes:{remote:true,hybrid:true,onsite:true},contract_types:['contract'],target_regions:['EU'],excluded_company_patterns:[]},env,{db});
+ }
+ assert.equal(new Set(users.map(u=>u.profile_id)).size,10);
+ // F: actual precomputation via product advance; no fabricated FIT data.
+ for(let i=0;i<10;i++){
+   let cursor=null,state,calls=0,maxMs=0,retries=0,stalled=0;const t=performance.now();
+   for(;calls<180;calls++){
+     const x=await measure(()=>r.advanceProfileEvaluation(users[i],nomen,env,{db,now:anchor,scanCursor:cursor}));
+     state=x.value;maxMs=Math.max(maxMs,x.ms);
+     assert.ok(state.evaluated<=100,'batch bound');
+     if(state.status==='COMPLETE'){assert.equal(state.pending,0);break;}
+     if(state.status==='INCOMPLETE'){
+       const next=state.scan_cursor??null;
+       if(next!==cursor||state.evaluated>0)stalled=0;else stalled++;
+       cursor=next;
+     }else if(state.status==='RETRY'||state.status==='BUSY'||state.status==='INVALIDATED'){
+       retries++;
+       // RETRY/BUSY never skip the current scan window; a provider timeout
+       // may return no scan_cursor. Only INVALIDATED restarts the scan.
+       if(state.status==='INVALIDATED')cursor=null;
+       if(state.status==='RETRY'&&state.evaluated>0)stalled=0;else stalled++;
+       emit('P659_F_PRECOMPUTE_RETRY',{user:i,call:calls+1,status:state.status,evaluated:state.evaluated,ms:round(x.ms),retries,stalled,cursor_retained:cursor!==null});
+       assert.ok(retries<=20,'FIT retry budget exceeded');
+       assert.ok(stalled<6,'FIT no-progress budget exceeded');
+       await new Promise(resolve=>setTimeout(resolve,Math.min(2000,250*2**Math.min(stalled,3))));
+     }else throw Error('advance unknown status '+state.status);
+     assert.ok(stalled<6,'FIT no-progress budget exceeded');
+   }
+   assert.equal(state?.status,'COMPLETE','FIT preparation not complete');
+   assert.equal(state.pending,0);
+   emit('P659_F_PRECOMPUTE',{user:i,calls:calls+1,retries,ms:round(performance.now()-t),max_advance_ms:round(maxMs),pending:state.pending});
+   bases.push(await g.withTenantTransaction(users[i],tx=>r.readEvaluationBasisTx(tx,nomen),{env,db}));
+ }
+
+ // All SQL substitutions are exact/fail-closed. No product queries are edited.
+ const e=await import('../src/evaluation-basis.js');
+ const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
+ const omit=['payload','posting_payload','pros','risks','exclusion_reason','fit_matrix'];
+ const narrowFields=e.EVALUATION_ROW_FIELDS_SQL.replace(',j.payload,',',').replace(',\n sp.payload AS posting_payload','');
+ assert.ok(!narrowFields.includes('j.payload')&&!narrowFields.includes('sp.payload'));
+ const sharedColumns='job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,seniority,contract_type,remote_scope,job_version,classification_status,classification_confidence,classification_version,lifecycle_status,last_seen_at,posting_id,source_name,canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,effective_posted_at';
+ const sharedDDL='job_id uuid NOT NULL,title text,company text,location text,country_codes text[],work_mode text,role_family text,role_subfamily text[],seniority text,contract_type text,remote_scope text,job_version integer,classification_status text,classification_confidence numeric,classification_version text,lifecycle_status text,last_seen_at timestamptz,posting_id uuid,source_name text,canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,effective_posted_at timestamptz';
+ const tenantCols='input_digest,archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,eligible,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,publication_precision,retrieve_at,is_repost,is_remote,evaluated_at,current_evaluation';
+ const tenantDDL='input_digest text,archived_at timestamptz,review_required_at text,score integer,eligibility_state text,eligibility_reason_code text,eligible boolean,sort_title text,display_country text,display_work_mode text,display_contract_type text,b2b boolean,publication_at timestamptz,publication_precision text,retrieve_at timestamptz,is_repost boolean,is_remote boolean,evaluated_at timestamptz,current_evaluation boolean NOT NULL';
+ const cols=sharedColumns+','+tenantCols;
+ const normalize=row=>({...row,page:row.page.map(j=>Object.fromEntries(Object.entries(j).filter(([k])=>!omit.includes(k))))});
+ const q0=(i,spec)=>r.buildGlobalListingQuery(users[i].profile_id,bases[i],spec,anchor);
+ const specFor=(size,fc,extras={})=>({...r.normalizeGlobalQuery({sort:'fit',dir:'desc',limit:size,role_family:families.slice(0,fc),...extras})});
+ const tx=(i,fn)=>g.withTenantTransaction(users[i],fn,{env,db:guardedListingDb});
+ async function run(i,q){
+   const t=performance.now();let sql_ms;
+   const value=await tx(i,async t=>{
+     await t.query("SET LOCAL statement_timeout='120000ms'");
+     const start=performance.now(),row=(await t.query(q.sql,q.params)).rows[0];sql_ms=performance.now()-start;return row;
+   });
+   return {value,sql_ms,service_ms:performance.now()-t};
+ }
+ function narrow(q){
+   let sql=exact(q.sql,e.EVALUATION_FIELDS_SQL,narrowFields+',publication.effective_posted_at,\n '+e.INPUT_DIGEST_SQL+' AS input_digest');
+   sql=exact(sql,'eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,','eval.sort_title,');
+   sql=exact(sql,'classification_version,lifecycle_status,payload,last_seen_at,posting_id,source_name,','classification_version,lifecycle_status,last_seen_at,posting_id,source_name,');
+   sql=exact(sql,'canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,posting_payload,','canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,');
+   sql=exact(sql,'eligibility_reason_code,eligible,pros,risks,exclusion_reason,fit_matrix,sort_title,','eligibility_reason_code,eligible,sort_title,');
+   // The evaluation CTE still carries fit_matrix only to test non-null validity.
+   return {...q,sql};
+ }
+ const tailExpr=exact(e.INPUT_DIGEST_SQL,'$4::text,','').replace(/^encode\(sha256\(convert_to\(/,'').replace(/::text,'UTF8'\)\),'hex'\)$/,'::text');
+ assert.ok(tailExpr.startsWith('jsonb_build_array(')&&tailExpr.endsWith(')::text'),'digest ingredient extraction');
+ // Frozen-anchor prototype only: pre-serialize original shared digest ingredients,
+ // preserving the exact JSONB canonical text encoding and original SHA256.
+ // This duplicates serialized payload bytes temporarily in the disposable DB;
+ // measure that overhead, do not recommend it as the final persistent layout.
+ const prepShared=await measure(async()=>{
+   await admin.query("CREATE TABLE p659_db_shared ("+sharedDDL+",digest_tail text NOT NULL,PRIMARY KEY(job_id))");
+   await admin.query("CREATE TABLE p659_db_generation (singleton boolean PRIMARY KEY,generation integer NOT NULL,dirty boolean NOT NULL)");
+   const sql="INSERT INTO p659_db_shared ("+sharedColumns+",digest_tail) SELECT "+narrowFields+",publication.effective_posted_at,substring(("+tailExpr+") FROM 2) "+e.EVALUATION_SOURCE_SQL.replaceAll('$2','$1')+" WHERE "+e.EVALUATION_VISIBLE_SQL.replaceAll('$2','$1');
+   await admin.query(sql,[anchor]);
+   await admin.query("INSERT INTO p659_db_generation VALUES(true,1,false)");
+   const v=(await admin.query("SELECT count(*)::int AS n,sum(octet_length(digest_tail))::bigint AS bytes FROM p659_db_shared")).rows[0];
+   assert.equal(v.n,n);return v;
+ });
+ emit('P659_DB_SHARED_BUILD',{ms:round(prepShared.ms),...prepShared.value,scope:'frozen anchor / exact serialized digest tail, temporary duplication'});
+ const sharedDigest="encode(sha256(convert_to(left(jsonb_build_array($4::text)::text,-1)||', '||j.digest_tail,'UTF8')),'hex')";
+ function b2(q){
+   let b=narrow(q);
+   const fields=sharedColumns.split(',').map(k=>'j.'+k).join(',');
+   b.sql=exact(b.sql,narrowFields+',publication.effective_posted_at,\n '+e.INPUT_DIGEST_SQL+' AS input_digest',fields+','+sharedDigest+' AS input_digest');
+   b.sql=exact(b.sql,e.EVALUATION_SOURCE_SQL,'FROM p659_db_shared j');
+   b.sql=exact(b.sql,e.EVALUATION_VISIBLE_SQL,'true');
+   return b;
+ }
+ // Capture B2 population after exact validity has been computed. Tenant-local
+ // projection and generation marker are ordinary tables, not materialized views.
+ await admin.query("CREATE TABLE p659_db_profile (tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,search_profile_id uuid NOT NULL,"+sharedDDL+","+tenantDDL+",PRIMARY KEY(tenant_id,search_profile_id,job_id))");
+ await admin.query("CREATE TABLE p659_db_profile_state (tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,search_profile_id uuid NOT NULL,generation integer NOT NULL,preference_digest text NOT NULL,algorithm text NOT NULL,profile_version integer NOT NULL,anchor timestamptz NOT NULL,PRIMARY KEY(tenant_id,search_profile_id))");
+ // Use only parameters 1..8 of the original prefix. $2 was intentionally
+ // removed from B2 source but retained via a typed fixed-anchor guard.
+ function populationPrefix(q){
+   const marker='  ), summary AS (';
+   assert.equal(q.sql.split(marker).length,2);
+   return q.sql.split(marker)[0]+'  )';
+ }
+ for(let i=0;i<users.length;i++){
+   const q=b2(q0(i,specFor(20,1)));
+   const t=await measure(()=>tx(i,async c=>{
+     await c.query("SET LOCAL statement_timeout='120000ms'");
+     // Bind $2 explicitly even though source date was precomputed at anchor.
+     await c.query(populationPrefix(q)+" INSERT INTO p659_db_profile (tenant_id,search_profile_id,"+cols+") SELECT $1::uuid,$3::uuid,"+cols+" FROM population WHERE $2::timestamptz IS NOT NULL",q.params.slice(0,8));
+     const p=(await c.query("SELECT count(*)::int AS n,count(*) FILTER(WHERE NOT current_evaluation)::int AS pending FROM p659_db_profile WHERE tenant_id=$1 AND search_profile_id=$2",[users[i].profile_id,bases[i].search_profile_id])).rows[0];
+     assert.equal(p.n,n);assert.equal(p.pending,0,'B2 exact input digest parity for all corpus rows');
+     await c.query("INSERT INTO p659_db_profile_state VALUES($1,$2,1,$3,$4,$5,$6)",[users[i].profile_id,bases[i].search_profile_id,bases[i].preference_digest,q.params[4],bases[i].profile_version,anchor]);return p;
+   }));
+   emit('P659_DB_PROFILE_BUILD',{user:i,ms:round(t.ms),...t.value});
+ }
+ const ix=await measure(async()=>{
+   // Test one explicit access path at a time; this pilot starts with two
+   // useful sort variants. Index use itself remains unproven without EXPLAIN.
+   await admin.query("CREATE INDEX p659_db_fit_idx ON p659_db_profile(tenant_id,search_profile_id,role_family,score DESC NULLS LAST,job_id ASC)");
+   await admin.query("CREATE INDEX p659_db_publication_idx ON p659_db_profile(tenant_id,search_profile_id,role_family,publication_at DESC NULLS LAST,job_id ASC)");
+ });
+ emit('P659_DB_INDEX_BUILD',{ms:round(ix.ms),indexes:2,physical_index_use:'UNVERIFIED'});
+ function b3(q){
+   let b=narrow(q);
+   // Remove tenant_evaluation and full population computation; preserve the
+   // real live basis guard, extending it with the synthetic generation gate.
+   const start=b.sql.indexOf('basis_guard AS (');
+   assert.ok(start>0);
+   b.sql='WITH '+b.sql.slice(start);
+   b.sql=exact(b.sql,'AND COALESCE(policy.policy,\'{}\'::jsonb)=$8::jsonb','AND COALESCE(policy.policy,\'{}\'::jsonb)=$8::jsonb AND EXISTS (SELECT 1 FROM p659_db_profile_state ps JOIN p659_db_generation cg ON cg.singleton=true AND cg.generation=ps.generation AND NOT cg.dirty WHERE ps.tenant_id=$1 AND ps.search_profile_id=$3 AND ps.preference_digest=$4::text AND ps.algorithm=$5::text AND ps.profile_version=$6 AND ps.anchor=$2::timestamptz)');
+   const a=b.sql.indexOf('  ), input_population AS MATERIALIZED (');
+   const z=b.sql.indexOf('  ), summary AS (',a);
+   assert.ok(a>0&&z>a);
+   b.sql=b.sql.slice(0,a)+'  ), population AS (SELECT '+cols+' FROM p659_db_profile WHERE tenant_id=$1 AND search_profile_id=$3 AND EXISTS(SELECT 1 FROM basis_guard)\n'+b.sql.slice(z);
+   return b;
+ }
+ // B4 is a fixed-snapshot cache-hit simulation. Full baseline results are
+ // measured first, then exact summary/totals bound as parameters. It is not
+ // a production cache implementation or stale-read acceptance.
+ function b4(q,ref){
+   const b=b3(q),params=[...b.params];
+   const add=v=>{params.push(v);return '$'+params.length};
+   const pending=add(ref.pending),wm=add(ref.watermark),t=ref.totals;
+   const a=b.sql.indexOf('  ), summary AS ('),z=b.sql.indexOf('  ), matched AS (',a);
+   assert.ok(a>0&&z>a);
+   b.sql=b.sql.slice(0,a)+'  ), summary AS (SELECT '+pending+'::integer AS pending,'+wm+'::text AS watermark WHERE EXISTS(SELECT 1 FROM basis_guard)\n'+b.sql.slice(z);
+   const j=b.sql.indexOf('  ), totals AS ('),k=b.sql.indexOf('  ), page AS (',j);
+   assert.ok(j>0&&k>j);
+   const values=['all_count','high','b2b','remote','repost','new24h'].map(key=>add(t[key])+'::integer AS '+key).join(',');
+   b.sql=b.sql.slice(0,j)+'  ), totals AS (SELECT '+values+' WHERE $9::numeric IS NOT NULL\n'+b.sql.slice(k);
+   return {...b,params};
+ }
+ const variants=['B0','B1','B2','B3','B4'];
+ const refs=new Map();
+ const key=(i,size,fc)=>i+'/'+size+'/'+fc;
+ function build(v,i,spec,ref){
+   const q=q0(i,spec);
+   return v==='B0'?q:v==='B1'?narrow(q):v==='B2'?b2(q):v==='B3'?b3(q):b4(q,ref);
+ }
+ function check(row,expected,v){
+   assert.ok(row?.basis_ok,'basis guard');
+   assert.equal(Number(row.pending),0);
+   assert.deepEqual(v==='B0'?normalize(row):row,expected,'narrow exact row/order/summary/totals/watermark parity '+v);
+ }
+ // Initial oracle for all ten tenants, two representative page/filter cells.
+ // B0 setup cost and exact raw result shape are observed, not part of timings.
+ for(const [size,fc] of [[20,1],[40,2]])for(let i=0;i<users.length;i++){
+   const q=q0(i,specFor(size,fc)),x=await run(i,q);
+   assert.equal(x.value.basis_ok,true);assert.equal(Number(x.value.pending),0);
+   assert.equal(Number(x.value.totals.all_count),fc===1?4000:7500);assert.equal(x.value.page.length,size+1);
+   refs.set(key(i,size,fc),normalize(x.value));
+   emit('P659_DB_ORACLE',{user:i,size,families:fc,sql_ms:round(x.sql_ms)});
+ }
+ // Full six-sort/two-direction correctness for one tenant; keyset parity
+ // on first and second page; not an exhaustive correctness or mutation suite.
+ for(const sort of ['fit','title','country','work_mode','publication','retrieve'])for(const dir of ['asc','desc']){
+   const spec=specFor(20,2,{sort,dir});
+   const x=(await run(0,build('B0',0,spec))).value,ref=normalize(x);
+   for(const v of variants.slice(1))check((await run(0,build(v,0,spec,ref))).value,ref,v);
+   const last=x.page[19];
+   const cursor={v:3,sort,dir,job_id:last.job_id,filter_hash:spec.filter_hash,profile_eval_digest:bases[0].preference_digest,watermark:x.watermark,order_status:'GLOBAL',as_of:anchor.toISOString(),null_flag:last.cursor_value===null,value:last.cursor_value};
+   const next={...spec,cursor};
+   const y=(await run(0,build('B0',0,next))).value,refNext=normalize(y);
+   for(const v of variants.slice(1))check((await run(0,build(v,0,next,refNext))).value,refNext,v);
+   emit('P659_DB_SORT_PARITY',{sort,dir,first:true,next:true,variants:5});
+ }
+ // Paired screening, not the full approved volumetric ladder:
+ // 20/one family and 40/two families; cap5 and cap10 burst, 3 waves each;
+ // cap1 single user 3 interleaved samples per cell, P95 withheld for n3.
+ const rotate=(a,k)=>a.slice(k%a.length).concat(a.slice(0,k%a.length));
+ const groups=new Map();let failures=0;
+ async function wave(v,size,fc,cap,rep){
+   const order=cap===1?[rep%users.length]:rotate([...users.keys()],rep*3);
+   let pos=0;const t=performance.now(),samples=[];
+   async function worker(){while(pos<order.length){
+     const i=order[pos++],start=performance.now(),ref=refs.get(key(i,size,fc));let row;
+     try{
+       const x=await run(i,build(v,i,specFor(size,fc),ref));check(x.value,ref,v);
+       row={status:'PASS',queue_ms:round(start-t),service_ms:round(x.service_ms),sql_ms:round(x.sql_ms),e2e_ms:round(performance.now()-t),bytes:Buffer.byteLength(JSON.stringify(x.value))};
+     }catch(error){failures++;row={status:'FAIL',reason:String(error.message).slice(0,300),sqlstate:error.code??null,e2e_ms:round(performance.now()-t)}}
+     samples.push(row);emit('P659_DB_SAMPLE',{variant:v,size,families:fc,cap,rep,user:i,...row});
+   }}
+   await Promise.all(Array.from({length:Math.min(cap,order.length)},()=>worker()));
+   const elapsed=performance.now()-t,k=[v,size,fc,cap].join('/');
+   if(!groups.has(k))groups.set(k,[]);
+   groups.get(k).push({samples,elapsed});
+ }
+ for(const [size,fc] of [[20,1],[40,2]])for(const cap of [1,5,10])for(let rep=0;rep<3;rep++){
+   for(const v of rotate(variants,(rep+cap+fc)%variants.length))await wave(v,size,fc,cap,rep);
+ }
+ for(const [key,waves] of groups){
+   const [variant,size,fc,cap]=key.split('/'),all=waves.flatMap(w=>w.samples),ok=all.filter(x=>x.status==='PASS'),elapsed=waves.reduce((a,w)=>a+w.elapsed,0);
+   emit('P659_DB_SUMMARY',{variant,size:Number(size),families:Number(fc),cap:Number(cap),attempted:all.length,success:ok.length,failed:all.length-ok.length,sql:stats(ok.map(x=>x.sql_ms)),service:stats(ok.map(x=>x.service_ms)),queue:stats(ok.map(x=>x.queue_ms)),e2e:stats(ok.map(x=>x.e2e_ms)),bytes:stats(ok.map(x=>x.bytes)),goodput:round(ok.length/(elapsed/1000)),eligible:ok.length===all.length});
+ }
+ // Simulate a real shared source mutation + atomic dirty mark in the same
+ // global transaction; no tenant DML. Prove V2 observes pending and B3's
+ // synthetic guard refuses to present a current generation.
+ const c=await admin.connect();try{
+   await c.query('BEGIN');
+   await c.query("UPDATE source_postings SET payload=jsonb_set(payload,'{description}','\"changed\"'::jsonb) WHERE job_id=(SELECT job_id FROM p659_db_shared ORDER BY job_id LIMIT 1)");
+   await c.query("UPDATE p659_db_generation SET dirty=true,generation=2 WHERE singleton=true");
+   await c.query('COMMIT');
+ }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ const dirty=(await run(0,build('B0',0,specFor(20,1)))).value;
+ assert.ok(Number(dirty.pending)>0,'oracle detects changed posting');
+ const stale=(await run(0,build('B3',0,specFor(20,1)))).value;
+ assert.equal(stale.basis_ok,false);assert.equal(stale.page.length,0);
+ emit('P659_DB_DIRTY_GUARD',{status:'PASS',oracle_pending:dirty.pending,fast_basis_ok:stale.basis_ok,scope:'one explicit dirty-mark writer only; not all-writer proof'});
+ emit('P659_DB_TERMINAL',{status:failures?'COMPLETED_WITH_FAILURES':'PASS',failures,cells:groups.size,expected_cells:30,limitations:['10k screening only','20/40 and 1/2 paired cases only','B1-B4 reduced wire fields; exact narrow parity','B2 serialized tail temporary storage; fixed anchor','B3/B4 frozen current projection/cache-hit upper bounds','no full incremental refresh, provisional parity, all-writer proof, managed SLO or actual index plan']});
+ if(failures||groups.size!==30)process.exitCode=1;
+}finally{await Promise.all([db.end(),admin.end(),listingDb.end()])}
