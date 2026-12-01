@@ -206,6 +206,105 @@ try{
  }
  emit('P659_ADV_TERMINAL',{status:'PASS',variants:['B5','B6','B7','B8'],limitations:['frozen synthetic inputs','delta detection and publication not measured','worker startup included','scratch batch insert only','B9-B14 deferred']});
 
+
+ // Phase 2: retain the original B0-B8 fixture and use a separate diverse
+ // in-memory profile set, so previous listing oracle cardinalities stay valid.
+ const phase2Prefs=[0,1,2,3,4,0,1,2,3,4].map(i=>({...bases[0].preferences,
+   ...(i===1?{target_role_families:[families[0]],target_role_subfamilies:sub[0]}:
+      i===2?{target_role_families:[families[1]],target_role_subfamilies:sub[1]}:
+      i===3?{target_regions:[],target_country_codes:['US']}:
+      i===4?{excluded_role_keywords:['Manager'],fit_threshold:95}:{})}));
+ const canonical=v=>v instanceof Date?v.toISOString():Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const hashValue=v=>createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
+ const profileKeys=phase2Prefs.map(p=>hashValue([p,nomen,anchor.toISOString()]));
+ assert.equal(new Set(profileKeys).size,5);
+ const fullHash=(rows,p)=>digestRows(rows.map(row=>evaluateSharedJob(row,p,nomen,anchor)));
+ const diverse=await measure(()=>phase2Prefs.map(p=>fullHash(corpus.value,p)));
+ assert.ok(new Set(diverse.value).size>=4,'diverse profile results required');
+ emit('P659_PHASE2_DIVERSE',{profiles:10,unique_keys:5,unique_results:new Set(diverse.value).size,ms:round(diverse.ms),scope:'synthetic preference overrides; not persisted profiles'});
+ // B17: three independent full shared reads versus a single shared read.
+ const readSql='SELECT '+basisSql.EVALUATION_ROW_FIELDS_SQL+',publication.effective_posted_at '+basisSql.EVALUATION_SOURCE_SQL.replaceAll('$2','$1')+' WHERE '+basisSql.EVALUATION_VISIBLE_SQL.replaceAll('$2','$1')+' ORDER BY j.job_id';
+ const readHash=hashValue(corpus.value);const readTimes=[];
+ for(let i=0;i<3;i++){
+   const x=await measure(async()=> (await admin.query(readSql,[anchor])).rows);
+   assert.equal(hashValue(x.value),readHash,'shared snapshot parity');
+   readTimes.push(round(x.ms));
+ }
+ emit('P659_PHASE2_SHARED_READ',{variant:'B17',reads:3,individual_ms:readTimes,repeated_ms:round(readTimes.reduce((a,b)=>a+b,0)),shared_ms:readTimes[0],bytes:Buffer.byteLength(JSON.stringify(corpus.value)),parity:true,scope:'global inputs only; no tenant state'});
+ // B18: reuse only under complete identical preference/nomenclature/anchor key.
+ // Results are private to the experiment; no cross-tenant persisted cache.
+ const reuse=await measure(()=>{
+   const cache=new Map();
+   return phase2Prefs.map((p,i)=>{const k=profileKeys[i];if(!cache.has(k))cache.set(k,fullHash(corpus.value,p));return cache.get(k)});
+ });
+ assert.deepEqual(reuse.value,diverse.value);
+ emit('P659_PHASE2_REUSE',{variant:'B18',profiles:10,unique_keys:5,full_ms:round(diverse.ms),reuse_ms:round(reuse.ms),parity:true});
+ // B19: metadata-only read plus exact payload hydration for 100 selected jobs.
+ // Do not assume descriptions can be removed from FIT input.
+ const metaFields=basisSql.EVALUATION_ROW_FIELDS_SQL.replace(',j.payload,',',').replace(',\n sp.payload AS posting_payload','');
+ assert.ok(!metaFields.includes('j.payload')&&!metaFields.includes('sp.payload'));
+ const meta=await measure(async()=> (await admin.query('SELECT '+metaFields+',publication.effective_posted_at '+basisSql.EVALUATION_SOURCE_SQL.replaceAll('$2','$1')+' WHERE '+basisSql.EVALUATION_VISIBLE_SQL.replaceAll('$2','$1')+' ORDER BY j.job_id',[anchor])).rows);
+ assert.equal(meta.value.length,n);
+ const strip=({payload,posting_payload,...rest})=>rest;
+ assert.equal(hashValue(meta.value),hashValue(corpus.value.map(strip)),'metadata parity');
+ const chosen=meta.value.slice(0,100).map(row=>row.job_id);
+ const hydrate=await measure(async()=> (await admin.query('SELECT j.job_id,j.payload,sp.payload AS posting_payload '+basisSql.EVALUATION_BATCH_SOURCE_SQL.replaceAll('$2','$1')+' WHERE j.job_id=ANY($2::uuid[]) ORDER BY j.job_id',[anchor,chosen])).rows);
+ assert.equal(hydrate.value.length,100);
+ const joined=meta.value.slice(0,100).map((row,i)=>({...row,...hydrate.value[i]}));
+ assert.equal(hashValue(joined),hashValue(corpus.value.slice(0,100)),'hydration full-row parity');
+ for(const p of phase2Prefs.slice(0,5))assert.equal(hashValue(joined.map(row=>evaluateSharedJob(row,p,nomen,anchor))),hashValue(corpus.value.slice(0,100).map(row=>evaluateSharedJob(row,p,nomen,anchor))),'hydrated FIT parity');
+ emit('P659_PHASE2_METADATA',{variant:'B19',full_ms:round(corpus.ms),metadata_ms:round(meta.ms),hydrate_ms:round(hydrate.ms),full_bytes:Buffer.byteLength(JSON.stringify(corpus.value)),metadata_bytes:Buffer.byteLength(JSON.stringify(meta.value)),hydrate_bytes:Buffer.byteLength(JSON.stringify(hydrate.value)),rows:100,parity:true});
+ // B21: controlled change journal, compared to independent full-content hash
+ // scan. Simulates version tracking; intentionally includes payload-only edits
+ // without job_version bump, and insert/delete. Not proof for real writers.
+ const originalHashes=await measure(()=>new Map(corpus.value.map(row=>[row.job_id,hashValue(row)])));
+ const changedRows=corpus.value.slice(0,100).map((row,i)=>({...row,posting_payload:{...row.posting_payload,description:'phase2 mutation '+i}}));
+ const deleted=corpus.value[100].job_id;
+ const added={...corpus.value[101],job_id:'65900000-1111-4111-8111-999999999999'};
+ const snapshot=[...changedRows,...corpus.value.slice(101),added];
+ const fullScan=await measure(()=>{
+   const next=new Map(snapshot.map(row=>[row.job_id,hashValue(row)]));
+   return [...new Set([...originalHashes.value.keys(),...next.keys()])].filter(id=>originalHashes.value.get(id)!==next.get(id)).sort();
+ });
+ const journal=await measure(()=>[...new Set([...changedRows.map(row=>row.job_id),deleted,added.job_id])].sort());
+ assert.equal(fullScan.value.length,102);assert.deepEqual(journal.value,fullScan.value);
+ emit('P659_PHASE2_VERSION',{variant:'B21',initial_hash_ms:round(originalHashes.ms),scan_ms:round(fullScan.ms),journal_ms:round(journal.ms),changed:102,parity:true,scope:'controlled in-memory journal, no real writer coverage'});
+ // B15: persistent workers load immutable corpus once, then accept multiple
+ // distinct preference tasks. Include initialization, message and hash costs.
+ const persistentCode=`
+   const {parentPort,workerData}=require('node:worker_threads');
+   (async()=>{const {evaluateSharedJob}=await import(workerData.moduleUrl);
+     const {createHash}=require('node:crypto');
+     parentPort.on('message',({id,p})=>{try{
+       const start=performance.now();
+       const result=workerData.rows.map(row=>evaluateSharedJob(row,p,workerData.nomen,new Date(workerData.anchor)));
+       parentPort.postMessage({id,digest:createHash('sha256').update(JSON.stringify(result)).digest('hex'),ms:performance.now()-start});
+     }catch(e){parentPort.postMessage({id,error:String(e.message)})}});
+     parentPort.postMessage({ready:true});
+   })().catch(e=>{throw e});
+ `;
+ for(const cap of [1,2,4]){
+   const t=performance.now();let next=0;const samples=[],workers=[];
+   try{
+     const ready=await Promise.all(Array.from({length:cap},()=>new Promise((resolve,reject)=>{
+       const w=new Worker(persistentCode,{eval:true,workerData:{moduleUrl,rows:corpus.value,nomen,anchor:anchor.toISOString()}});
+       workers.push(w);w.once('error',reject);w.once('message',m=>m.ready?resolve(w):reject(Error('worker not ready')));
+     })));
+     const startup=performance.now()-t;
+     await Promise.all(ready.map(async w=>{while(next<phase2Prefs.length){
+       const id=next++;
+       const result=await new Promise((resolve,reject)=>{
+         const onError=e=>{w.off('message',onMessage);reject(e)};
+         const onMessage=m=>{w.off('error',onError);m.error?reject(Error(m.error)):resolve(m)};
+         w.once('error',onError);w.once('message',onMessage);w.postMessage({id,p:phase2Prefs[id]});
+       });
+       assert.equal(result.id,id);assert.equal(result.digest,diverse.value[id]);samples.push(round(result.ms));
+     }}));
+     emit('P659_PHASE2_PERSISTENT',{variant:'B15',cap,users:10,startup_ms:round(startup),wall_ms:round(performance.now()-t),samples,parity:true});
+   }finally{await Promise.all(workers.map(w=>w.terminate()))}
+ }
+ emit('P659_PHASE2_TERMINAL',{status:'PASS',variants:['B15','B17','B18','B19','B21'],limitations:['synthetic in-memory diverse profiles','reuse proof frozen global inputs only','metadata query still resolves publication date','journal simulation not writer integration','B9-B14/B16/B20/B22 deferred']});
+
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
  const e=await import('../src/evaluation-basis.js');
  const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
