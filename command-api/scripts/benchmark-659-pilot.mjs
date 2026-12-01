@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
-import {gzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {admitNileCi,attestNativeDatabase} from './nile-ci-local-admission.mjs';
 assert.equal(process.env.JSCC_659_PILOT,'1');
 admitNileCi();
-const [{default:pg},r,g,e]=await Promise.all([
- import('pg'),import('../src/multiuser-repository.js'),import('../src/db/tenant-gateway.js'),import('../src/evaluation-basis.js')
+const [{default:pg},r,g]=await Promise.all([
+ import('pg'),import('../src/multiuser-repository.js'),import('../src/db/tenant-gateway.js')
 ]);
 const db=new pg.Pool({connectionString:process.env.NILE_TEST_DATABASE_URL,max:10,connectionTimeoutMillis:10000,query_timeout:60000});
 // Benchmark listing pool: server-side 120s cancellation, client fallback 135s.
@@ -57,7 +57,6 @@ const round=x=>Math.round(x*100)/100;
 const quant=(a,p)=>[...a].sort((x,y)=>x-y)[Math.max(0,Math.ceil(a.length*p)-1)];
 const stats=a=>({n:a.length,min_ms:a.length?round(Math.min(...a)):null,p50_ms:a.length?round(quant(a,.5)):null,p95_ms:a.length>=30?round(quant(a,.95)):null,p99_ms:a.length>=100?round(quant(a,.99)):null,max_ms:a.length?round(Math.max(...a)):null});
 const measure=async f=>{const t=performance.now();const value=await f();return {ms:performance.now()-t,value}};
-const replaceOnce=(s,a,b)=>{assert.equal(s.split(a).length,2,'query replacement anchor');return s.replace(a,()=>b)};
 const resource=()=>{try{return execFileSync('docker',['stats','--no-stream','--format','{{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}',process.env.W025_NILE_CONTAINER_ID],{encoding:'utf8',timeout:10000}).trim()}catch{return null}};
 let users=[],bases=[];
 try{
@@ -65,7 +64,7 @@ try{
  const before=await admin.query('SELECT count(*)::int AS n FROM canonical_jobs');
  assert.equal(before.rows[0].n,0,'fresh isolated DB required');
  const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
- emit('P659_PILOT_START',{sha,population:n,users:10,families,page_sizes:[20,30,40,50],page50:'SQL_ONLY',first_touch:'NOT_PROVEN_COLD',container:resource()});
+ emit('P659_CC_START',{sha,population:n,users:10,families,page_sizes:[20,30,40,50],page50:'SQL_ONLY',limits:[1,2,3,4,5,10],rounds:3,cache_state:'WARM_UNCONTROLLED',container:resource()});
  const seed=await measure(async()=>{
    // 40/35/25 family split, all subfamilies represented; variable descriptions and dates.
    for(let start=1;start<=n;start+=1000){
@@ -111,87 +110,83 @@ try{
  }
  const specFor=(size,fc)=>({...r.normalizeGlobalQuery({sort:'fit',dir:'desc',limit:Math.min(size,40),role_family:families.slice(0,fc)}),limit:size});
  const queryFor=(i,size,fc)=>r.buildGlobalListingQuery(users[i].profile_id,bases[i],specFor(size,fc),anchor);
- const sqlRun=async(i,q)=>measure(()=>g.withTenantTransaction(users[i],async tx=>{
-   await tx.query("SET LOCAL statement_timeout='120000ms'");
-   return (await tx.query(q.sql,q.params)).rows[0];
- },{env,db:guardedListingDb}));
- function validate(row,size,fc){assert.equal(row.basis_ok,true);assert.equal(Number(row.pending),0);assert.equal(Number(row.totals.all_count),fc===1?4000:7500);assert.equal(row.page.length,size+1);assert.ok(row.page.every(j=>families.slice(0,fc).includes(j.role_family)));assert.match(row.watermark,/^[a-f0-9]{64}$/)}
- let failures=0,ref=null;
+ // A permit covers the entire tenant transaction, including acquisition
+ // and release. Separate the listing SQL duration from transaction overhead.
+ async function sqlRun(i,q){
+   const t=performance.now();let sqlMs=null;
+   const value=await g.withTenantTransaction(users[i],async tx=>{
+     await tx.query("SET LOCAL statement_timeout='120000ms'");
+     const start=performance.now();
+     const row=(await tx.query(q.sql,q.params)).rows[0];
+     sqlMs=performance.now()-start;
+     return row;
+   },{env,db:guardedListingDb});
+   return {value,service_ms:performance.now()-t,sql_ms:sqlMs};
+ }
+ function validate(row,size,fc){
+   assert.equal(row.basis_ok,true);
+   assert.equal(Number(row.pending),0);
+   assert.equal(Number(row.totals.all_count),fc===1?4000:7500);
+   assert.equal(row.page.length,size+1);
+   assert.ok(row.page.every(j=>families.slice(0,fc).includes(j.role_family)));
+   assert.match(row.watermark,/^[a-f0-9]{64}$/);
+ }
  const errorInfo=e=>({kind:e?.code==='57014'||/timeout/i.test(String(e?.message))?'TIMEOUT':e?.code==='ERR_ASSERTION'?'PARITY_FAIL':'ERROR',sqlstate:e?.code??null,reason:String(e?.message).slice(0,240)});
- async function sample(event,fields,fn){
-   const t=performance.now();
-   try{const x=await fn();emit(event,{...fields,status:'PASS',ms:round(x.ms??(performance.now()-t))});return x;}
-   catch(error){failures++;emit(event,{...fields,status:'FAIL',elapsed_ms:round(performance.now()-t),...errorInfo(error)});return null;}
+ const limits=[1,2,3,4,5,10],sizes=[20,30,40,50],rounds=3;
+ const results=new Map(),references=new Map();
+ const key=(size,fc,cap)=>size+'/'+fc+'/'+cap;
+ const digest=row=>createHash('sha256').update(JSON.stringify(row)).digest('hex');
+ const rotate=(a,k)=>a.slice(k%a.length).concat(a.slice(0,k%a.length));
+ let errors=0,waveCount=0,allFailedWaves=0,aborted=false;
+ async function wave(size,fc,cap,rep){
+   const arrival=performance.now(),order=rotate([...users.keys()],(rep*3+size+fc)%10);
+   let next=0,active=0,peak=0;const samples=[];
+   async function worker(){
+     while(next<order.length){
+       const i=order[next++],started=performance.now();active++;peak=Math.max(peak,active);
+       let sample;
+       try{
+         const x=await sqlRun(i,queryFor(i,size,fc));validate(x.value,size,fc);
+         const k=size+'/'+fc+'/'+i,d=digest(x.value);
+         if(references.has(k))assert.equal(d,references.get(k),'cross-cap full result parity');
+         else references.set(k,d);
+         sample={status:'PASS',queue_ms:round(started-arrival),service_ms:round(x.service_ms),sql_ms:round(x.sql_ms),e2e_ms:round(performance.now()-arrival)};
+       }catch(error){
+         errors++;sample={status:'FAIL',queue_ms:round(started-arrival),service_ms:round(performance.now()-started),sql_ms:null,e2e_ms:round(performance.now()-arrival),...errorInfo(error)};
+       }finally{active--}
+       samples.push(sample);
+       emit('P659_CC_SAMPLE',{size,families:fc,cap,rep,user:i,...sample});
+     }
+   }
+   await Promise.all(Array.from({length:cap},()=>worker()));
+   assert.equal(samples.length,10);assert.ok(peak<=cap);assert.equal(active,0);
+   const elapsed=performance.now()-arrival,success=samples.filter(x=>x.status==='PASS').length;
+   const r={samples,elapsed_ms:elapsed,success,peak};
+   emit('P659_CC_WAVE',{size,families:fc,cap,rep,elapsed_ms:round(elapsed),peak_active:peak,success,failed:10-success,throughput_requests_per_s:round(success/(elapsed/1000)),container:resource()});
+   return r;
  }
- const report=a=>({...stats(a.filter(Boolean).map(x=>x.ms)),attempted:a.length,failed:a.filter(x=>!x).length});
- const baseline=(i,size,fc)=>async()=>{const x=await sqlRun(i,queryFor(i,size,fc));validate(x.value,size,fc);return x;};
- // All eight baseline cells; record failures independently. No retries hide
- // timeouts. First touch is not a verified cold cache.
- for(const size of [40,50,20,30])for(const fc of [1,2]){
-   emit('P659_CELL_START',{size,families:fc});
-   const first=await sample('P659_FIRST_TOUCH',{size,families:fc,cold_verified:false},baseline(0,size,fc));
-   if(size===20&&fc===2&&first)ref=first.value;
-   const single=[],concurrent=[],waves=[];
-   for(let rep=0;rep<3;rep++){
-     const x=await sample('P659_BASELINE_SAMPLE',{size,families:fc,mode:'single',rep,user:0},baseline(0,size,fc));
-     single.push(x);
-     if(size===20&&fc===2&&x&&!ref)ref=x.value;
+ // Each case uses the same ten tenants and fixed corpus. Rotate the cap order
+ // across repetitions and cells; no concurrent benchmark waves or hidden retries.
+ // Full response hash parity is checked per tenant/cell, not across tenants.
+ outer:for(let rep=0;rep<rounds;rep++){
+   for(const size of rotate(sizes,rep))for(const fc of (rep%2?[2,1]:[1,2])){
+     for(const cap of rotate(limits,(rep*2+sizes.indexOf(size)+fc-1)%limits.length)){
+       const r=await wave(size,fc,cap,rep),k=key(size,fc,cap);
+       if(!results.has(k))results.set(k,[]);
+       results.get(k).push(r);waveCount++;
+       allFailedWaves=r.success===0?allFailedWaves+1:0;
+       // An unavailable provider must not consume the entire five-hour budget.
+       if(allFailedWaves>=2){aborted=true;emit('P659_CC_ABORT',{reason:'two consecutive waves with zero successful requests',waveCount});break outer;}
+     }
    }
-   for(let rep=0;rep<3;rep++){
-     const wave=await measure(()=>Promise.all(users.map((_,i)=>sample('P659_BASELINE_SAMPLE',{size,families:fc,mode:'ten',rep,user:i},baseline(i,size,fc)))));
-     waves.push({ms:wave.ms});concurrent.push(...wave.value);
-     if(size===20&&fc===2&&wave.value[0]&&!ref)ref=wave.value[0].value;
-   }
-   emit('P659_V2_BASELINE',{size,families:fc,one:report(single),ten:report(concurrent),wave_ms:report(waves),container:resource()});
  }
- const q=queryFor(0,20,2);
- if(!ref){const x=await sample('P659_REFERENCE_RETRY',{size:20,families:2},baseline(0,20,2));ref=x?.value??null;}
- // A/B/C: static-hit upper bounds only, exact parity required. No runtime
- // caching/invalidation changes. Failure in a variant must not abort others.
- if(ref){
-   const variants=[['V2',()=>q.sql],['A_DIGEST_HIT',()=>replaceOnce(q.sql,e.INPUT_DIGEST_SQL,'CASE WHEN $4::text IS NOT NULL THEN eval.input_digest ELSE NULL::text END')],['B_WATERMARK_HIT',()=>{
-     const a=q.sql.indexOf('encode(sha256(convert_to(COALESCE(string_agg('),b=q.sql.indexOf(' AS watermark',a);
-     assert.ok(a>0&&b>a);return q.sql.slice(0,a)+"'"+ref.watermark+"'::text"+q.sql.slice(b);
-   }],['C_TOTALS_HIT',()=>{
-     const a=q.sql.indexOf('  ), totals AS ('),b=q.sql.indexOf('  ), page AS (',a);
-     assert.ok(a>0&&b>a);const keys=['all_count','high','b2b','remote','repost','new24h'];
-     return q.sql.slice(0,a)+'  ), totals AS (\n   SELECT '+keys.map(k=>Number(ref.totals[k])+'::integer AS '+k).join(',')+' WHERE $9::numeric IS NOT NULL\n'+q.sql.slice(b);
-   }]];
-   const results=Object.fromEntries(variants.map(([k])=>[k,[]]));
-   for(let rep=0;rep<3;rep++)for(let j=0;j<variants.length;j++){
-     const [key,build]=variants[(j+rep)%variants.length];
-     const x=await sample('P659_VARIANT_SAMPLE',{key,rep},async()=>{
-       const result=await sqlRun(0,{sql:build(),params:q.params});
-       assert.deepEqual(result.value,ref,key+' static GLOBAL parity');return result;
-     });results[key].push(x);
-   }
-   for(const [key,a] of Object.entries(results))emit('P659_VARIANT',{key,classification:key==='V2'?'MEASURED':'SIMULATED_UPPER_BOUND',...report(a)});
-   const json=JSON.stringify(ref);const short=JSON.stringify({...ref,page:ref.page.map(({payload,posting_payload,...rest})=>rest)});
-   const cache=[],fullGzip=[],shortGzip=[];
-   for(let rep=0;rep<30;rep++){
-     cache.push((await measure(()=>JSON.parse(json))).ms);
-     fullGzip.push((await measure(()=>gzipSync(json))).ms);
-     shortGzip.push((await measure(()=>gzipSync(short))).ms);
-   }
-   emit('P659_E_CACHE',{classification:'SIMULATED_UPPER_BOUND',hit_parse:stats(cache),hit_rate:'NOT_MEASURED',invalidation:'NOT_IMPLEMENTED'});
-   emit('P659_G_PAYLOAD',{classification:'SIMULATED_UPPER_BOUND',raw_bytes:Buffer.byteLength(json),reduced_bytes:Buffer.byteLength(short),gzip_bytes:gzipSync(json).length,reduced_gzip_bytes:gzipSync(short).length,full_gzip:stats(fullGzip),reduced_gzip:stats(shortGzip),network:'NOT_MEASURED'});
- }else emit('P659_COMPARISON_BLOCKED',{keys:['A','B','C','E','G'],reason:'no valid reference response'});
- // H: measure serial and concurrent independent ten-tenant requests.
- const seq=[],parallel=[];
- for(let rep=0;rep<3;rep++){
-   const serial=await measure(async()=>{const a=[];for(let i=0;i<10;i++)a.push(await sample('P659_H_SAMPLE',{rep,mode:'serial',user:i},baseline(i,20,2)));return a;});
-   const wave=await measure(()=>Promise.all(users.map((_,i)=>sample('P659_H_SAMPLE',{rep,mode:'parallel',user:i},baseline(i,20,2)))));
-   seq.push(serial.value.every(Boolean)?{ms:serial.ms}:null);parallel.push(wave.value.every(Boolean)?{ms:wave.ms}:null);
-   emit('P659_H_WAVE',{rep,serial_ms:round(serial.ms),parallel_ms:round(wave.ms),serial_failures:serial.value.filter(x=>!x).length,parallel_failures:wave.value.filter(x=>!x).length});
+ for(const size of sizes)for(const fc of [1,2])for(const cap of limits){
+   const waves=results.get(key(size,fc,cap))??[];
+   const all=waves.flatMap(w=>w.samples),ok=all.filter(x=>x.status==='PASS');
+   const elapsed=waves.reduce((sum,w)=>sum+w.elapsed_ms,0);
+   const metric=k=>stats(ok.map(x=>x[k]));
+   emit('P659_CC_SUMMARY',{size,families:fc,cap,waves:waves.length,attempted:all.length,success:ok.length,failed:all.length-ok.length,timeout:all.filter(x=>x.kind==='TIMEOUT').length,error_rate:all.length?round(100*(all.length-ok.length)/all.length):null,queue:metric('queue_ms'),service:metric('service_ms'),sql:metric('sql_ms'),e2e:metric('e2e_ms'),failed_e2e:stats(all.filter(x=>x.status!=='PASS').map(x=>x.e2e_ms)),wave_ms:stats(waves.map(x=>x.elapsed_ms)),throughput_requests_per_s:elapsed?round(ok.length/(elapsed/1000)):null,peak_active:waves.length?Math.max(...waves.map(x=>x.peak)):null,eligible_for_ranking:waves.length===rounds&&ok.length===30,meets_2s_target:waves.length===rounds&&ok.length===30?quant(ok.map(x=>x.e2e_ms),.95)<=2000:null});
  }
- emit('P659_H_PARALLEL',{sequential:report(seq),parallel:report(parallel)});
- // D isolated index last so it cannot contaminate the baseline.
- if(ref){
-   const created=await sample('P659_D_CREATE',{},()=>measure(()=>admin.query("CREATE INDEX p659_pilot_preferred_idx ON source_postings(job_id,(CASE lifecycle_status WHEN 'ACTIVE' THEN 0 WHEN 'UNCONFIRMED' THEN 1 ELSE 2 END),last_seen_at DESC,posting_id ASC)")));
-   const a=[];
-   if(created)for(let rep=0;rep<3;rep++)a.push(await sample('P659_D_SAMPLE',{rep},async()=>{const x=await sqlRun(0,q);assert.deepEqual(x.value,ref);return x}));
-   emit('P659_D_INDEX',{classification:created?'MEASURED_ISOLATED':'BLOCKED',create_ms:created?round(created.ms):null,...report(a),physical_plan:'UNVERIFIED'});
- }else emit('P659_D_INDEX',{classification:'BLOCKED',reason:'no valid reference response'});
- emit('P659_PILOT_R6_TERMINAL',{status:failures||!ref?'COMPLETED_WITH_FAILURES':'PASS',failures,population:n,tenants:10,container:resource(),limitations:['pilot not full matrix','40/50 prioritized; pooled connections with per-client error listeners','first-touch is not verified cold','50 SQL only','GLOBAL only','synthetic payload distribution','no managed SLO claim']});
- if(failures||!ref)process.exitCode=1;
+ emit('P659_CC_TERMINAL',{status:aborted?'ABORTED_PROVIDER_UNAVAILABLE':errors?'COMPLETED_WITH_FAILURES':'PASS',waves:waveCount,expected_waves:144,errors,population:n,tenants:10,limitations:['GLOBAL only','first touch/cold not controlled','50 SQL only','one fixed V2 corpus; no cache or coalescing','synthetic runner, not managed SLO']});
+ if(aborted||errors||waveCount!==144)process.exitCode=1;
 }finally{await Promise.all([db.end(),admin.end(),listingDb.end()])}

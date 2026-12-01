@@ -274,7 +274,7 @@ jobs:
   nile-contract-evidence:
     name: Nile-only native provider CI
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-benchmark-pilot' && 330 || 25 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-controlled-concurrency' && 330 || 25 }}
     env:
       APP_ENV: dev
       NILE_TESTING_DB_NAME: jobsearch_dev
@@ -517,8 +517,8 @@ jobs:
 
 
 
-      - name: Isolated benchmark 659 pilot (branch only, fresh Nile)
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-benchmark-pilot'
+      - name: Isolated benchmark 659 controlled concurrency (branch only, fresh Nile)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-controlled-concurrency'
         working-directory: command-api
         shell: bash
         env:
