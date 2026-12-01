@@ -94,18 +94,32 @@ try{
  assert.equal(new Set(users.map(u=>u.profile_id)).size,10);
  // F: actual precomputation via product advance; no fabricated FIT data.
  for(let i=0;i<10;i++){
-   let cursor=null,state,calls=0,maxMs=0;const t=performance.now();
+   let cursor=null,state,calls=0,maxMs=0,retries=0,stalled=0;const t=performance.now();
    for(;calls<180;calls++){
      const x=await measure(()=>r.advanceProfileEvaluation(users[i],nomen,env,{db,now:anchor,scanCursor:cursor}));
      state=x.value;maxMs=Math.max(maxMs,x.ms);
      assert.ok(state.evaluated<=100,'batch bound');
-     if(state.status==='COMPLETE')break;
-     if(state.status==='INCOMPLETE')cursor=state.scan_cursor??null;
-     else if(state.status==='INVALIDATED')cursor=null;
-     else throw Error('advance non-progress '+state.status);
+     if(state.status==='COMPLETE'){assert.equal(state.pending,0);break;}
+     if(state.status==='INCOMPLETE'){
+       const next=state.scan_cursor??null;
+       if(next!==cursor||state.evaluated>0)stalled=0;else stalled++;
+       cursor=next;
+     }else if(state.status==='RETRY'||state.status==='BUSY'||state.status==='INVALIDATED'){
+       retries++;
+       // RETRY/BUSY never skip the current scan window; a provider timeout
+       // may return no scan_cursor. Only INVALIDATED restarts the scan.
+       if(state.status==='INVALIDATED')cursor=null;
+       if(state.status==='RETRY'&&state.evaluated>0)stalled=0;else stalled++;
+       emit('P659_F_PRECOMPUTE_RETRY',{user:i,call:calls+1,status:state.status,evaluated:state.evaluated,ms:round(x.ms),retries,stalled,cursor_retained:cursor!==null});
+       assert.ok(retries<=20,'FIT retry budget exceeded');
+       assert.ok(stalled<6,'FIT no-progress budget exceeded');
+       await new Promise(resolve=>setTimeout(resolve,Math.min(2000,250*2**Math.min(stalled,3))));
+     }else throw Error('advance unknown status '+state.status);
+     assert.ok(stalled<6,'FIT no-progress budget exceeded');
    }
    assert.equal(state?.status,'COMPLETE','FIT preparation not complete');
-   emit('P659_F_PRECOMPUTE',{user:i,calls:calls+1,ms:round(performance.now()-t),max_advance_ms:round(maxMs),pending:state.pending??null});
+   assert.equal(state.pending,0);
+   emit('P659_F_PRECOMPUTE',{user:i,calls:calls+1,retries,ms:round(performance.now()-t),max_advance_ms:round(maxMs),pending:state.pending});
    bases.push(await g.withTenantTransaction(users[i],tx=>r.readEvaluationBasisTx(tx,nomen),{env,db}));
  }
  const specFor=(size,fc)=>({...r.normalizeGlobalQuery({sort:'fit',dir:'desc',limit:Math.min(size,40),role_family:families.slice(0,fc)}),limit:size});
