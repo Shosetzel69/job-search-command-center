@@ -305,6 +305,105 @@ try{
  }
  emit('P659_PHASE2_TERMINAL',{status:'PASS',variants:['B15','B17','B18','B19','B21'],limitations:['synthetic in-memory diverse profiles','reuse proof frozen global inputs only','metadata query still resolves publication date','journal simulation not writer integration','B9-B14/B16/B20/B22 deferred']});
 
+
+ // Phase 3A: bounded asynchronous pipeline, shared serialized corpus, hybrid
+ // read/compute/persist pilot. No production code or managed DB writes.
+ const sharedStart=performance.now();
+ const encoded=Buffer.from(JSON.stringify(corpus.value));
+ const shared=new SharedArrayBuffer(encoded.length);
+ new Uint8Array(shared).set(encoded);
+ const sharedSetup=performance.now()-sharedStart;
+ const sharedCode=`
+   const {parentPort,workerData}=require('node:worker_threads');
+   (async()=>{const {evaluateSharedJob}=await import(workerData.moduleUrl);
+     const {createHash}=require('node:crypto');
+     const dates=['last_seen_at','posted_at','posting_last_seen_at','effective_posted_at'];
+     const rows=JSON.parse(Buffer.from(workerData.shared).toString('utf8'));
+     for(const row of rows)for(const k of dates)if(typeof row[k]==='string')row[k]=new Date(row[k]);
+     parentPort.on('message',({id,p})=>{try{
+       const start=performance.now();
+       const result=rows.map(row=>evaluateSharedJob(row,p,workerData.nomen,new Date(workerData.anchor)));
+       parentPort.postMessage({id,digest:createHash('sha256').update(JSON.stringify(result)).digest('hex'),ms:performance.now()-start});
+     }catch(e){parentPort.postMessage({id,error:String(e.message)})}});
+     parentPort.postMessage({ready:true});
+   })().catch(e=>{throw e});
+ `;
+ for(const cap of [1,2,4]){
+   const t=performance.now();let next=0;const workers=[];
+   try{
+     const ready=await Promise.all(Array.from({length:cap},()=>new Promise((resolve,reject)=>{
+       const w=new Worker(sharedCode,{eval:true,workerData:{moduleUrl,shared,nomen,anchor:anchor.toISOString()}});
+       workers.push(w);w.once('error',reject);w.once('message',m=>m.ready?resolve(w):reject(Error('worker not ready')));
+     })));
+     const startup=performance.now()-t;
+     await Promise.all(ready.map(async w=>{while(next<phase2Prefs.length){
+       const id=next++;
+       const result=await new Promise((resolve,reject)=>{
+         const onError=e=>{w.off('message',onMessage);reject(e)};
+         const onMessage=m=>{w.off('error',onError);m.error?reject(Error(m.error)):resolve(m)};
+         w.once('error',onError);w.once('message',onMessage);w.postMessage({id,p:phase2Prefs[id]});
+       });
+       assert.equal(result.id,id);assert.equal(result.digest,diverse.value[id],'shared transport evaluator parity');
+     }}));
+     emit('P659_PHASE3_SHARED_MEMORY',{variant:'B16',cap,bytes:shared.byteLength,encode_copy_ms:round(sharedSetup),startup_ms:round(startup),wall_ms:round(performance.now()-t),parity:true,scope:'shared serialized bytes; each worker parses its own objects'});
+   }finally{await Promise.all(workers.map(w=>w.terminate()))}
+ }
+ // B20/B22: bounded read/compute/write pipeline with backpressure.
+ // Global reads and tenant writes are separate transactions; only publish
+ // scratch completion after all rows are verified against full evaluator.
+ await admin.query('CREATE TABLE p659_phase3_result (tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,job_id uuid NOT NULL,result jsonb NOT NULL,PRIMARY KEY(tenant_id,job_id))');
+ const pipelineReadSql='SELECT '+basisSql.EVALUATION_ROW_FIELDS_SQL+',publication.effective_posted_at '+basisSql.EVALUATION_BATCH_SOURCE_SQL.replaceAll('$2','$1')+' WHERE j.job_id=ANY($2::uuid[]) ORDER BY j.job_id';
+ const chunks=[];for(let i=0;i<n;i+=250)chunks.push(corpus.value.slice(i,i+250).map(row=>row.job_id));
+ async function pipeline(cap){
+   await g.withTenantTransaction(users[0],c=>c.query('DELETE FROM p659_phase3_result WHERE tenant_id=$1',[users[0].profile_id]),{env,db});
+   let pos=0,readMs=0,computeMs=0,writeMs=0,written=0;const t=performance.now();
+   // Multiple readers on a separate pool, bounded lanes; one tenant writer
+   // at a time avoids conflicting transactions on a single tenant.
+   let writer=Promise.resolve();let firstError;
+   async function lane(){while(pos<chunks.length&&!firstError){
+     const ids=chunks[pos++];
+     try{
+       const x=await measure(async()=> (await db.query(pipelineReadSql,[anchor,ids])).rows);
+       readMs+=x.ms;assert.equal(x.value.length,ids.length);
+       assert.deepEqual(x.value.map(row=>row.job_id),ids);
+       const y=await measure(()=>compute(x.value,{preferences:phase2Prefs[0]}));computeMs+=y.ms;
+       const write=writer.then(async()=>{
+         const z=await measure(()=>g.withTenantTransaction(users[0],async c=>{
+           const args=[users[0].profile_id],tuples=[];
+           for(let j=0;j<ids.length;j++){args.push(ids[j],JSON.stringify(y.value[j]));tuples.push('($1,$'+(args.length-1)+',$'+args.length+'::jsonb)')}
+           const v=await c.query('INSERT INTO p659_phase3_result (tenant_id,job_id,result) VALUES '+tuples.join(','),args);
+           assert.equal(v.rowCount,ids.length);return v.rowCount;
+         },{env,db}));writeMs+=z.ms;written+=z.value;
+       });
+       writer=write;await write;
+     }catch(e){firstError=e;break}
+   }}
+   await Promise.all(Array.from({length:cap},()=>lane()));await writer;if(firstError)throw firstError;
+   assert.equal(written,n);
+   const v=await g.withTenantTransaction(users[0],async c=>(await c.query('SELECT job_id,result FROM p659_phase3_result WHERE tenant_id=$1 ORDER BY job_id',[users[0].profile_id])).rows,{env,db});
+   assert.equal(v.length,n);assert.equal(hashValue(v.map(row=>row.result)),hashValue(oracle[0]),'persisted pipeline parity');
+   emit('P659_PHASE3_PIPELINE',{variant:cap===1?'B20':'B22',cap,rows:n,wall_ms:round(performance.now()-t),read_sum_ms:round(readMs),compute_sum_ms:round(computeMs),write_sum_ms:round(writeMs),parity:true,scope:'bounded scratch pipeline with serial tenant writer, includes readback; no durable queue or generation publication'});
+ }
+ for(const cap of [1,2,4])await pipeline(cap);
+ // B14: hybrid shared-read, exact reuse, incremental compute and batch write
+ // are individually measured in preceding pilots; this is a full frozen
+ // read/compute/write/readback for one tenant, not a production pipeline.
+ const ht=performance.now();
+ const hx=await measure(async()=> (await admin.query(readSql,[anchor])).rows);
+ const hy=await measure(()=>compute(hx.value,{preferences:phase2Prefs[0]}));
+ await g.withTenantTransaction(users[0],c=>c.query('DELETE FROM p659_phase3_result WHERE tenant_id=$1',[users[0].profile_id]),{env,db});
+ const hz=await measure(()=>g.withTenantTransaction(users[0],async c=>{
+   for(let start=0;start<n;start+=250){
+     const args=[users[0].profile_id],tuples=[];
+     for(let j=start;j<Math.min(n,start+250);j++){args.push(hx.value[j].job_id,JSON.stringify(hy.value[j]));tuples.push('($1,$'+(args.length-1)+',$'+args.length+'::jsonb)')}
+     assert.equal((await c.query('INSERT INTO p659_phase3_result (tenant_id,job_id,result) VALUES '+tuples.join(','),args)).rowCount,tuples.length);
+   }
+ },{env,db}));
+ const hr=await g.withTenantTransaction(users[0],async c=>(await c.query('SELECT result FROM p659_phase3_result WHERE tenant_id=$1 ORDER BY job_id',[users[0].profile_id])).rows,{env,db});
+ assert.equal(hashValue(hr.map(row=>row.result)),hashValue(oracle[0]));
+ emit('P659_PHASE3_HYBRID',{variant:'B14',rows:n,read_ms:round(hx.ms),compute_ms:round(hy.ms),write_ms:round(hz.ms),wall_ms:round(performance.now()-ht),parity:true,scope:'one tenant frozen full refresh; not integrated B3/B4 publication'});
+ emit('P659_PHASE3A_TERMINAL',{status:'PASS',variants:['B14','B16','B20','B22'],limitations:['scratch tables only','no durable event queue','no all-writer proof','B9-B13 separate engine comparison deferred']});
+
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
  const e=await import('../src/evaluation-basis.js');
  const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
