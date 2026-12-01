@@ -474,6 +474,144 @@ try{
    rmSync(root,{recursive:true,force:true});
  }
 
+
+ // Phase4A S1 integrated Nile: independent scratch source, durable journal,
+ // per-tenant atomic projection+checkpoint, global ready generation. No product DML.
+ {
+ const {evaluateFitV2,FIT_CRITERIA}=await import('../../shared/fit-v2.mjs');
+ const prefs=phase2Prefs.map((p,i)=>({...p,fit_config:Object.fromEntries(FIT_CRITERIA.map((k,j)=>[k,j===0?{weight:20}:{weight:[20,20,20,15,15,10][j],ratings:{remote:i%5+1,hybrid:3,onsite:1,contract:5,technology:4,'synthetic employer 1':4}}]))}));
+ const keys=prefs.map(p=>hashValue([p,nomen,anchor.toISOString()]));
+ assert.equal(new Set(keys).size,5);
+ const dateKeys=['last_seen_at','posted_at','posting_last_seen_at','effective_posted_at'];
+ const restore=v=>{for(const k of dateKeys)if(typeof v[k]==='string')v[k]=new Date(v[k]);return v};
+ const tenant=(i,fn)=>g.withTenantTransaction(users[i],fn,{env,db});
+ await admin.query('CREATE TABLE p659_a_source(job_id uuid PRIMARY KEY,input jsonb NOT NULL)');
+ await admin.query('CREATE TABLE p659_a_journal(generation integer NOT NULL,job_id uuid NOT NULL,op text NOT NULL,PRIMARY KEY(generation,job_id))');
+ await admin.query('CREATE TABLE p659_a_generation(singleton boolean PRIMARY KEY,generation integer NOT NULL,ready boolean NOT NULL)');
+ await admin.query('CREATE TABLE p659_a_projection(tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,job_id uuid NOT NULL,score integer,eligible boolean NOT NULL,family text NOT NULL,result_hash text NOT NULL,PRIMARY KEY(tenant_id,job_id))');
+ await admin.query('CREATE TABLE p659_a_checkpoint(tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,generation integer NOT NULL,preference_key text NOT NULL,PRIMARY KEY(tenant_id))');
+ await admin.query('CREATE INDEX p659_a_page_idx ON p659_a_projection(tenant_id,family,score DESC,job_id)');
+ const batch=250;
+ async function sourceWrite(c,rows){
+   for(let j=0;j<rows.length;j+=batch){
+     const args=[],v=rows.slice(j,j+batch).map(row=>{args.push(row.job_id,JSON.stringify(row));return '($'+(args.length-1)+',$'+args.length+'::jsonb)'});
+     assert.equal((await c.query('INSERT INTO p659_a_source VALUES '+v.join(','),args)).rowCount,v.length);
+   }
+ }
+ const seedA=await measure(async()=>{await sourceWrite(admin,corpus.value);await admin.query('INSERT INTO p659_a_generation VALUES(true,1,false)')});
+ function project(row,p){const v=evaluateSharedJob(row,p,nomen,anchor);return {job_id:row.job_id,score:v.score,eligible:v.eligible,family:row.role_family,result_hash:hashValue(v)}}
+ const allIds=corpus.value.map(r=>r.job_id);
+ async function readRows(ids,cap){
+   const parts=[];let pos=0;const batches=[];
+   for(let j=0;j<ids.length;j+=batch)batches.push(ids.slice(j,j+batch));
+   await Promise.all(Array.from({length:cap},async()=>{while(pos<batches.length){
+     const i=pos++;parts[i]=(await db.query('SELECT job_id,input FROM p659_a_source WHERE job_id=ANY($1::uuid[]) ORDER BY job_id',[batches[i]])).rows.map(r=>restore(r.input));
+   }}));return parts.flat().sort((a,b)=>a.job_id.localeCompare(b.job_id));
+ }
+ async function refresh(gen,ids,cap,{failTenant=-1}={}){
+   const start=performance.now();
+   const rd=await measure(()=>readRows(ids,cap));
+   const present=new Set(rd.value.map(r=>r.job_id)); const deleted=ids.filter(id=>!present.has(id));
+   const calc=await measure(()=>{const cache=new Map();return prefs.map((p,i)=>{if(!cache.has(keys[i]))cache.set(keys[i],rd.value.map(row=>project(row,p)));return cache.get(keys[i])})});
+   const wr=await measure(async()=>{
+     for(let i=0;i<users.length;i++){
+       await tenant(i,async c=>{
+         const checkpoint=(await c.query('SELECT generation,preference_key FROM p659_a_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+         if(checkpoint?.generation===gen){assert.equal(checkpoint.preference_key,keys[i]);return;}
+         assert.ok(gen===1?!checkpoint:checkpoint?.generation===gen-1,'checkpoint order');
+         if(gen>1)await c.query('DELETE FROM p659_a_projection WHERE tenant_id=$1 AND job_id=ANY($2::uuid[])',[users[i].profile_id,ids]);
+         for(let j=0;j<calc.value[i].length;j+=batch){
+           const args=[users[i].profile_id],v=calc.value[i].slice(j,j+batch).map(row=>{args.push(row.job_id,row.score,row.eligible,row.family,row.result_hash);return '($1,'+Array.from({length:5},(_,k)=>'$'+(args.length-4+k)).join(',')+')'});
+           assert.equal((await c.query('INSERT INTO p659_a_projection VALUES '+v.join(','),args)).rowCount,v.length);
+         }
+         if(i===failTenant)throw Error('P659_A_INJECTED_ROLLBACK');
+         if(gen>1)await c.query('DELETE FROM p659_a_checkpoint WHERE tenant_id=$1',[users[i].profile_id]);
+         await c.query('INSERT INTO p659_a_checkpoint VALUES($1,$2,$3)',[users[i].profile_id,gen,keys[i]]);
+       });
+     }
+   });
+   // Verify every tenant checkpoint before opening the globally gated read path.
+   for(let i=0;i<users.length;i++)await tenant(i,async c=>{
+     const x=(await c.query('SELECT generation,preference_key FROM p659_a_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+     assert.equal(x.generation,gen);assert.equal(x.preference_key,keys[i]);
+   });
+   assert.equal((await admin.query('UPDATE p659_a_generation SET ready=true WHERE singleton=true AND generation=$1 AND NOT ready',[gen])).rowCount,1);
+   emit('P659_PHASE4A_REFRESH',{generation:gen,ids:ids.length,deleted:deleted.length,readers:cap,unique_profiles:new Set(keys).size,read_ms:round(rd.ms),compute_ms:round(calc.ms),write_ms:round(wr.ms),wall_ms:round(performance.now()-start)});
+ }
+ async function listA(i){
+   return tenant(i,async c=>{
+     const state=(await c.query('SELECT generation,ready FROM p659_a_generation WHERE singleton=true')).rows[0];
+     if(!state.ready)return {ready:false};
+     const ck=(await c.query('SELECT generation,preference_key FROM p659_a_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+     if(ck?.generation!==state.generation||ck.preference_key!==keys[i])return {ready:false};
+     const params=[users[i].profile_id,families[0]];
+     const totals=(await c.query('SELECT count(*)::int AS n,count(*) FILTER(WHERE eligible)::int AS eligible FROM p659_a_projection WHERE tenant_id=$1 AND family=$2',params)).rows[0];
+     const page=(await c.query('SELECT job_id,score,eligible,family,result_hash FROM p659_a_projection WHERE tenant_id=$1 AND family=$2 ORDER BY score DESC NULLS LAST,job_id LIMIT 20',params)).rows;
+     const after=(await c.query('SELECT generation,ready FROM p659_a_generation WHERE singleton=true')).rows[0];
+     if(!after.ready||after.generation!==state.generation)return {ready:false};
+     return {ready:true,totals,page};
+   });
+ }
+ async function verifyA(gen){
+   const full=(await admin.query('SELECT input FROM p659_a_source ORDER BY job_id')).rows.map(r=>restore(r.input));
+   const cache=new Map(),refs=[];
+   for(let i=0;i<users.length;i++){
+     if(!cache.has(keys[i]))cache.set(keys[i],full.map(row=>project(row,prefs[i])));
+     const expected=cache.get(keys[i]);
+     const actual=await tenant(i,async c=>(await c.query('SELECT job_id,score,eligible,family,result_hash FROM p659_a_projection WHERE tenant_id=$1 ORDER BY job_id',[users[i].profile_id])).rows);
+     assert.deepEqual(actual,expected,'all persisted row hashes and projection fields');
+     const filtered=expected.filter(r=>r.family===families[0]);
+     const page=[...filtered].sort((a,b)=>(b.score??-1)-(a.score??-1)||a.job_id.localeCompare(b.job_id)).slice(0,20);
+     refs.push({ready:true,totals:{n:filtered.length,eligible:filtered.filter(r=>r.eligible).length},page});
+   }
+   const samples=[];
+   for(let rep=0;rep<3;rep++)await Promise.all(users.map(async(_,i)=>{
+     const x=await measure(()=>listA(i));assert.deepEqual(x.value,refs[i]);samples.push(x.ms);
+   }));
+   emit('P659_PHASE4A_SERVE',{generation:gen,rows:full.length,profiles:users.length,concurrency:10,latency:stats(samples),parity:true});
+ }
+ emit('P659_PHASE4A_SEED',{rows:n,ms:round(seedA.ms)});
+ await refresh(1,allIds,4);await verifyA(1);
+ // One controlled atomic writer: update 100 payloads without version bump,
+ // delete one and insert one. Journal and dirty marker commit together.
+ const edits=corpus.value.slice(0,100).map((r,i)=>({...r,posting_payload:{...r.posting_payload,description:'phase4a edit '+i}}));
+ const removed=corpus.value[100].job_id;
+ const inserted={...corpus.value[101],job_id:'65900000-1111-4111-8111-999999999998'};
+ const changes=[...edits.map(r=>[r.job_id,'UPDATE']),[removed,'DELETE'],[inserted.job_id,'INSERT']];
+ const mutation=await measure(async()=>{
+   const c=await admin.connect();try{
+     await c.query('BEGIN');
+     for(const row of edits)assert.equal((await c.query('UPDATE p659_a_source SET input=$2::jsonb WHERE job_id=$1',[row.job_id,JSON.stringify(row)])).rowCount,1);
+     assert.equal((await c.query('DELETE FROM p659_a_source WHERE job_id=$1',[removed])).rowCount,1);
+     await sourceWrite(c,[inserted]);
+     const args=[],tuples=changes.map(([id,op])=>{args.push(id,op);return '(2,$'+(args.length-1)+',$'+args.length+')'});
+     assert.equal((await c.query('INSERT INTO p659_a_journal VALUES '+tuples.join(','),args)).rowCount,changes.length);
+     assert.equal((await c.query('UPDATE p659_a_generation SET generation=2,ready=false WHERE singleton=true AND generation=1 AND ready')).rowCount,1);
+     await c.query('COMMIT');
+   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ });
+ const jr=await measure(async()=> (await admin.query('SELECT job_id,op FROM p659_a_journal WHERE generation=2 ORDER BY job_id')).rows);
+ assert.deepEqual(jr.value.map(r=>[r.job_id,r.op]),changes.sort((a,b)=>a[0].localeCompare(b[0])));
+ const changedIds=jr.value.map(r=>r.job_id);
+ const independent=(await admin.query('SELECT job_id,input FROM p659_a_source ORDER BY job_id')).rows;
+ const nextHashes=new Map(independent.map(r=>[r.job_id,hashValue(restore(r.input))]));
+ const detected=[...new Set([...originalHashes.value.keys(),...nextHashes.keys()])].filter(id=>originalHashes.value.get(id)!==nextHashes.get(id)).sort();
+ assert.deepEqual(changedIds,detected,'journal independent full hash parity');
+ assert.deepEqual(await listA(0),{ready:false});
+ emit('P659_PHASE4A_JOURNAL',{changes:changedIds.length,mutation_ms:round(mutation.ms),lookup_ms:round(jr.ms),parity:true});
+ // Interrupt after three committed tenants. Fourth tenant rolls back.
+ await assert.rejects(()=>refresh(2,changedIds,4,{failTenant:3}),/P659_A_INJECTED_ROLLBACK/);
+ assert.deepEqual(await listA(0),{ready:false});
+ await tenant(3,async c=>{
+   assert.equal((await c.query('SELECT generation FROM p659_a_checkpoint WHERE tenant_id=$1',[users[3].profile_id])).rows[0].generation,1);
+   assert.equal((await c.query('SELECT count(*)::int AS n FROM p659_a_projection WHERE tenant_id=$1',[users[3].profile_id])).rows[0].n,n);
+ });
+ const resume=await measure(()=>refresh(2,changedIds,4));
+ await verifyA(2);
+ emit('P659_PHASE4A_RECOVERY',{status:'PASS',resume_ms:round(resume.ms),rollback_checkpoint:true,dirty_guard:true,parity:true});
+ emit('P659_PHASE4A_TERMINAL',{status:'PASS',scenario:'S1',rows:n,profiles:10,limitations:['scratch source and narrow read model','fixed 4 readers and batch 250','sequential tenant writer','single controlled global writer','no production schema integration or all-writer proof','fail-closed reads during refresh, no availability guarantee','S2/S3 and concurrency tuning deferred','no product API or complete listing contract measured']});
+ }
+
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
  const e=await import('../src/evaluation-basis.js');
  const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
