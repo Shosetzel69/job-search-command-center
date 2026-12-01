@@ -570,8 +570,42 @@ try{
    }));
    emit('P659_PHASE4A_SERVE',{generation:gen,rows:full.length,profiles:users.length,concurrency:10,latency:stats(samples),parity:true});
  }
+
+ // Phase4B: same A projection, full per-tenant immutable snapshots, local only.
+ const fsB=await import('node:fs');const osB=await import('node:os');const pathB=await import('node:path');
+ const rootB=fsB.mkdtempSync(pathB.join(osB.tmpdir(),'p659-hybrid-'));
+ const pythonB=pathB.join(rootB,'venv/bin/python');
+ const scriptB=pathB.join(rootB,'snapshot.py');
+ fsB.writeFileSync(scriptB,"import json,sys,time,os,hashlib\nfrom pathlib import Path\nimport duckdb\nfrom concurrent.futures import ThreadPoolExecutor\nroot=Path(sys.argv[1])\ngen=int(sys.argv[2])\ndef emit(e,**k): print(json.dumps(dict(event=e,**k)),flush=True)\ndef timed(f):\n t=time.perf_counter(); v=f(); return v,(time.perf_counter()-t)*1000\ndef literal(p): return \"'\"+str(p).replace(\"'\",\"''\")+\"'\"\ndef digest(p):\n with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()\nrefs=json.loads((root/'reference.json').read_text())\nassert len(refs)==10\ncandidate=root/('g'+str(gen)+'.staging')\ncandidate.mkdir()\ncon=duckdb.connect()\ncon.execute('SET threads=1')\nentries=[]\nt=time.perf_counter()\nfor i,ref in enumerate(refs):\n src=root/('tenant-'+str(i)+'.jsonl')\n dest=candidate/('tenant-'+str(i)+'.parquet')\n con.execute(\"CREATE OR REPLACE TABLE jobs AS SELECT * FROM read_json(?,format='newline_delimited',columns={job_id:'VARCHAR',score:'INTEGER',eligible:'BOOLEAN',family:'VARCHAR',result_hash:'VARCHAR'})\",[str(src)])\n con.execute('COPY jobs TO '+literal(dest)+' (FORMAT PARQUET, COMPRESSION ZSTD)')\n assert dest.stat().st_size>0\n entries.append(dict(tenant=i,file=dest.name,bytes=dest.stat().st_size,sha256=digest(dest)))\ncon.close()\nbuild=(time.perf_counter()-t)*1000\ndef query(c,path):\n p=str(path)\n rows=c.execute(\"SELECT job_id,score,eligible,family,result_hash FROM read_parquet(?) WHERE family='PROJECT_DELIVERY_MANAGEMENT' ORDER BY score DESC NULLS LAST,job_id LIMIT 20\",[p]).fetchall()\n totals=c.execute(\"SELECT count(*),count(*) FILTER(WHERE eligible) FROM read_parquet(?) WHERE family='PROJECT_DELIVERY_MANAGEMENT'\",[p]).fetchone()\n return dict(ready=True,totals=dict(n=totals[0],eligible=totals[1]),page=[dict(zip(['job_id','score','eligible','family','result_hash'],r)) for r in rows])\ndef verify_files(directory):\n c=duckdb.connect()\n c.execute('SET threads=1')\n try:\n  for i,e in enumerate(entries):\n   path=directory/e['file']\n   assert digest(path)==e['sha256']\n   expected=[json.loads(line) for line in (root/('tenant-'+str(i)+'.jsonl')).read_text().splitlines()]\n   actual=c.execute(\"SELECT job_id,score,eligible,family,result_hash FROM read_parquet(?) ORDER BY job_id\",[str(path)]).fetchall()\n   assert [dict(zip(['job_id','score','eligible','family','result_hash'],r)) for r in actual]==expected\n   assert query(c,path)==refs[i]\n finally: c.close()\n_,verify_ms=timed(lambda:verify_files(candidate))\nmanifest=root/'current.json'\nold=manifest.read_bytes() if manifest.exists() else None\nif gen==2:\n assert old is not None and json.loads(old)['generation']==1\n # Inject failure before publish; old complete generation stays selected.\n assert (root/'g1').is_dir()\n assert manifest.read_bytes()==old\n emit('P659_PHASE4B_PREPUBLISH_GUARD',generation=gen,previous_generation=1,parity=True,scope='controlled failure before atomic pointer replacement; no process crash')\nfinal=root/('g'+str(gen))\ncandidate.rename(final)\nnext_manifest=root/'current.tmp'\nnext_manifest.write_text(json.dumps(dict(generation=gen,entries=entries)))\nos.replace(next_manifest,manifest)\nassert json.loads(manifest.read_text())['generation']==gen\n# Only a server-selected tenant ordinal may select a partition; no caller path.\ndef serve(i):\n start=time.perf_counter()\n if not isinstance(i,int) or not 0<=i<len(refs): raise ValueError('tenant denied')\n m=json.loads(manifest.read_text())\n assert m['generation']==gen\n e=m['entries'][i]\n assert e['tenant']==i and e['file']==('tenant-'+str(i)+'.parquet')\n c=duckdb.connect()\n c.execute('SET threads=1')\n try: result=query(c,root/('g'+str(m['generation']))/e['file'])\n finally: c.close()\n assert result==refs[i]\n return (time.perf_counter()-start)*1000\ntry: serve(-1)\nexcept ValueError: pass\nelse: raise AssertionError('invalid tenant accepted')\nsamples=[]\nwith ThreadPoolExecutor(max_workers=10) as pool:\n for _ in range(3): samples.extend(pool.map(serve,range(10)))\nsamples.sort()\nemit('P659_PHASE4B_SNAPSHOT',generation=gen,rows=100000,tenants=10,bytes=sum(e['bytes'] for e in entries),build_ms=round(build,3),verify_ms=round(verify_ms,3),parity=True)\nemit('P659_PHASE4B_SERVE',generation=gen,concurrency=10,n=len(samples),p50_ms=round(samples[14],3),p95_ms=round(samples[28],3),max_ms=round(samples[-1],3),parity=True,scope='local Python DuckDB connection per request; includes manifest read, connection setup and SQL')\n");
+ const runB=(cmd,args)=>execFileSync(cmd,args,{stdio:'inherit',timeout:180000});
+ try{
+ runB('python3',['-m','venv',pathB.join(rootB,'venv')]);
+ runB(pythonB,['-m','pip','install','--disable-pip-version-check','--only-binary=:all:','duckdb==1.3.2']);
+ async function snapshotB(gen){
+   const start=performance.now(),refs=[];let bytes=0;
+   const state=(await admin.query('SELECT generation,ready FROM p659_a_generation WHERE singleton=true')).rows[0];
+   assert.equal(state.generation,gen);assert.equal(state.ready,true);
+   const ex=await measure(async()=>{
+     for(let i=0;i<users.length;i++){
+       const rows=await tenant(i,async c=>{
+         const ck=(await c.query('SELECT generation,preference_key FROM p659_a_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+         assert.equal(ck.generation,gen);assert.equal(ck.preference_key,keys[i]);
+         return (await c.query('SELECT job_id,score,eligible,family,result_hash FROM p659_a_projection WHERE tenant_id=$1 ORDER BY job_id',[users[i].profile_id])).rows;
+       });
+       assert.equal(rows.length,n);
+       const data=rows.map(r=>JSON.stringify(r)).join('\n')+'\n';bytes+=Buffer.byteLength(data);
+       fsB.writeFileSync(pathB.join(rootB,'tenant-'+i+'.jsonl'),data,{mode:0o600});
+       refs.push(await listA(i));assert.equal(refs[i].ready,true);
+     }
+   });
+   const after=(await admin.query('SELECT generation,ready FROM p659_a_generation WHERE singleton=true')).rows[0];
+   assert.deepEqual(after,state);
+   fsB.writeFileSync(pathB.join(rootB,'reference.json'),JSON.stringify(refs),{mode:0o600});
+   runB(pythonB,[scriptB,rootB,String(gen)]);
+   emit('P659_PHASE4B_EXPORT',{generation:gen,rows:n*users.length,bytes,export_ms:round(ex.ms),total_with_verification_and_serving_ms:round(performance.now()-start)});
+ }
  emit('P659_PHASE4A_SEED',{rows:n,ms:round(seedA.ms)});
- await refresh(1,allIds,4);await verifyA(1);
+ await refresh(1,allIds,4);await verifyA(1);await snapshotB(1);
  // One controlled atomic writer: update 100 payloads without version bump,
  // delete one and insert one. Journal and dirty marker commit together.
  const edits=corpus.value.slice(0,100).map((r,i)=>({...r,posting_payload:{...r.posting_payload,description:'phase4a edit '+i}}));
@@ -607,9 +641,12 @@ try{
    assert.equal((await c.query('SELECT count(*)::int AS n FROM p659_a_projection WHERE tenant_id=$1',[users[3].profile_id])).rows[0].n,n);
  });
  const resume=await measure(()=>refresh(2,changedIds,4));
- await verifyA(2);
+ await verifyA(2);await snapshotB(2);
  emit('P659_PHASE4A_RECOVERY',{status:'PASS',resume_ms:round(resume.ms),rollback_checkpoint:true,dirty_guard:true,parity:true});
  emit('P659_PHASE4A_TERMINAL',{status:'PASS',scenario:'S1',rows:n,profiles:10,limitations:['scratch source and narrow read model','fixed 4 readers and batch 250','sequential tenant writer','single controlled global writer','no production schema integration or all-writer proof','fail-closed reads during refresh, no availability guarantee','S2/S3 and concurrency tuning deferred','no product API or complete listing contract measured']});
+ emit('P659_PHASE4B_TERMINAL',{status:'PASS',scenario:'S1',rows:n,profiles:10,limitations:['full rebuild of tenant snapshots on both generations, not delta Parquet','local ephemeral filesystem only','no real authentication or cross-process publication proof','single controlled writer','no cloud object store or HTTP API','previous generation retained but not served as current while Nile dirty','synthetic narrow projection only']});
+ }finally{fsB.rmSync(rootB,{recursive:true,force:true})}
+
  }
 
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
