@@ -172,8 +172,15 @@ try{
  });
  emit('P659_DB_SHARED_BUILD',{ms:round(prepShared.ms),...prepShared.value,scope:'frozen anchor / exact serialized digest tail, temporary duplication'});
  const sharedDigest="encode(sha256(convert_to(left(jsonb_build_array($4::text)::text,-1)||', '||j.digest_tail,'UTF8')),'hex')";
+ // Removing the original source CTE can remove the anchor's first typed use.
+ // Explicit casts preserve the product's timestamp arithmetic in prototypes.
+ function typedAnchor(q){
+   const sql=q.sql.replace(/\$2\s*-\s*(?=interval\b|\()/g,'$2::timestamptz - ').replace(/(publication_at\s*<=\s*)\$2(?![\d:])/g,(_match,prefix)=>prefix+'$2::timestamptz');
+   assert.ok(!/\$2\s*-\s*(?:interval\b|\()/.test(sql),'untyped temporal anchor');
+   return {...q,sql};
+ }
  function b2(q){
-   let b=narrow(q);
+   let b=typedAnchor(narrow(q));
    const fields=sharedColumns.split(',').map(k=>'j.'+k).join(',');
    b.sql=exact(b.sql,narrowFields+',publication.effective_posted_at,\n '+e.INPUT_DIGEST_SQL+' AS input_digest',fields+','+sharedDigest+' AS input_digest');
    b.sql=exact(b.sql,e.EVALUATION_SOURCE_SQL,'FROM p659_db_shared j');
@@ -234,7 +241,7 @@ try{
  });
  emit('P659_DB_INDEX_BUILD',{ms:round(ix.ms),indexes:2,physical_index_use:'UNVERIFIED'});
  function b3(q){
-   let b=narrow(q);
+   let b=typedAnchor(narrow(q));
    // Remove tenant_evaluation and full population computation; preserve the
    // real live basis guard, extending it with the synthetic generation gate.
    const start=b.sql.indexOf('basis_guard AS (');
@@ -289,12 +296,18 @@ try{
  for(const sort of ['fit','title','country','work_mode','publication','retrieve'])for(const dir of ['asc','desc']){
    const spec=specFor(20,2,{sort,dir});
    const x=(await run(0,build('B0',0,spec))).value,ref=normalize(x);
-   for(const v of variants.slice(1))check((await run(0,build(v,0,spec,ref))).value,ref,v);
+   for(const v of variants.slice(1)){
+     emit('P659_DB_PARITY_START',{variant:v,sort,dir,page:'first'});
+     check((await run(0,build(v,0,spec,ref))).value,ref,v);
+   }
    const last=x.page[19];
    const cursor={v:3,sort,dir,job_id:last.job_id,filter_hash:spec.filter_hash,profile_eval_digest:bases[0].preference_digest,watermark:x.watermark,order_status:'GLOBAL',as_of:anchor.toISOString(),null_flag:last.cursor_value===null,value:last.cursor_value};
    const next={...spec,cursor};
    const y=(await run(0,build('B0',0,next))).value,refNext=normalize(y);
-   for(const v of variants.slice(1))check((await run(0,build(v,0,next,refNext))).value,refNext,v);
+   for(const v of variants.slice(1)){
+     emit('P659_DB_PARITY_START',{variant:v,sort,dir,page:'next'});
+     check((await run(0,build(v,0,next,refNext))).value,refNext,v);
+   }
    emit('P659_DB_SORT_PARITY',{sort,dir,first:true,next:true,variants:5});
  }
  // Paired screening, not the full approved volumetric ladder:
