@@ -123,6 +123,89 @@ try{
    bases.push(await g.withTenantTransaction(users[i],tx=>r.readEvaluationBasisTx(tx,nomen),{env,db}));
  }
 
+
+ // E1/E2: separate the existing product evaluator from database I/O.
+ // Frozen synthetic corpus only; no alternate FIT rules, no managed database.
+ const {evaluateSharedJob}=await import('../src/profile-evaluation.js');
+ const basisSql=await import('../src/evaluation-basis.js');
+ const {Worker}=await import('node:worker_threads');
+ const corpus=await measure(async()=> (await admin.query(
+   'SELECT '+basisSql.EVALUATION_ROW_FIELDS_SQL+',publication.effective_posted_at '+basisSql.EVALUATION_SOURCE_SQL.replaceAll('$2','$1')+' WHERE '+basisSql.EVALUATION_VISIBLE_SQL.replaceAll('$2','$1')+' ORDER BY j.job_id',[anchor])).rows);
+ assert.equal(corpus.value.length,n);
+ emit('P659_ADV_READ',{rows:n,ms:round(corpus.ms),bytes:Buffer.byteLength(JSON.stringify(corpus.value))});
+ const digestRows=rows=>createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+ const compact=e=>({eligible:e.eligible,eligibilityState:e.eligibilityState,eligibilityReasonCode:e.eligibilityReasonCode,score:e.score,fitMatrix:e.fitMatrix,pros:e.pros,risks:e.risks,exclusionReason:e.exclusionReason,job:e.job});
+ const compute=(rows,basis)=>rows.map(row=>compact(evaluateSharedJob(row,basis.preferences,nomen,anchor)));
+ const oracle=[];
+ for(let i=0;i<users.length;i++){
+   const x=await measure(()=>compute(corpus.value,bases[i]));
+   oracle.push(x.value);
+   emit('P659_ADV_COMPUTE',{variant:'B8',user:i,rows:n,ms:round(x.ms),digest:digestRows(x.value)});
+ }
+ // B5: incremental recomputation of deterministically changed descriptions.
+ // Compare the patched complete output to independent full recomputation.
+ for(const pct of [1,5,20]){
+   const count=Math.ceil(n*pct/100);
+   const changed=corpus.value.slice(0,count).map((row,i)=>({...row,posting_payload:{...row.posting_payload,description:'Changed requirement '+i}}));
+   const full=[...changed,...corpus.value.slice(count)];
+   for(const i of [0,1]){
+     const delta=await measure(()=>compute(changed,bases[i]));
+     const recombined=[...delta.value,...oracle[i].slice(count)];
+     const reference=await measure(()=>compute(full,bases[i]));
+     assert.equal(digestRows(recombined),digestRows(reference.value),'incremental exact parity');
+     emit('P659_ADV_DELTA',{variant:'B5',user:i,pct,rows:count,delta_ms:round(delta.ms),full_ms:round(reference.ms),parity:true,scope:'compute only; no persistence or change detection'});
+   }
+ }
+ // B6: real CPU parallelism with worker threads; include startup, structured
+ // clone and result serialization in wall time. One task per complete tenant.
+ const moduleUrl=new URL('../src/profile-evaluation.js',import.meta.url).href;
+ const workerCode=`
+   const {parentPort,workerData}=require('node:worker_threads');
+   (async()=>{const {evaluateSharedJob}=await import(workerData.moduleUrl);
+     const {createHash}=require('node:crypto');
+     const start=performance.now();
+     const rows=workerData.rows.map(row=>evaluateSharedJob(row,workerData.preferences,workerData.nomen,new Date(workerData.anchor)));
+     parentPort.postMessage({digest:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),ms:performance.now()-start});
+   })().catch(e=>{throw e});
+ `;
+ // Product result field order equals compact() above; hash comparison checks all fields.
+ for(const cap of [1,2,4]){
+   let pos=0;const t=performance.now();const samples=[];
+   async function lane(){while(pos<users.length){
+     const i=pos++;const start=performance.now();
+     const result=await new Promise((resolve,reject)=>{
+       const w=new Worker(workerCode,{eval:true,workerData:{moduleUrl,rows:corpus.value,preferences:bases[i].preferences,nomen,anchor:anchor.toISOString()}});
+       let value;w.once('message',x=>{value=x});w.once('error',reject);w.once('exit',code=>code===0&&value?resolve(value):reject(Error('worker exit '+code)));
+     });
+     assert.equal(result.digest,digestRows(oracle[i]),'worker exact evaluator parity');
+     samples.push({user:i,compute_ms:round(result.ms),wall_ms:round(performance.now()-start)});
+   }}
+   await Promise.all(Array.from({length:cap},()=>lane()));
+   emit('P659_ADV_PARALLEL',{variant:'B6',cap,users:users.length,wall_ms:round(performance.now()-t),samples,parity:true,scope:'CPU only plus worker startup and cloning'});
+ }
+ // B7: use the exact B3 tenant table shape later in the benchmark; compare
+ // parameterized batch sizes on a separate tenant-scoped scratch table.
+ await admin.query('CREATE TABLE p659_adv_batch (tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,job_id uuid NOT NULL,result jsonb NOT NULL,PRIMARY KEY(tenant_id,job_id))');
+ for(const batch of [30,100,250,500]){
+   const elapsed=await measure(()=>g.withTenantTransaction(users[0],async c=>{
+     await c.query('DELETE FROM p659_adv_batch WHERE tenant_id=$1',[users[0].profile_id]);
+     const write=await measure(async()=>{
+       for(let start=0;start<n;start+=batch){
+         const args=[users[0].profile_id],tuples=[];
+         for(let j=start;j<Math.min(n,start+batch);j++){
+           args.push(corpus.value[j].job_id,JSON.stringify(oracle[0][j]));tuples.push('($1,$'+(args.length-1)+',$'+args.length+'::jsonb)');
+         }
+         const result=await c.query('INSERT INTO p659_adv_batch (tenant_id,job_id,result) VALUES '+tuples.join(','),args);
+         assert.equal(result.rowCount,tuples.length);
+       }
+     });
+     const v=await c.query('SELECT count(*)::int AS n FROM p659_adv_batch WHERE tenant_id=$1',[users[0].profile_id]);
+     assert.equal(v.rows[0].n,n);return write.ms;
+   },{env,db}));
+   emit('P659_ADV_BATCH',{variant:'B7',batch,rows:n,write_ms:round(elapsed.value),transaction_ms:round(elapsed.ms),scope:'scratch JSONB result, not production upsert'});
+ }
+ emit('P659_ADV_TERMINAL',{status:'PASS',variants:['B5','B6','B7','B8'],limitations:['frozen synthetic inputs','delta detection and publication not measured','worker startup included','scratch batch insert only','B9-B14 deferred']});
+
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
  const e=await import('../src/evaluation-basis.js');
  const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
