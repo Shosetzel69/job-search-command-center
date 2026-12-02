@@ -10,7 +10,9 @@ try{
  const catalog=assertNomenclatures(nomenclatures);
  const result=await refreshAfterRetrieve({nomenclatures:catalog,env,db:getPool(env)});
  console.log(JSON.stringify({event:'optimized_nile_refresh',status:'PASS',...result}));
-}catch{
- console.error(JSON.stringify({event:'optimized_nile_refresh',status:'FAILED'}));
+}catch(error){
+ const stage=['tenant_delta','tenant_begin','tenant_append','tenant_publish'].includes(error?.refreshStage)?error.refreshStage:'unclassified';
+ const sqlstate=typeof error?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.code)?error.code:null;
+ console.error(JSON.stringify({event:'optimized_nile_refresh',status:'FAILED',stage,sqlstate}));
  process.exitCode=1;
 }finally{await closePool();}
