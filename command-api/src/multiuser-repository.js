@@ -2102,7 +2102,7 @@ export function decodeGlobalCursor(raw) {
 }
 export function encodeGlobalCursor(c){return Buffer.from(JSON.stringify({v:3,...c})).toString('base64url');}
 
-export function buildGlobalListingQuery(tenant,basis,spec,anchor){
+export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=null}={}){
   const p=[tenant,anchor,basis.search_profile_id,basis.preference_digest,FIT_ALGORITHM_VERSION,
     basis.profile_version,JSON.stringify(basis.personal),JSON.stringify(basis.policy)];
   const add=v=>{p.push(v);return '$'+p.length;};
@@ -2146,6 +2146,17 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    (NOT ${cursorNull}::boolean AND (${expression} IS NULL OR ${expression} ${compare} ${value}::${cast}
     OR (${expression}=${value}::${cast} AND job_id>${cursorId}::uuid)))
    OR (${cursorNull}::boolean AND ${expression} IS NULL AND job_id>${cursorId}::uuid))`;
+  // The model path shares every filter, KPI, watermark and cursor with legacy.
+  // Readiness and live profile/policy checks are part of the same SQL statement.
+  const modelParam=modelBuild===null?null:add(modelBuild);
+  const modelGuard=modelParam===null?'':` AND EXISTS(
+    SELECT 1 FROM profile_job_model_pointer ptr
+    JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
+    JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=mb.source_generation AND g.journal_complete
+    JOIN job_evaluation_basis_state bs ON bs.singleton=true AND bs.generation=g.generation AND bs.complete AND bs.anchor=mb.anchor
+    WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$3 AND ptr.build_id=${modelParam}::uuid
+      AND mb.complete AND mb.anchor=$2 AND mb.profile_version=$6 AND mb.preference_digest=$4 AND mb.algorithm=$5
+    )`;
   // #659 V2: managed Nile differential timings show secondary hydration
   // joins amplify latency per page row. Carry the original fields through
   // the single materialized digest computation; never rejoin the corpus.
@@ -2155,9 +2166,9 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
     LEFT JOIN collection_policy policy ON policy.singleton=true
    WHERE p.tenant_id=$1 AND p.search_profile_id=$3 AND p.status='ACTIVE'
     AND p.profile_version=$6 AND COALESCE(pref.preferences,'{}'::jsonb)=$7::jsonb
-    AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb
+    AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb${modelGuard}
   ), input_population AS MATERIALIZED (
-   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, state.state->>'review_required_at' AS review_required_at,
+${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, state.state->>'review_required_at' AS review_required_at,
     eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.eligible,
     eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,
     eval.display_country,eval.display_work_mode,eval.display_contract_type,
@@ -2167,7 +2178,27 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
     eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
-   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)
+   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.country_codes,r.work_mode,r.role_family,r.role_subfamily,
+    r.seniority,r.contract_type,r.remote_scope,r.job_version,r.classification_status,r.classification_confidence,
+    r.classification_version,r.lifecycle_status,r.payload,r.last_seen_at,r.posting_id,r.source_name,
+    r.canonical_url,r.posted_at,r.posting_last_seen_at,r.repost_of_posting_id,r.posting_payload,r.effective_posted_at,
+    m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    m.score,m.eligibility_state,m.eligibility_reason_code,r.eligible,r.pros,r.risks,r.exclusion_reason,r.fit_matrix,
+    m.sort_title,m.display_country,m.display_work_mode,m.display_contract_type,m.b2b,m.publication_at,
+    r.publication_precision,m.retrieve_at,m.is_repost,m.is_remote,r.evaluated_at,
+    r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
+    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version
+   FROM profile_job_read_model m
+   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(
+    job_id uuid,title text,company text,location text,country_codes text[],work_mode text,role_family text,role_subfamily text[],
+    seniority text,contract_type text,remote_scope text,job_version integer,classification_status text,classification_confidence numeric,
+    classification_version text,lifecycle_status text,payload jsonb,last_seen_at timestamptz,posting_id uuid,source_name text,
+    canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,posting_payload jsonb,
+    effective_posted_at timestamptz,eligible boolean,pros jsonb,risks jsonb,exclusion_reason text,fit_matrix jsonb,
+    publication_precision text,evaluated_at timestamptz)
+   LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=m.job_id
+   WHERE m.tenant_id=$1 AND m.search_profile_id=$3 AND m.build_id=${modelParam}::uuid
+    AND r.job_id=m.job_id AND EXISTS(SELECT 1 FROM basis_guard)`}
   ), population AS (
    SELECT input_population.*,
     (has_fit_matrix AND cached_input_digest IS NOT DISTINCT FROM input_digest
@@ -2229,8 +2260,27 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
     spec.filter_hash=hash([spec.filter_hash,tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preferences.fit_threshold??80,basis.policy]);
     if(spec.cursor&&(spec.cursor.sort!==spec.sort||spec.cursor.dir!==spec.dir||
       spec.cursor.filter_hash!==spec.filter_hash||spec.cursor.profile_eval_digest!==basis.preference_digest))throw stale();
-    const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor);
-    const snapshot=(await measureNileSql('global_listing_sql',tx,q.sql,q.params,env)).rows?.[0];
+    // DEV-only opt-in. Do not query new relations on existing schemas unless
+    // explicitly enabled after the migration and writer-coverage gate.
+    let snapshot;
+    if(env.APP_ENV==='dev'&&env.JSCC_659_MODEL_SERVING==='1'){
+      const model=await tx.query(`SELECT ptr.build_id FROM profile_job_model_pointer ptr
+        JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
+        JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=mb.source_generation AND g.journal_complete
+        JOIN job_evaluation_basis_state bs ON bs.singleton=true AND bs.generation=g.generation AND bs.complete AND bs.anchor=mb.anchor
+        WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$2 AND mb.complete AND mb.anchor=$3
+        AND mb.profile_version=$4 AND mb.preference_digest=$5 AND mb.algorithm=$6`,
+        [tx.tenantId,basis.search_profile_id,anchor,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
+      if(model.rows?.length===1){
+        const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor,{modelBuild:String(model.rows[0].build_id)});
+        const candidate=(await measureNileSql('global_listing_model_sql',tx,q.sql,q.params,env)).rows?.[0];
+        if(candidate?.basis_ok&&Number(candidate.pending)===0)snapshot=candidate;
+      }
+    }
+    if(!snapshot){
+      const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor);
+      snapshot=(await measureNileSql('global_listing_sql',tx,q.sql,q.params,env)).rows?.[0];
+    }
     if(!snapshot?.basis_ok)throw stale();
     const pending=Number(snapshot.pending);
     if(!Number.isSafeInteger(pending)||pending<0||!HEX.test(snapshot.watermark)||!Array.isArray(snapshot.page))throw error('Global listing unavailable',503);
