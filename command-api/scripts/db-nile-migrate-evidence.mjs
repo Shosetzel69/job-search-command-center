@@ -80,11 +80,18 @@ try {
   if(!restored013.applied||restored013.after!=='ALREADY_APPLIED')throw Error('EVALUATION013_ROLLBACK_REAPPLY_FAILED');
   console.log('EVALUATION013_NATIVE_EMPTY_ROLLBACK_REAPPLY=PASS');
 
-  // Apply the exact 014 candidate only on the already-attested disposable CI DB.
-  // Existing dedicated 012/013 managed release routes retain their original scope.
-  const next=await migrate({db});
-  if(next.current!=='016'||next.applied.length!==3||next.applied[0]!=='014_shared_evaluation_basis.sql'||next.applied[1]!=='015_profile_job_read_model.sql'||next.applied[2]!=='016_shared_basis_temporal_validity.sql')
+  // Exercise the exact DEV release entrypoint on the admitted disposable native DB.
+  const {prepareOrApply659}=await import('./db-evaluation-migrate-014-016.mjs');
+  const p659Env={...evaluationEnv,P659_MIGRATION_MODE:'inspect'};
+  const before659=await prepareOrApply659({env:p659Env,buildIdentity,db,migrations:items});
+  if(before659.before!=='PENDING_014_016'||before659.applied.length)throw Error('P659_MIGRATION_NATIVE_INSPECT');
+  const env659={...p659Env,P659_MIGRATION_MODE:'apply',P659_MIGRATION_OWNER_GATE:'APPROVE_659_DEV_NILE_014_016_'+source};
+  const next=await prepareOrApply659({env:env659,buildIdentity,db,migrations:items});
+  if(next.after!=='ALREADY_APPLIED'||next.applied.length!==3||next.applied[0]!=='014_shared_evaluation_basis.sql'||next.applied[1]!=='015_profile_job_read_model.sql'||next.applied[2]!=='016_shared_basis_temporal_validity.sql')
     throw Error('W025_M01 014 apply mismatch');
+  const retry659=await prepareOrApply659({env:env659,buildIdentity,db,migrations:items});
+  if(retry659.before!=='ALREADY_APPLIED'||retry659.applied.length)throw Error('P659_MIGRATION_NATIVE_RETRY');
+  console.log('P659_MIGRATION_NATIVE_INSPECT_APPLY_RETRY=PASS');
   const initial=await db.query('SELECT generation,journal_complete FROM job_evaluation_generation WHERE singleton=true');
   if(initial.rows.length!==1||String(initial.rows[0].generation)!=='0'||initial.rows[0].journal_complete!==false)
     throw Error('W025_M01 014 initial generation mismatch');
