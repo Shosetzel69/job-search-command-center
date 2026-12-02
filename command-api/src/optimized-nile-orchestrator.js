@@ -1,0 +1,28 @@
+// #659 candidate orchestration: internal only, not mounted in HTTP or Retrieve.
+// An incomplete journal is deliberately not promoted to complete here.
+import {withTenantTransaction} from './db/tenant-gateway.js';
+import {beginModelBuildTx,appendModelBatchTx,publishModelTx} from './multiuser-repository.js';
+import {runBoundedTenantWriters} from './prepared-evaluation.js';
+
+export async function buildPreparedTenantModels({accounts,nomenclatures,sourceGeneration,anchor,env=process.env,db,resume=new Map()}){
+ if(env.APP_ENV!=='dev')throw Error('Optimized Nile candidate is DEV only');
+ if(!db||typeof db.connect!=='function')throw Error('Explicit database pool required');
+ const poolMax=Number(env.DB_POOL_MAX||2);
+ return runBoundedTenantWriters(accounts,poolMax,async account=>{
+   if(account.status!=='ACTIVE')throw Error('Active tenant required');
+   const tx=fn=>withTenantTransaction(account,fn,{env,db});
+   const build=resume.get(account.profile_id)??await tx(t=>beginModelBuildTx(t,nomenclatures,{sourceGeneration,anchor}));
+   // Durable checkpoint is stored atomically with every batch. Keep the
+   // build ID available to the caller if a later transaction fails.
+   try{
+     let previous=-1;
+     for(;;){
+       const progress=await tx(t=>appendModelBatchTx(t,nomenclatures,build));
+       if(progress.written===progress.expected)break;
+       if(progress.written<=previous||progress.exhausted)throw Error('Model build made no progress');
+       previous=progress.written;
+     }
+     return await tx(t=>publishModelTx(t,nomenclatures,build));
+   }catch(error){error.modelBuild=build;throw error}
+ });
+}
