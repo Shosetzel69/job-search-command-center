@@ -14,20 +14,21 @@ export async function buildPreparedTenantModels({accounts,nomenclatures,sourceGe
  const results=await runBoundedTenantWriters(accounts,poolMax,async account=>{
    if(account.status!=='ACTIVE')throw Error('Active tenant required');
    const tx=fn=>withTenantTransaction(account,fn,{env,db});
-   const delta=await tx(t=>refreshTenantModelDeltaTx(t,nomenclatures,{sourceGeneration,anchor,evaluate:reuse.evaluate}));
+   const stage=async (name,fn)=>{try{return await tx(fn)}catch(error){throw Object.assign(new Error('Tenant refresh stage failed',{cause:error}),{refreshStage:name,code:error?.code});}};
+   const delta=await stage('tenant_delta',t=>refreshTenantModelDeltaTx(t,nomenclatures,{sourceGeneration,anchor,evaluate:reuse.evaluate}));
    if(delta.ready)return delta;
-   const build=resume.get(account.profile_id)??await tx(t=>beginModelBuildTx(t,nomenclatures,{sourceGeneration,anchor}));
+   const build=resume.get(account.profile_id)??await stage('tenant_begin',t=>beginModelBuildTx(t,nomenclatures,{sourceGeneration,anchor}));
    // Durable checkpoint is stored atomically with every batch. Keep the
    // build ID available to the caller if a later transaction fails.
    try{
      let previous=-1;
      for(;;){
-       const progress=await tx(t=>appendModelBatchTx(t,nomenclatures,{...build,evaluate:reuse.evaluate}));
+       const progress=await stage('tenant_append',t=>appendModelBatchTx(t,nomenclatures,{...build,evaluate:reuse.evaluate}));
        if(progress.written===progress.expected)break;
        if(progress.written<=previous||progress.exhausted)throw Error('Model build made no progress');
        previous=progress.written;
      }
-     return await tx(t=>publishModelTx(t,nomenclatures,build));
+     return await stage('tenant_publish',t=>publishModelTx(t,nomenclatures,build));
    }catch(error){error.modelBuild=build;throw error}
  });
  return {results,cache:reuse.stats()};
