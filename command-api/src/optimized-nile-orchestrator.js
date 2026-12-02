@@ -73,7 +73,7 @@ export async function refreshAfterRetrieve({nomenclatures,env=process.env,db,now
      const prior=(await tx.query('SELECT generation,anchor,complete,temporal_certified,valid_until FROM job_evaluation_basis_state WHERE singleton=true FOR UPDATE')).rows?.[0];
      if(gen.journal_complete&&validAt(prior,anchor)){
        if(prior.complete&&String(prior.generation)===String(gen.generation))return {generation:String(gen.generation),anchor:new Date(prior.anchor).toISOString(),complete:true,mode:'reuse'};
-       const delta=await refreshSharedBasisDeltaTx(tx,{from:String(prior.generation),anchor:prior.anchor});
+       const delta=await refreshSharedBasisDeltaTx(tx,{from:String(prior.generation),anchor:prior.anchor,advanceTo:anchor});
        if(delta.proof.validUntil===null||anchor<new Date(delta.proof.validUntil))return {...delta,mode:'delta'};
        // Changed publication/retrieval dates can introduce a new temporal
        // boundary. Recover at a fresh anchor, never advertise the old one.
@@ -88,7 +88,7 @@ export async function refreshAfterRetrieve({nomenclatures,env=process.env,db,now
  if(!shared.complete)throw Error('Shared basis not certified');
  const accounts=await guarded(async tx=>(await tx.query(`SELECT a.user_id,p.profile_id,a.role,a.status
  FROM app_user a JOIN profile p ON p.user_id=a.user_id
- WHERE a.status='ACTIVE' AND p.provisioned_at IS NOT NULL ORDER BY p.profile_id`)).rows);
+ WHERE a.status='ACTIVE' AND a.deletion_started_at IS NULL AND p.provisioned_at IS NOT NULL ORDER BY p.profile_id`)).rows);
  const models=await buildPreparedTenantModels({accounts,nomenclatures,sourceGeneration:shared.generation,anchor:shared.anchor,env,db});
  return {generation:shared.generation,mode:shared.mode,tenants:models.results.length,cache:models.cache};
 }

@@ -29,7 +29,7 @@ export async function readPreparedEvaluationBatch(tx,{sourceGeneration,anchor,pr
  AND s.complete AND s.anchor=$2::timestamptz`,[gen,asOf]);
  if(guard.rows?.length!==1)throw Error('Prepared generation not ready');
  const r=await tx.query(`SELECT job_id,input_row,digest_tail FROM job_evaluation_basis
- WHERE source_generation<=$1::bigint AND anchor=$2::timestamptz
+ WHERE source_generation<=$1::bigint AND anchor<=$2::timestamptz
  AND ($3::uuid IS NULL OR job_id>$3::uuid) ORDER BY job_id LIMIT $4::integer`,[gen,asOf,after,limit]);
  const rows=r.rows.map(x=>{
    if(String(x.input_row?.job_id)!==String(x.job_id))throw Error('Prepared row identity mismatch');

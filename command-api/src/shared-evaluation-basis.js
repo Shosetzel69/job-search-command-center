@@ -31,7 +31,7 @@ export const SHARED_BASIS_PROOF_SQL=`WITH authoritative AS (
  WHERE ${visible}
 ), candidate AS (
  SELECT job_id,input_row,digest_tail FROM job_evaluation_basis
- WHERE anchor=$1::timestamptz AND source_generation<=$2::bigint
+ WHERE anchor<=$1::timestamptz AND source_generation<=$2::bigint
 )
 SELECT count(*) FILTER(WHERE a.job_id IS NOT NULL)::integer AS expected,
  count(*) FILTER(WHERE b.job_id IS NOT NULL)::integer AS actual,
@@ -52,8 +52,8 @@ export async function proveSharedBasisTx(tx,generation,anchor){
  return {expected,actual,mismatches,validUntil:validUntil?.toISOString()??null};
 }
 
-// Fixed anchor: never reuse this basis at another anchor without proving
-// retention and future publication transitions. No product route calls this yet.
+// Row anchors are provenance. Only a certified shared-state anchor may serve;
+// unchanged earlier rows can be reused after exact proof at the new anchor.
 export async function readSharedBasisBatch(tx,anchor,ids){
  if(!Array.isArray(ids)||ids.length>250)throw RangeError('Shared basis batch exceeds 250');
  if(!ids.length)return [];
@@ -136,10 +136,10 @@ export async function rebuildSharedBasisTx(tx,anchor,{env={}}={}){
    const certified=await tx.query('UPDATE job_evaluation_generation SET journal_complete=true WHERE singleton=true AND generation=$1::bigint',[generation]);
    if(certified.rowCount!==1)throw Error('Journal baseline certification failed');
  }
- const r=await tx.query(`INSERT INTO job_evaluation_basis_state(singleton,generation,anchor,complete,temporal_certified,valid_until)
- VALUES(true,$1,$2,$3,true,$4) ON CONFLICT(singleton) DO UPDATE SET
+ const r=await tx.query(`INSERT INTO job_evaluation_basis_state(singleton,generation,anchor,complete,temporal_certified,valid_until,delta_epoch_anchor)
+ VALUES(true,$1,$2,$3,true,$4,$2) ON CONFLICT(singleton) DO UPDATE SET
  generation=EXCLUDED.generation,anchor=EXCLUDED.anchor,complete=EXCLUDED.complete,
- temporal_certified=true,valid_until=EXCLUDED.valid_until`,[generation,asOf,complete,proof.validUntil]);
+ temporal_certified=true,valid_until=EXCLUDED.valid_until,delta_epoch_anchor=EXCLUDED.delta_epoch_anchor`,[generation,asOf,complete,proof.validUntil]);
  if(r.rowCount!==1)throw Error('Shared basis checkpoint failed');
  return {generation,anchor:asOf.toISOString(),scanned,written,proof,complete};
 }
@@ -161,16 +161,16 @@ export async function invalidateSharedBasisTx(tx,ids,{kind='UPSERT',capture=true
  return generation;
 }
 
-// Apply a bounded journal range to the fixed-anchor shared candidate. No
-// publication is authorized by this primitive. Re-read authoritative rows,
-// including preferred-posting changes; absent IDs are removed from the basis.
-export async function refreshSharedBasisDeltaTx(tx,{from,anchor}){
- const asOf=new Date(anchor);
- if(anchor==null||!Number.isFinite(asOf.getTime()))throw RangeError('Invalid delta anchor');
+// Apply changed IDs at a new anchor only within the prior proven interval.
+// Earlier unchanged rows remain valid after the exact authoritative proof.
+export async function refreshSharedBasisDeltaTx(tx,{from,anchor,advanceTo=anchor}){
+ const previous=new Date(anchor),asOf=new Date(advanceTo);
+ if(anchor==null||advanceTo==null||!Number.isFinite(previous.getTime())||!Number.isFinite(asOf.getTime())||asOf<previous||asOf>new Date())throw RangeError('Invalid delta anchor');
  const state=await lockSharedGeneration(tx),to=String(state.generation);
  if(!/^(0|[1-9][0-9]*)$/.test(String(from))||BigInt(from)>BigInt(to))throw RangeError('Invalid delta generation');
- const prior=await tx.query('SELECT generation,anchor,temporal_certified FROM job_evaluation_basis_state WHERE singleton=true FOR UPDATE');
- if(state.journal_complete!==true||prior.rows?.length!==1||prior.rows[0].temporal_certified!==true||String(prior.rows[0].generation)!==String(from)||new Date(prior.rows[0].anchor).toISOString()!==asOf.toISOString())
+ const prior=await tx.query('SELECT generation,anchor,temporal_certified,valid_until,delta_epoch_anchor FROM job_evaluation_basis_state WHERE singleton=true FOR UPDATE');
+ if(state.journal_complete!==true||prior.rows?.length!==1||prior.rows[0].temporal_certified!==true||String(prior.rows[0].generation)!==String(from)||new Date(prior.rows[0].anchor).toISOString()!==previous.toISOString()||prior.rows[0].delta_epoch_anchor==null||
+ (prior.rows[0].valid_until!==null&&asOf>=new Date(prior.rows[0].valid_until)))
    throw Error('Delta requires matching fixed-anchor base');
  const range=await tx.query('SELECT count(DISTINCT generation)::bigint AS n FROM job_change_journal WHERE generation>$1::bigint AND generation<=$2::bigint',[from,to]);
  if(range.rows?.length!==1||BigInt(range.rows[0].n)!==BigInt(to)-BigInt(from))throw Error('Journal generation gap');
@@ -190,7 +190,7 @@ export async function refreshSharedBasisDeltaTx(tx,{from,anchor}){
  const proof=await proveSharedBasisTx(tx,to,asOf);
  // The locked journal was certified, its generation range is contiguous,
  // and the independent full proof found no omitted/incorrect inputs.
- const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=true,temporal_certified=true,valid_until=$2 WHERE singleton=true',[to,proof.validUntil]);
+ const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=true,temporal_certified=true,valid_until=$2,anchor=$3 WHERE singleton=true',[to,proof.validUntil,asOf]);
  if(r.rowCount!==1)throw Error('Delta checkpoint failed');
  return {from:String(from),generation:to,anchor:asOf.toISOString(),changed,written,removed,proof,complete:true};
 }

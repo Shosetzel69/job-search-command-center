@@ -173,6 +173,75 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
     assert.notEqual(userFoundation.search_profile_id, ownerFoundationA.search_profile_id);
 
     });
+    await t.test('P659 native post-commit tenant model delta and legacy listing parity',async()=>{
+      const {withTransaction}=await import('../src/db/pool.js');
+      const {lockSharedGeneration,invalidateSharedBasisTx}=await import('../src/shared-evaluation-basis.js');
+      const {refreshAfterRetrieve}=await import('../src/optimized-nile-orchestrator.js');
+      const {readModelFitPageTx}=await import('../src/multiuser-repository.js');
+      const catalog=JSON.parse(await readFile(new URL('../../data/nomenclatures.json',import.meta.url),'utf8'));
+      const opt={...env,JSCC_659_JOURNAL:'1',JSCC_659_MODEL_SERVING:'1',DB_POOL_MAX:'3'};
+      const first=new Date('2026-01-03T12:00:00Z'),second=new Date('2026-01-03T12:01:00Z'),seen=new Date('2026-01-03T11:00:00Z');
+      const ids=[randomUUID(),randomUUID()],posts=[randomUUID(),randomUUID()];
+      const write=fn=>withTransaction(async tx=>{await lockSharedGeneration(tx);return fn(tx);},{env,db:runtimeDb});
+      const tenant=(a,fn)=>withTenantTransaction(a,fn,{env,db:runtimeDb});
+      const pointer=a=>tenant(a,async tx=>(await tx.query('SELECT build_id FROM profile_job_model_pointer WHERE tenant_id=$1',[tx.tenantId])).rows[0]?.build_id);
+      try{
+        await write(async tx=>{
+          for(let i=0;i<ids.length;i++){
+            await tx.query(`INSERT INTO canonical_jobs(job_id,title,company,country_codes,work_mode,role_family,lifecycle_status,first_seen_at,last_seen_at,payload,job_version,role_subfamily,seniority,contract_type,remote_scope,classification_status,classification_confidence,classification_version,evaluation_basis_hash)
+              VALUES($1,$2,'P659 Native',ARRAY['RO']::text[],'remote','PROJECT_DELIVERY_MANAGEMENT','ACTIVE',$3,$3,'{}'::jsonb,1,ARRAY['project_management']::text[],'mid','contract','Country','matched',1,'2026.10.08-1',repeat('c',64))`,[ids[i],'P659NATIVE Project Manager '+i,seen]);
+            await tx.query(`INSERT INTO source_postings(posting_id,job_id,source_id,source_name,identity_kind,identity_value,external_job_id,posted_at,lifecycle_status,first_seen_at,last_seen_at,seen_run_id,payload)
+              VALUES($1,$2,'p659-model','P659 native','EXTERNAL_ID',$3,$3,$4,'ACTIVE',$4,$4,'p659-model','{}'::jsonb)`,[posts[i],ids[i],posts[i],seen]);
+          }
+          await invalidateSharedBasisTx(tx,ids);
+        });
+        const initial=await refreshAfterRetrieve({nomenclatures:catalog,env:opt,db:runtimeDb,now:()=>first});
+        assert.ok(initial.tenants>=2);
+        const ownerBuild=await pointer(ownerA),userBuild=await pointer(user);
+        assert.ok(ownerBuild&&userBuild&&ownerBuild!==userBuild);
+        // Existing legacy evaluator and all six sorts are independent oracles.
+        const parity=async a=>{
+          const advanced=await advanceProfileEvaluation(a,catalog,env,{db:runtimeDb,now:second});
+          assert.equal(advanced.status,'COMPLETE');
+          for(const sort of ['fit','publication','retrieve','title','country','mode']){
+            const spec={sort,dir:'desc',limit:20,q:'P659NATIVE'};
+            const legacy=await listGlobalProfileJobs(a,catalog,spec,env,{db:runtimeDb,now:second});
+            const optimized=await listGlobalProfileJobs(a,catalog,spec,opt,{db:runtimeDb,now:second});
+            assert.equal(optimized.order_status,'GLOBAL');
+            assert.deepEqual(optimized.totals,legacy.totals);
+            assert.deepEqual(optimized.jobs,legacy.jobs);
+          }
+        };
+        await parity(user);
+        await write(async tx=>{
+          await tx.query('UPDATE canonical_jobs SET title=$2,job_version=job_version+1 WHERE job_id=$1',[ids[0],'P659NATIVE Project Manager updated']);
+          await tx.query('UPDATE source_postings SET last_seen_at=$2 WHERE posting_id=$1',[posts[0],second]);
+          await tx.query('DELETE FROM source_postings WHERE posting_id=$1',[posts[1]]);
+          await tx.query('DELETE FROM canonical_jobs WHERE job_id=$1',[ids[1]]);
+          await invalidateSharedBasisTx(tx,[ids[0]],{kind:'UPSERT'});
+          await invalidateSharedBasisTx(tx,[ids[1]],{kind:'DELETE'});
+        });
+        const incremental=await refreshAfterRetrieve({nomenclatures:catalog,env:opt,db:runtimeDb,now:()=>second});
+        assert.equal(incremental.mode,'delta');
+        assert.equal(await pointer(ownerA),ownerBuild);
+        assert.equal(await pointer(user),userBuild);
+        const rows=await tenant(user,async tx=>(await tx.query('SELECT job_id,row_data FROM profile_job_read_model WHERE tenant_id=$1 AND build_id=$2 AND job_id=ANY($3::uuid[])',[tx.tenantId,userBuild,ids])).rows);
+        assert.equal(rows.length,1);assert.equal(String(rows[0].job_id),ids[0]);assert.match(rows[0].row_data.title,/updated/);
+        const cross=await tenant(user,async tx=>(await tx.query('SELECT build_id FROM profile_job_model_pointer WHERE tenant_id=$1',[ownerA.profile_id])).rows);
+        assert.deepEqual(cross,[]);
+        await parity(user);
+        console.log('P659_NATIVE_TENANT_DELTA_PARITY=PASS');
+      }finally{
+        for(const a of [ownerA,user])await tenant(a,async tx=>{
+          for(const table of ['profile_job_model_pointer','profile_job_read_model','profile_job_model_build'])await tx.query('DELETE FROM '+table+' WHERE tenant_id=$1',[tx.tenantId]);
+        });
+        await write(async tx=>{
+          await tx.query('DELETE FROM source_postings WHERE posting_id=ANY($1::uuid[])',[posts]);
+          await tx.query('DELETE FROM canonical_jobs WHERE job_id=ANY($1::uuid[])',[ids]);
+          await invalidateSharedBasisTx(tx,ids,{capture:false,force:true});
+        });
+      }
+    });
     await t.test('Retrieve mapping is tenant/profile scoped, coalesces to shared run and exposes only lifecycle',async()=>{
       const runId='run-12345678-1234-4234-8234-123456789abc';
       const own=await beginRefreshRequest(user,'manual',env,{db:runtimeDb});
