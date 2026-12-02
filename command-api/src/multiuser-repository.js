@@ -1930,6 +1930,31 @@ export async function persistIncrementalBatchTx(tx,basis,entries,now) {
     RETURNING job_id`,args);
   return result.rows?.length||0;
 }
+// #659 IMP3/IMP4 candidate: bounded tenant-local writes from a verified shared
+// generation. Not called by existing routes until IMP1/2/6 publication is ready.
+// The checkpoint is deliberately not advanced here: caller must persist it in
+// this very transaction together with the generation-specific read model.
+export async function persistPreparedEvaluationBatchTx(tx,basis,rows,anchor,nomenclatures){
+  if(!Array.isArray(rows)||rows.length>250)throw new RangeError('Prepared evaluation batch exceeds 250');
+  const seen=new Set(),entries=[];
+  for(const row of rows){
+    if(!row||!ADVANCE_CURSOR_UUID.test(String(row.job_id))||
+       !ADVANCE_CURSOR_DIGEST.test(row.input_digest)||seen.has(String(row.job_id))||
+       !Number.isSafeInteger(Number(row.job_version))||Number(row.job_version)<1)
+      throw new Error('Invalid prepared evaluation row');
+    seen.add(String(row.job_id));
+    entries.push({row,evaluation:evaluateSharedJob(row,basis.preferences,nomenclatures,anchor)});
+  }
+  let accepted=0;
+  for(let i=0;i<entries.length;i+=ADVANCE_WRITE_BATCH_MAX){
+    const batch=entries.slice(i,i+ADVANCE_WRITE_BATCH_MAX);
+    const count=await persistIncrementalBatchTx(tx,basis,batch,anchor);
+    if(count!==batch.length)throw new Error('Prepared evaluation write conflict');
+    accepted+=count;
+  }
+  return accepted;
+}
+
 export async function persistIncrementalEvaluationTx(tx,basis,row,evaluation,now) {
   return (await persistIncrementalBatchTx(tx,basis,[{row,evaluation}],now))===1;
 }
