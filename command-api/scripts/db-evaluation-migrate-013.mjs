@@ -91,7 +91,9 @@ export async function inspectEvaluation013ReadOnly(tx,{readMigrations=loadMigrat
  const inventory=await readMigrations();
  // Read-only historical preflight may inspect the exact 013 prefix of the
  // candidate. The dedicated apply path still rejects a larger inventory.
- if(inventory.length!==13&&!([14,15].includes(inventory.length)&&inventory[13].name==='014_shared_evaluation_basis.sql'&&inventory[13].version==='014'&&(inventory.length===14||(inventory[14].name==='015_profile_job_read_model.sql'&&inventory[14].version==='015'))))
+ const suffix=['014_shared_evaluation_basis.sql','015_profile_job_read_model.sql','016_shared_basis_temporal_validity.sql'];
+  if(inventory.length<13||inventory.length>13+suffix.length||
+    inventory.slice(13).some((entry,i)=>entry.name!==suffix[i]||entry.version!==suffix[i].slice(0,3)))
    fail('EVALUATION013_CANDIDATE_MIGRATIONS_DENIED');
  const files=inventory.slice(0,13);
  const readiness=await state(tx,files);
