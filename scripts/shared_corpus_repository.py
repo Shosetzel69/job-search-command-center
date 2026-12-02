@@ -1181,8 +1181,30 @@ def persist_collection(
                     f"Connected database does not match environment binding: expected {expected}"
                 )
 
+            # IMP2: opt-in candidate only; serialize known shared writers before DML.
+            # Do not advertise journal completeness until all writer paths are proved.
+            journal_enabled = runtime_env.get("JSCC_659_JOURNAL") == "1"
+            changed_jobs = set()
+            generation = None
+            if journal_enabled:
+                cursor.execute("SELECT generation FROM job_evaluation_generation WHERE singleton=true FOR UPDATE")
+                generation_row = cursor.fetchone()
+                if not generation_row:
+                    raise SharedCorpusError("Evaluation generation unavailable")
+                generation = int(generation_row[0]) + 1
+                if complete_source_ids:
+                    cursor.execute(
+                        """SELECT DISTINCT job_id FROM source_postings
+                           WHERE source_id = ANY(%s) AND seen_run_id IS DISTINCT FROM %s
+                             AND lifecycle_status IN ('ACTIVE','UNCONFIRMED')""",
+                        (sorted(complete_source_ids), run_id),
+                    )
+                    changed_jobs.update(str(row[0]) for row in cursor.fetchall())
+
             for posting in postings:
-                _, was_created = _upsert_posting(cursor, posting, run_id, now)
+                job_id, was_created = _upsert_posting(cursor, posting, run_id, now)
+                if journal_enabled:
+                    changed_jobs.add(str(job_id))
                 counts = per_source.setdefault(posting.source_id, {"postings_created": 0, "postings_updated": 0})
                 if was_created:
                     created += 1
@@ -1192,6 +1214,20 @@ def persist_collection(
                     counts["postings_updated"] += 1
 
             advanced = _advance_lifecycle(cursor, complete_source_ids, run_id, now)
+            if journal_enabled and changed_jobs:
+                for job_id in sorted(changed_jobs):
+                    cursor.execute(
+                        "INSERT INTO job_change_journal(generation,job_id,change_kind) VALUES(%s,%s,'UPSERT')",
+                        (generation, job_id),
+                    )
+                cursor.execute(
+                    "UPDATE job_evaluation_generation SET generation=%s,journal_complete=false,updated_at=now() WHERE singleton=true",
+                    (generation,),
+                )
+                if cursor.rowcount != 1:
+                    raise SharedCorpusError("Evaluation generation update failed")
+                cursor.execute("UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true")
+
             publication = _canonical_publication_counts(cursor, run_id) if postings else {}
 
     return {
