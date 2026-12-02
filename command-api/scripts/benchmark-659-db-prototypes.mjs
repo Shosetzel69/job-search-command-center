@@ -839,6 +839,230 @@ try{
  emit('P659_PHASE4C_RECOVERY',{status:'PASS',resume_ms:round(resume.ms),rollback_checkpoint:true,dirty_guard:true,parity:true});
  emit('P659_PHASE4C_TERMINAL',{status:'PASS',scenario:'S1',rows:n,profiles:10,limitations:['scratch source and narrow read model','fixed 4 readers and batch 250','sequential tenant writer','single controlled global writer','no product schema migration or all-writer proof','fail-closed reads during refresh, no availability guarantee','S2/S3 and concurrency tuning deferred','no product API or complete listing contract measured']});
 
+
+ // Phase4D: staged S2/S3, bounded source chunks and writer lanes.
+ // Never connect to a managed database; both providers are existing CI fixtures.
+ const {randomUUID}=await import('node:crypto');
+ const scaleUsers=[...users];
+ for(let i=scaleUsers.length;i<50;i++){
+   const u={user_id:randomUUID(),profile_id:randomUUID(),role:'USER',status:'ACTIVE'};
+   await g.ensureTenant(u.profile_id,{env,db});
+   await pgAdmin.query('INSERT INTO tenants VALUES($1)',[u.profile_id]);
+   scaleUsers.push(u);
+ }
+ const nativeTx=async(i,fn)=>{
+   const c=await pgTenant.connect();let discard=false;
+   try{await c.query('BEGIN');await c.query("SELECT set_config('p659.tenant_id',$1,true)",[scaleUsers[i].profile_id]);const v=await fn(c);await c.query('COMMIT');return v}
+   catch(e){try{await c.query('ROLLBACK')}catch{discard=true}throw e}finally{c.release(discard)}
+ };
+ const nileTx=(i,fn)=>g.withTenantTransaction(scaleUsers[i],fn,{env,db});
+ const scaleProviders=[
+   {name:'NILE',admin,read:db,tx:nileTx,container:process.env.W025_NILE_CONTAINER_ID},
+   {name:'POSTGRES',admin:pgAdmin,read:pgAdminRead,tx:nativeTx,container}
+ ];
+ const scaleResults=[];
+ const scaleDeadline=performance.now()+45*60*1000;
+ const limitCheck=()=>assert.ok(performance.now()<scaleDeadline,'Phase4D bounded execution budget exceeded');
+ const memory=()=>{const m=process.memoryUsage();return {rss_mb:round(m.rss/1048576),heap_mb:round(m.heapUsed/1048576)}};
+ const dockerResources=p=>{try{return docker(['stats','--no-stream','--format','{{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}',p.container],{timeout:10000})}catch{return null}};
+ async function lanes(items,cap,fn){
+   let pos=0,first;const out=new Array(items.length);
+   await Promise.all(Array.from({length:Math.min(cap,items.length)},async()=>{while(pos<items.length&&!first){
+     const i=pos++;try{limitCheck();out[i]=await fn(items[i],i)}catch(e){first=e}
+   }}));if(first)throw first;return out;
+ }
+ const sid=i=>'659d0000-1111-4111-8111-'+String(i+1).padStart(12,'0');
+ function scaleInput(i,changed=false){
+   const row=corpus.value[i%corpus.value.length];
+   return {...row,job_id:sid(i),posting_id:'659d1000-1111-4111-8111-'+String(i+1).padStart(12,'0'),
+     ...(changed?{posting_payload:{...row.posting_payload,description:'phase4d delta '+i}}:{})};
+ }
+ const hashProjection=(h,row)=>h.update(JSON.stringify([row.job_id,row.score,row.eligible,row.family,row.result_hash])+'\n');
+ const scalePrefs=prefs.slice(0,5);
+ const scaleKeys=scalePrefs.map(p=>hashValue([p,nomen,anchor.toISOString()]));
+ assert.equal(new Set(scaleKeys).size,5);
+ async function scaleScenario(provider,N,U,scenario){
+   const A=provider.admin,R=provider.read,T=provider.tx;
+   const source='p659_d_source',projection='p659_d_projection',journal='p659_d_journal',state='p659_d_state',checkpoint='p659_d_checkpoint';
+   const batchSize=500,chunk=2000,profiles=Array.from({length:U},(_,i)=>i);
+   const id=i=>scaleUsers[i].profile_id;
+   const progress=(stage,fields={})=>emit('P659_PHASE4D_PROGRESS',{provider:provider.name,scenario,stage,rows:N,profiles:U,...fields,...memory()});
+   const q=(c,sql,args=[])=>c.query(sql,args);
+   async function writeSource(c,rows){
+     for(let j=0;j<rows.length;j+=batchSize){
+       const args=[],v=rows.slice(j,j+batchSize).map(row=>{args.push(row.job_id,JSON.stringify(row));return '($'+(args.length-1)+',$'+args.length+'::jsonb)'});
+       assert.equal((await q(c,'INSERT INTO '+source+' VALUES '+v.join(','),args)).rowCount,v.length);
+     }
+   }
+   async function writeProjection(c,i,rows,batch=batchSize){
+     for(let j=0;j<rows.length;j+=batch){
+       const args=[id(i)],v=rows.slice(j,j+batch).map(row=>{args.push(row.job_id,row.score,row.eligible,row.family,row.result_hash);return '($1,'+Array.from({length:5},(_,k)=>'$'+(args.length-4+k)).join(',')+')'});
+       assert.equal((await q(c,'INSERT INTO '+projection+' VALUES '+v.join(','),args)).rowCount,v.length);
+     }
+   }
+   async function readIds(ids,cap=4){
+     const chunks=[];for(let j=0;j<ids.length;j+=250)chunks.push(ids.slice(j,j+250));
+     return (await lanes(chunks,cap,async b=>(await q(R,'SELECT input FROM '+source+' WHERE job_id=ANY($1::uuid[]) ORDER BY job_id',[b])).rows.map(r=>restore(r.input)))).flat().sort((a,b)=>a.job_id.localeCompare(b.job_id));
+   }
+   async function stateRead(c){return (await q(c,'SELECT generation,ready FROM '+state+' WHERE singleton=true')).rows[0]}
+   async function listD(i){
+     return T(i,async c=>{
+       const before=await stateRead(c);if(!before.ready)return {ready:false};
+       const ck=(await q(c,'SELECT generation,preference_key FROM '+checkpoint+' WHERE tenant_id=$1',[id(i)])).rows[0];
+       if(ck?.generation!==before.generation||ck.preference_key!==scaleKeys[i%5])return {ready:false};
+       const args=[id(i),families[0]];
+       const totals=(await q(c,'SELECT count(*)::int AS n,count(*) FILTER(WHERE eligible)::int AS eligible FROM '+projection+' WHERE tenant_id=$1 AND family=$2',args)).rows[0];
+       const page=(await q(c,'SELECT job_id,score,eligible,family,result_hash FROM '+projection+' WHERE tenant_id=$1 AND family=$2 ORDER BY score DESC NULLS LAST,job_id LIMIT 20',args)).rows;
+       const after=await stateRead(c);return after.ready&&after.generation===before.generation?{ready:true,totals,page}:{ready:false};
+     });
+   }
+   async function publish(gen){
+     await lanes(profiles,4,i=>T(i,async c=>{
+       const ck=(await q(c,'SELECT generation,preference_key FROM '+checkpoint+' WHERE tenant_id=$1',[id(i)])).rows[0];assert.equal(ck.generation,gen);assert.equal(ck.preference_key,scaleKeys[i%5]);
+     }));
+     assert.equal((await q(A,'UPDATE '+state+' SET ready=true WHERE singleton=true AND generation=$1 AND NOT ready',[gen])).rowCount,1);
+   }
+   async function verifyAndServe(gen,expected){
+     const started=performance.now();
+     // Independent deterministic fixture recomputation, streamed across profiles.
+     const oracle=Array.from({length:5},()=>({hash:createHash('sha256'),count:0,eligible:0,page:[]}));
+     for(let j=0;j<N;j+=chunk){
+       limitCheck();
+       const rows=[];
+       for(let k=j;k<Math.min(N,j+chunk);k++){
+         if(gen===2&&k===expected.deleted)continue;
+         rows.push(scaleInput(k,gen===2&&k<expected.updates));
+       }
+       if(gen===2&&j+chunk>=N)rows.push(scaleInput(N));
+       for(let p=0;p<5;p++)for(const row of rows){
+         const v=project(row,scalePrefs[p]),o=oracle[p];hashProjection(o.hash,v);
+         if(v.family===families[0]){o.count++;if(v.eligible)o.eligible++;o.page.push(v);o.page.sort((a,b)=>(b.score??-1)-(a.score??-1)||a.job_id.localeCompare(b.job_id));if(o.page.length>20)o.page.pop()}
+       }
+     }
+     const refs=oracle.map(o=>({digest:o.hash.digest('hex'),value:{ready:true,totals:{n:o.count,eligible:o.eligible},page:o.page}}));
+     await lanes(profiles,2,async i=>{
+       const h=createHash('sha256');let last=null,count=0;
+       while(true){
+         limitCheck();
+         const rows=await T(i,async c=>(await q(c,'SELECT job_id,score,eligible,family,result_hash FROM '+projection+' WHERE tenant_id=$1 AND ($2::uuid IS NULL OR job_id>$2::uuid) ORDER BY job_id LIMIT 2000',[id(i),last])).rows);
+         for(const row of rows)hashProjection(h,row);
+         count+=rows.length;if(rows.length<2000)break;last=rows.at(-1).job_id;
+       }
+       assert.equal(count,N);assert.equal(h.digest('hex'),refs[i%5].digest,'full persisted row parity '+provider.name+' '+scenario+' tenant '+i);
+     });
+     const verifyMs=performance.now()-started;
+     for(const cap of [1,10,U]){
+       const samples=[];let totalWall=0;
+       for(let rep=0;rep<3;rep++){
+         const start=performance.now();
+         await lanes(profiles,cap,async i=>{const x=await measure(()=>listD(i));assert.deepEqual(x.value,refs[i%5].value);samples.push(performance.now()-start)});
+         totalWall+=performance.now()-start;
+       }
+       emit('P659_PHASE4D_SERVE',{provider:provider.name,scenario,generation:gen,concurrency:cap,pool_cap:10,latency:stats(samples),goodput:round(samples.length/(totalWall/1000)),verification_ms:round(verifyMs),parity:true,scope:'burst end-to-end including pool/worker queue; not HTTP'});
+     }
+   }
+   const tables=[checkpoint,projection,journal,state,source];
+   try{
+     await q(A,'CREATE TABLE '+source+'(job_id uuid PRIMARY KEY,input jsonb NOT NULL)');
+     await q(A,'CREATE TABLE '+journal+'(generation integer NOT NULL,job_id uuid NOT NULL,op text NOT NULL,PRIMARY KEY(generation,job_id))');
+     await q(A,'CREATE TABLE '+state+'(singleton boolean PRIMARY KEY,generation integer NOT NULL,ready boolean NOT NULL)');
+     await q(A,'CREATE TABLE '+projection+'(tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,job_id uuid NOT NULL,score integer,eligible boolean NOT NULL,family text NOT NULL,result_hash text NOT NULL,PRIMARY KEY(tenant_id,job_id))');
+     await q(A,'CREATE TABLE '+checkpoint+'(tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,generation integer NOT NULL,preference_key text NOT NULL,PRIMARY KEY(tenant_id))');
+     await q(A,'CREATE INDEX p659_d_page_idx ON '+projection+'(tenant_id,family,score DESC,job_id)');
+     if(provider.name==='POSTGRES'){
+       for(const table of [projection,checkpoint]){
+         await q(A,'ALTER TABLE '+table+' ENABLE ROW LEVEL SECURITY');
+         await q(A,'CREATE POLICY tenant_scope ON '+table+" USING (tenant_id::text=current_setting('p659.tenant_id',true)) WITH CHECK (tenant_id::text=current_setting('p659.tenant_id',true))");
+         await q(A,'GRANT SELECT,INSERT,UPDATE,DELETE ON '+table+' TO p659_app');
+       }await q(A,'GRANT SELECT ON '+state+' TO p659_app');
+     }
+     const seed=await measure(async()=>{for(let j=0;j<N;j+=chunk){limitCheck();await writeSource(A,Array.from({length:Math.min(chunk,N-j)},(_,k)=>scaleInput(j+k)))}await q(A,'INSERT INTO '+state+' VALUES(true,1,false)')});
+     progress('seed',{ms:round(seed.ms),container:dockerResources(provider)});
+     // Bounded 2,000-job chunks; commit each tenant chunk, but keep reads
+     // closed until all chunks and checkpoints finish. No unbounded result arrays.
+     const fullStart=performance.now();let readMs=0,computeMs=0,writeMs=0;
+     for(let j=0;j<N;j+=chunk){
+       limitCheck();
+       const ids=Array.from({length:Math.min(chunk,N-j)},(_,k)=>sid(j+k));
+       const rd=await measure(()=>readIds(ids));assert.equal(rd.value.length,ids.length);readMs+=rd.ms;
+       const calc=await measure(()=>scalePrefs.map(p=>rd.value.map(row=>project(row,p))));computeMs+=calc.ms;
+       const wr=await measure(()=>lanes(profiles,4,i=>T(i,c=>writeProjection(c,i,calc.value[i%5]))));writeMs+=wr.ms;
+       if(j%(chunk*10)===0)progress('full_chunk',{completed:j+ids.length,elapsed_ms:round(performance.now()-fullStart)});
+     }
+     assert.deepEqual(await listD(0),{ready:false});
+     await lanes(profiles,4,i=>T(i,async c=>{
+       const v=(await q(c,'SELECT count(*)::int AS n FROM '+projection+' WHERE tenant_id=$1',[id(i)])).rows[0];assert.equal(v.n,N);
+       await q(c,'INSERT INTO '+checkpoint+' VALUES($1,1,$2)',[id(i),scaleKeys[i%5]]);
+     }));
+     await publish(1);
+     const fullMs=performance.now()-fullStart;
+     emit('P659_PHASE4D_FULL',{provider:provider.name,scenario,rows:N,profiles:U,persisted:N*U,readers:4,writers:4,batch:batchSize,chunk,read_ms:round(readMs),compute_ms:round(computeMs),write_ms:round(writeMs),wall_ms:round(fullMs),container:dockerResources(provider),...memory()});
+     await verifyAndServe(1,{});
+     // Real journal transaction: 1% changed inputs plus insert/delete.
+     const updates=Math.ceil(N/100),deleted=updates;
+     const changeIds=[...Array.from({length:updates},(_,i)=>sid(i)),sid(deleted),sid(N)].sort();
+     const mutation=await measure(async()=>{
+       const c=await A.connect();try{
+         await c.query('BEGIN');
+         for(let j=0;j<updates;j+=batchSize){
+           const rows=Array.from({length:Math.min(batchSize,updates-j)},(_,k)=>scaleInput(j+k,true));
+           const ids=rows.map(r=>r.job_id);
+           assert.equal((await q(c,'DELETE FROM '+source+' WHERE job_id=ANY($1::uuid[])',[ids])).rowCount,ids.length);await writeSource(c,rows);
+         }
+         assert.equal((await q(c,'DELETE FROM '+source+' WHERE job_id=$1',[sid(deleted)])).rowCount,1);
+         await writeSource(c,[scaleInput(N)]);
+         for(let j=0;j<changeIds.length;j+=batchSize){
+           const args=[],tuples=changeIds.slice(j,j+batchSize).map(k=>{args.push(k,k===sid(deleted)?'DELETE':k===sid(N)?'INSERT':'UPDATE');return '(2,$'+(args.length-1)+',$'+args.length+')'});
+           assert.equal((await q(c,'INSERT INTO '+journal+' VALUES '+tuples.join(','),args)).rowCount,tuples.length);
+         }
+         assert.equal((await q(c,'UPDATE '+state+' SET generation=2,ready=false WHERE singleton=true AND generation=1 AND ready')).rowCount,1);
+         await c.query('COMMIT');
+       }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+     });
+     const deltaStart=performance.now();
+     const jr=await measure(async()=>(await q(A,'SELECT job_id,op FROM '+journal+' WHERE generation=2 ORDER BY job_id')).rows);
+     assert.deepEqual(jr.value.map(x=>x.job_id),changeIds);
+     assert.deepEqual(jr.value.map(x=>x.op),changeIds.map(k=>k===sid(deleted)?'DELETE':k===sid(N)?'INSERT':'UPDATE'));
+     assert.deepEqual(await listD(0),{ready:false});
+     const rd=await measure(()=>readIds(changeIds));
+     assert.equal(rd.value.length,updates+1);
+     assert.deepEqual(rd.value.map(hashValue),[...Array.from({length:updates},(_,i)=>scaleInput(i,true)),scaleInput(N)].map(hashValue));
+     const calc=await measure(()=>scalePrefs.map(p=>rd.value.map(row=>project(row,p))));
+     async function deltaTenant(i,fail=false){
+       return T(i,async c=>{
+         const ck=(await q(c,'SELECT generation,preference_key FROM '+checkpoint+' WHERE tenant_id=$1',[id(i)])).rows[0];
+         assert.equal(ck.preference_key,scaleKeys[i%5]);if(ck.generation===2)return;
+         assert.equal(ck.generation,1);
+         assert.equal((await q(c,'DELETE FROM '+projection+' WHERE tenant_id=$1 AND job_id=ANY($2::uuid[])',[id(i),changeIds])).rowCount,updates+1);
+         await writeProjection(c,i,calc.value[i%5]);
+         if(fail)throw Error('P659_D_INJECTED');
+         assert.equal((await q(c,'UPDATE '+checkpoint+' SET generation=2 WHERE tenant_id=$1 AND generation=1',[id(i)])).rowCount,1);
+       });
+     }
+     await lanes(profiles.slice(0,3),3,i=>deltaTenant(i));
+     await assert.rejects(()=>deltaTenant(3,true),/P659_D_INJECTED/);
+     await T(3,async c=>{assert.equal((await q(c,'SELECT generation FROM '+checkpoint+' WHERE tenant_id=$1',[id(3)])).rows[0].generation,1);assert.equal((await q(c,'SELECT count(*)::int AS n FROM '+projection+' WHERE tenant_id=$1',[id(3)])).rows[0].n,N)});
+     assert.deepEqual(await listD(0),{ready:false});
+     const resume=await measure(async()=>{await lanes(profiles,4,i=>deltaTenant(i));await publish(2)});
+     const deltaMs=performance.now()-deltaStart;
+     emit('P659_PHASE4D_DELTA',{provider:provider.name,scenario,changes:changeIds.length,mutation_ms:round(mutation.ms),journal_ms:round(jr.ms),read_ms:round(rd.ms),compute_ms:round(calc.ms),resume_ms:round(resume.ms),wall_ms:round(deltaMs),end_to_end_ms:round(mutation.ms+deltaMs),rollback_checkpoint:true,dirty_guard:true});
+     await verifyAndServe(2,{updates,deleted});
+     // Explicit negative tenant read, with a foreign tenant ID in SQL.
+     await T(0,async c=>{assert.equal((await q(c,'SELECT count(*)::int AS n FROM '+projection+' WHERE tenant_id=$1',[id(1)])).rows[0].n,0)});
+     const result={provider:provider.name,scenario,status:'PASS',rows:N,profiles:U,persisted:N*U,full_ms:round(fullMs),delta_ms:round(deltaMs),parity:true,recovery:true,cross_tenant_read_denied:true};
+     emit('P659_PHASE4D_SCENARIO',result);return result;
+   }finally{
+     // Only disposable scratch tables created above; never touch product tables.
+     for(const table of tables)await q(A,'DROP TABLE IF EXISTS '+table);
+   }
+ }
+ // Stage-gated ladder: complete S2 on both engines before attempting S3.
+ for(const [scenario,N,U] of [['S2',50000,25],['S3',100000,50]]){
+   for(const provider of scaleProviders)scaleResults.push(await scaleScenario(provider,N,U,scenario));
+ }
+ assert.equal(scaleResults.length,4);
+ emit('P659_PHASE4D_TERMINAL',{status:'PASS',results:scaleResults,limitations:['synthetic narrow projection; five distinct preference keys reused','fixed batch 500, four readers and writers, 2000-row chunks; not exhaustive tuning','full refresh commits chunks under dirty guard; full refresh restart not implemented','delta checkpoint recovery only','50 request burst over 10-connection pool; no managed cloud or HTTP','Nile/PG container resources not normalized','45 minute scalability deadline; no performance SLO assertion']});
+
  }finally{
    await Promise.all([pgTenant,pgAdminRead,pgAdmin].filter(Boolean).map(p=>p.end()));
    if(container)docker(['rm','-f',container]);
