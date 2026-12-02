@@ -6,7 +6,8 @@ import {
   familyForSubfamily,
   roleSubfamiliesForFamily,
 } from '../../../shared/role-taxonomy-runtime.mjs';
-import { getMigrationPool } from './pool.js';
+import { getMigrationPool,withTransaction } from './pool.js';
+import {lockSharedGeneration,invalidateSharedBasisTx} from '../shared-evaluation-basis.js';
 import { withTenantTransaction } from './tenant-gateway.js';
 
 function listValues(value) {
@@ -173,7 +174,7 @@ export async function backfillCanonicalJobClassification(
     const classification = classifyCanonicalJob(row);
     if (classification.classification_status === 'unknown') unknown += 1;
     if (classification.classification_status === 'conflict') conflicts += 1;
-    const result = await db.query(
+    const write = async tx => tx.query(
       `UPDATE canonical_jobs
           SET job_version = CASE
                 WHEN classification_version='legacy' OR evaluation_basis_hash='' THEN job_version
@@ -215,6 +216,14 @@ export async function backfillCanonicalJobClassification(
         classification.classification_version,
       ],
     );
+    const result=env.APP_ENV==='dev'&&env.JSCC_659_JOURNAL==='1'
+      ? await withTransaction(async tx=>{
+          await lockSharedGeneration(tx);
+          const r=await write(tx);
+          if(r.rowCount)await invalidateSharedBasisTx(tx,[String(row.job_id)]);
+          return r;
+        },{env,db})
+      : await write(db);
     processed += 1;
     changed += Number(result.rowCount || 0);
   }

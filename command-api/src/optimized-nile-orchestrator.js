@@ -1,6 +1,8 @@
 // #659 candidate orchestration: internal only, not mounted in HTTP or Retrieve.
 // An incomplete journal is deliberately not promoted to complete here.
 import {withTenantTransaction} from './db/tenant-gateway.js';
+import {withTransaction} from './db/pool.js';
+import {rebuildSharedBasisTx} from './shared-evaluation-basis.js';
 import {beginModelBuildTx,appendModelBatchTx,publishModelTx} from './multiuser-repository.js';
 import {runBoundedTenantWriters} from './prepared-evaluation.js';
 
@@ -25,4 +27,14 @@ export async function buildPreparedTenantModels({accounts,nomenclatures,sourceGe
      return await tx(t=>publishModelTx(t,nomenclatures,build));
    }catch(error){error.modelBuild=build;throw error}
  });
+}
+
+// Internal candidate preparation, not a deployment or serving activation.
+export async function prepareSharedBasis({anchor=new Date(),env=process.env,db}={}){
+ if(env.APP_ENV!=='dev'||!db||typeof db.connect!=='function')throw Error('Explicit DEV database pool required');
+ return withTransaction(async tx=>{
+   const guard=await tx.query('SELECT current_database() AS database');
+   if(guard.rows?.[0]?.database!=='jobsearch_dev')throw Error('DEV database required');
+   return rebuildSharedBasisTx(tx,anchor);
+ },{env,db});
 }

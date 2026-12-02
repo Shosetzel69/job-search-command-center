@@ -1183,7 +1183,7 @@ def persist_collection(
 
             # IMP2: opt-in candidate only; serialize known shared writers before DML.
             # Do not advertise journal completeness until all writer paths are proved.
-            journal_enabled = runtime_env.get("JSCC_659_JOURNAL") == "1"
+            journal_enabled = runtime_env.get("APP_ENV") == "dev" and runtime_env.get("JSCC_659_JOURNAL") == "1"
             changed_jobs = set()
             generation = None
             if journal_enabled:

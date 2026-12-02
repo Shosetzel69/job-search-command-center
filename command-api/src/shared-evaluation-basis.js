@@ -43,3 +43,55 @@ export async function writeSharedBasisBatch(tx,generation,anchor,rows){
  if(r.rowCount!==rows.length)throw Error('Shared basis write rejected');
  return r.rowCount;
 }
+
+// Full rebuild under the same singleton row lock used by instrumented writers.
+// Never certify writer coverage here. The caller must not enable serving merely
+// because this function completed. This is a fixed-anchor candidate build.
+export async function rebuildSharedBasisTx(tx,anchor){
+ const asOf=new Date(anchor);
+ if(anchor==null||!Number.isFinite(asOf.getTime())||asOf>new Date())throw RangeError('Invalid shared anchor');
+ const state=await lockSharedGeneration(tx),generation=String(state.generation);
+ await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
+ let cursor=null,scanned=0,written=0;
+ for(;;){
+   const ids=(await tx.query(`SELECT job_id FROM canonical_jobs
+    WHERE ($1::uuid IS NULL OR job_id>$1::uuid)
+    ORDER BY job_id LIMIT 250`,[cursor])).rows.map(r=>String(r.job_id));
+   if(!ids.length)break;
+   const rows=await readSharedBasisBatch(tx,asOf,ids);
+   written+=await writeSharedBasisBatch(tx,generation,asOf,rows);
+   scanned+=ids.length;
+   cursor=ids.at(-1);
+   if(ids.length<250)break;
+ }
+ // Rows from an older anchor cannot enter this build. Retention and deletion
+ // transitions are handled by rebuilding at a fresh anchor, not by trusting
+ // the old generation's journal alone.
+ const count=(await tx.query(`SELECT count(*)::integer AS n FROM job_evaluation_basis
+ WHERE source_generation=$1::bigint AND anchor=$2::timestamptz`,[generation,asOf])).rows[0]?.n;
+ if(count!==written)throw Error('Shared basis cardinality mismatch');
+ // Deliberately keep complete=false until the all-writer proof and temporal
+ // validity policy are implemented. No route can serve this state today.
+ const r=await tx.query(`INSERT INTO job_evaluation_basis_state(singleton,generation,anchor,complete)
+ VALUES(true,$1,$2,false) ON CONFLICT(singleton) DO UPDATE SET
+ generation=EXCLUDED.generation,anchor=EXCLUDED.anchor,complete=false`,[generation,asOf]);
+ if(r.rowCount!==1)throw Error('Shared basis checkpoint failed');
+ return {generation,anchor:asOf.toISOString(),scanned,written,complete:false};
+}
+export async function invalidateSharedBasisTx(tx,ids,{kind='UPSERT'}={}){
+ if(!['UPSERT','DELETE'].includes(kind)||!Array.isArray(ids))throw RangeError('Invalid journal changes');
+ if(!ids.length)return null;
+ const state=await lockSharedGeneration(tx);
+ const generation=(BigInt(state.generation)+1n).toString();
+ for(let i=0;i<ids.length;i+=250){
+   const batch=ids.slice(i,i+250);
+   const args=[generation,kind,...batch];
+   const tuples=batch.map((_,j)=>'($1,$'+(j+3)+'::uuid,$2)');
+   await tx.query(`INSERT INTO job_change_journal(generation,job_id,change_kind)
+    VALUES ${tuples.join(',')} ON CONFLICT(generation,job_id) DO NOTHING`,args);
+ }
+ const r=await tx.query('UPDATE job_evaluation_generation SET generation=$1,journal_complete=false,updated_at=now() WHERE singleton=true',[generation]);
+ if(r.rowCount!==1)throw Error('Shared generation invalidation failed');
+ await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
+ return generation;
+}
