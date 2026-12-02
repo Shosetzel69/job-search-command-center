@@ -2493,16 +2493,34 @@ export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluat
  return {written,expected:Number(state.expected_rows),exhausted:rows.length<250};
 }
 async function p659_proveModel(tx,basis,profile,build,generation,anchor){
- const proof=p659_one(await tx.query(`SELECT count(*)::integer AS n,
- count(*) FILTER(WHERE b.job_id IS NULL OR m.input_digest IS DISTINCT FROM
- encode(sha256(convert_to(left(jsonb_build_array($6::text)::text,-1)||', '||b.digest_tail,'UTF8')),'hex'))::integer AS missing
- FROM profile_job_read_model m LEFT JOIN job_evaluation_basis b ON b.job_id=m.job_id
- AND b.anchor<=$4::timestamptz AND b.source_generation<=$5::bigint
- WHERE m.tenant_id=$1 AND m.search_profile_id=$2 AND m.build_id=$3`,
- [...p659_scope(tx,profile,build),anchor,generation,basis.preference_digest]));
+ const {preparedInputDigest}=await import('./prepared-evaluation.js');
+ const scope=p659_scope(tx,profile,build),limit=250;
  const expected=p659_one(await tx.query(`SELECT count(*)::integer AS n FROM job_evaluation_basis
  WHERE source_generation<=$1::bigint AND anchor<=$2::timestamptz`,[generation,anchor])).n;
- if(!Number.isSafeInteger(expected)||proof.n!==expected||proof.missing!==0)p659_fail('Model identity or digest coverage mismatch');
+ if(!Number.isSafeInteger(expected)||expected<0)p659_fail('Invalid model cardinality');
+ let after=null,n=0;
+ for(;;){
+   const model=(await tx.query(`SELECT job_id,input_digest FROM profile_job_read_model
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3
+ AND ($4::uuid IS NULL OR job_id>$4::uuid) ORDER BY job_id LIMIT $5::integer`,
+ [...scope,after,limit])).rows;
+   if(!Array.isArray(model)||model.length>limit)p659_fail('Invalid model proof page');
+   if(!model.length)break;
+   const ids=model.map(row=>String(row.job_id));
+   if(ids.some((id,i)=>!ADVANCE_CURSOR_UUID.test(id)||(i?ids[i-1]>=id:after!==null&&after>=id)))p659_fail('Invalid model proof order');
+   const shared=(await tx.query(`SELECT job_id,digest_tail FROM job_evaluation_basis
+ WHERE source_generation<=$1::bigint AND anchor<=$2::timestamptz AND job_id=ANY($3::uuid[])`,
+ [generation,anchor,ids])).rows;
+   if(!Array.isArray(shared)||shared.length!==model.length)p659_fail('Model identity or digest coverage mismatch');
+   const tails=new Map(shared.map(row=>[String(row.job_id),row.digest_tail]));
+   if(tails.size!==model.length||model.some(row=>!tails.has(String(row.job_id))||
+     row.input_digest!==preparedInputDigest(basis.preference_digest,tails.get(String(row.job_id)))))p659_fail('Model identity or digest coverage mismatch');
+   n+=model.length;
+   if(n>expected)p659_fail('Model cardinality mismatch');
+   after=ids.at(-1);
+   if(model.length<limit)break;
+ }
+ if(n!==expected)p659_fail('Model identity or digest coverage mismatch');
  return expected;
 }
 // Incremental publication is one tenant transaction. The old pointer is not
