@@ -13,8 +13,8 @@ const db=new pg.Pool({connectionString:url,max:2,connectionTimeoutMillis:10000,i
 try {
   await attestNativeDatabase(db);
   const items=await loadMigrations();
-  const expected=Array.from({length:14},(_,i)=>String(i+1).padStart(3,'0'));
-  if(items.length!==14||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
+  const expected=Array.from({length:15},(_,i)=>String(i+1).padStart(3,'0'));
+  if(items.length!==15||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
   // Exercise the real 011 -> 012 DEV release path on the attested disposable
   // native Nile instance, not against managed DEV. Retain the complete
   // ledger, cardinality, schema and idempotence oracles below.
@@ -83,7 +83,7 @@ try {
   // Apply the exact 014 candidate only on the already-attested disposable CI DB.
   // Existing dedicated 012/013 managed release routes retain their original scope.
   const next=await migrate({db});
-  if(next.current!=='014'||next.applied.length!==1||next.applied[0]!=='014_shared_evaluation_basis.sql')
+  if(next.current!=='015'||next.applied.length!==2||next.applied[0]!=='014_shared_evaluation_basis.sql'||next.applied[1]!=='015_profile_job_read_model.sql')
     throw Error('W025_M01 014 apply mismatch');
   const initial=await db.query('SELECT generation,journal_complete FROM job_evaluation_generation WHERE singleton=true');
   if(initial.rows.length!==1||String(initial.rows[0].generation)!=='0'||initial.rows[0].journal_complete!==false)
@@ -93,8 +93,13 @@ try {
     if(exists.rows[0]?.present!==true)throw Error('W025_M01 014 missing '+name);
   }
   console.log('EVALUATION014_NATIVE_ADDITIVE_SCHEMA=PASS');
+  for(const name of ['profile_job_model_build','profile_job_read_model','profile_job_model_pointer']){
+    const exists=await db.query('SELECT to_regclass($1) IS NOT NULL AS present',['public.'+name]);
+    if(exists.rows[0]?.present!==true)throw Error('W025_M01 015 missing '+name);
+  }
+  console.log('EVALUATION015_NATIVE_ADDITIVE_SCHEMA=PASS');
   const stored=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
-  if(stored.rows.length!==14||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
+  if(stored.rows.length!==15||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
     throw new Error('W025_M01 checksum mismatch');
   const schema=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='coverage_scope_state' AND column_name='role_subfamilies'");
   if(schema.rowCount!==1)throw new Error('W025_M01 role family schema absent');
@@ -102,7 +107,7 @@ try {
   if(requestTable.rowCount!==1)throw new Error('Retrieve request tenant schema absent');
   console.log('W025_MIGRATIONS_FIRST=PASS');
   const second=await migrate({db});
-  if(second.applied.length!==0||second.current!=='014')throw new Error('W025_M02 not idempotent');
+  if(second.applied.length!==0||second.current!=='015')throw new Error('W025_M02 not idempotent');
   const again=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
   if(JSON.stringify(stored.rows)!==JSON.stringify(again.rows))throw new Error('W025_M02 migration ledger changed');
   console.log('W025_MIGRATIONS_IDEMPOTENCE=PASS');

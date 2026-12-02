@@ -1,4 +1,4 @@
-export const PERSONAL_TABLE_REGISTRY_VERSION = 1;
+export const PERSONAL_TABLE_REGISTRY_VERSION = 2;
 export const PERSONAL_TABLES = Object.freeze([
   'candidate_profile',
   'search_profile',
@@ -11,4 +11,7 @@ export const PERSONAL_TABLES = Object.freeze([
   'profile_ui_preferences',
   'refresh_requests',
   'profile_job_count_snapshots',
+  'profile_job_model_build',
+  'profile_job_read_model',
+  'profile_job_model_pointer',
 ]);
