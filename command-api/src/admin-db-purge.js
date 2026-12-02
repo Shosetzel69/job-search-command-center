@@ -2,7 +2,7 @@ import {databaseConfig} from './db/config.js';
 import {getPool,withTransaction} from './db/pool.js';
 import {purgeDevJobProjections} from './db/tenant-gateway.js';
 import {acquireDevPurgeLock} from './runtime-gcp.js';
-import {lockSharedGeneration,invalidateSharedBasisTx} from './shared-evaluation-basis.js';
+import {beginCatalogWriterTx,invalidateSharedBasisTx} from './shared-evaluation-basis.js';
 
 const error=(message,status=503)=>Object.assign(new Error(message),{status});
 const sharedTables=Object.freeze(['coverage_scope_state','source_run_results','source_postings','canonical_jobs','search_runs']);
@@ -25,17 +25,11 @@ async function resetShared(env,db,lock) {
     await assertDatabaseIdle(tx);
     await lock.assertIdle();
     const removed={};
-    if(env.JSCC_659_JOURNAL==='1'){
-      await lockSharedGeneration(tx);
+    if(await beginCatalogWriterTx(tx,env)){
       // A purge invalidates the entire catalog, including an empty one.
       // No new deletion semantics or operator authorization are introduced.
       const ids=(await tx.query('SELECT job_id FROM canonical_jobs ORDER BY job_id')).rows.map(r=>String(r.job_id));
-      if(ids.length)await invalidateSharedBasisTx(tx,ids,{kind:'DELETE'});
-      else {
-        const r=await tx.query('UPDATE job_evaluation_generation SET generation=generation+1,journal_complete=false,updated_at=now() WHERE singleton=true');
-        if(r.rowCount!==1)throw error('Shared generation invalidation failed');
-        await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
-      }
+      await invalidateSharedBasisTx(tx,ids,{kind:'DELETE',capture:env.JSCC_659_JOURNAL==='1',force:true});
     }
     for(const table of sharedTables)removed[table]=(await tx.query('DELETE FROM '+table)).rowCount;
     await tx.query("UPDATE scheduler_state SET last_triggered_at=NULL,last_run_id=NULL,state='{}'::jsonb,updated_at=now() WHERE singleton=true");

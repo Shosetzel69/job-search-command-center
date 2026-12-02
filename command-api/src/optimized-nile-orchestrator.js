@@ -37,7 +37,7 @@ export async function prepareSharedBasis({anchor=new Date(),env=process.env,db}=
  return withTransaction(async tx=>{
    const guard=await tx.query('SELECT current_database() AS database');
    if(guard.rows?.[0]?.database!=='jobsearch_dev')throw Error('DEV database required');
-   return rebuildSharedBasisTx(tx,anchor);
+   return rebuildSharedBasisTx(tx,anchor,{env});
  },{env,db});
 }
 

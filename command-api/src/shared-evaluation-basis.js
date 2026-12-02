@@ -66,6 +66,19 @@ export async function lockSharedGeneration(tx){
  if(r.rows?.length!==1)throw Error('Shared generation unavailable');
  return r.rows[0];
 }
+// All supported DEV writers acquire the same lock, even with capture disabled.
+// An absent schema preserves pre-014 legacy operation; an enabled flag without
+// the schema fails closed. A disabled writer breaks the journal baseline.
+export async function beginCatalogWriterTx(tx,env){
+ if(env.APP_ENV!=='dev')return null;
+ const r=await tx.query("SELECT to_regclass('public.job_evaluation_generation') IS NOT NULL AS present");
+ if(r.rows?.length!==1||typeof r.rows[0].present!=='boolean')throw Error('Journal schema check unavailable');
+ if(!r.rows[0].present){
+   if(env.JSCC_659_JOURNAL==='1')throw Error('Journal schema required');
+   return null;
+ }
+ return lockSharedGeneration(tx);
+}
 export async function writeSharedBasisBatch(tx,generation,anchor,rows){
  if(!Array.isArray(rows)||rows.length>250)throw RangeError('Shared basis batch exceeds 250');
  if(!rows.length)return 0;
@@ -85,7 +98,7 @@ export async function writeSharedBasisBatch(tx,generation,anchor,rows){
 // Full rebuild under the same singleton row lock used by instrumented writers.
 // Never certify writer coverage here. The caller must not enable serving merely
 // because this function completed. This is a fixed-anchor candidate build.
-export async function rebuildSharedBasisTx(tx,anchor){
+export async function rebuildSharedBasisTx(tx,anchor,{env={}}={}){
  const asOf=new Date(anchor);
  if(anchor==null||!Number.isFinite(asOf.getTime())||asOf>new Date())throw RangeError('Invalid shared anchor');
  const state=await lockSharedGeneration(tx),generation=String(state.generation);
@@ -113,28 +126,36 @@ export async function rebuildSharedBasisTx(tx,anchor){
  if(count!==written)throw Error('Shared basis cardinality mismatch');
  const proof=await proveSharedBasisTx(tx,generation,asOf);
  if(proof.expected!==written)throw Error('Shared basis proof cardinality mismatch');
- // Deliberately keep complete=false until the all-writer proof and temporal
- // validity policy are implemented. No route can serve this state today.
+ // Certification is allowed only on DEV after the paired writer protocol
+ // is explicitly enabled, and after the authoritative proof under the lock.
+ // Deployment must exclude old or external writers (Nile has no triggers).
+ const complete=env.APP_ENV==='dev'&&env.JSCC_659_JOURNAL==='1';
+ if(complete){
+   const guard=await tx.query('SELECT current_database() AS database');
+   if(guard.rows?.length!==1||guard.rows[0].database!=='jobsearch_dev')throw Error('DEV certification database required');
+   const certified=await tx.query('UPDATE job_evaluation_generation SET journal_complete=true WHERE singleton=true AND generation=$1::bigint',[generation]);
+   if(certified.rowCount!==1)throw Error('Journal baseline certification failed');
+ }
  const r=await tx.query(`INSERT INTO job_evaluation_basis_state(singleton,generation,anchor,complete,temporal_certified,valid_until)
- VALUES(true,$1,$2,false,true,$3) ON CONFLICT(singleton) DO UPDATE SET
- generation=EXCLUDED.generation,anchor=EXCLUDED.anchor,complete=false,
- temporal_certified=true,valid_until=EXCLUDED.valid_until`,[generation,asOf,proof.validUntil]);
+ VALUES(true,$1,$2,$3,true,$4) ON CONFLICT(singleton) DO UPDATE SET
+ generation=EXCLUDED.generation,anchor=EXCLUDED.anchor,complete=EXCLUDED.complete,
+ temporal_certified=true,valid_until=EXCLUDED.valid_until`,[generation,asOf,complete,proof.validUntil]);
  if(r.rowCount!==1)throw Error('Shared basis checkpoint failed');
- return {generation,anchor:asOf.toISOString(),scanned,written,proof,complete:false};
+ return {generation,anchor:asOf.toISOString(),scanned,written,proof,complete};
 }
-export async function invalidateSharedBasisTx(tx,ids,{kind='UPSERT'}={}){
+export async function invalidateSharedBasisTx(tx,ids,{kind='UPSERT',capture=true,force=false}={}){
  if(!['UPSERT','DELETE'].includes(kind)||!Array.isArray(ids))throw RangeError('Invalid journal changes');
- if(!ids.length)return null;
+ if(!ids.length&&!force)return null;
  const state=await lockSharedGeneration(tx);
  const generation=(BigInt(state.generation)+1n).toString();
- for(let i=0;i<ids.length;i+=250){
+ if(capture)for(let i=0;i<ids.length;i+=250){
    const batch=ids.slice(i,i+250);
    const args=[generation,kind,...batch];
    const tuples=batch.map((_,j)=>'($1,$'+(j+3)+'::uuid,$2)');
    await tx.query(`INSERT INTO job_change_journal(generation,job_id,change_kind)
     VALUES ${tuples.join(',')} ON CONFLICT(generation,job_id) DO NOTHING`,args);
  }
- const r=await tx.query('UPDATE job_evaluation_generation SET generation=$1,journal_complete=false,updated_at=now() WHERE singleton=true',[generation]);
+ const r=await tx.query('UPDATE job_evaluation_generation SET generation=$1,journal_complete=journal_complete AND $2::boolean,updated_at=now() WHERE singleton=true',[generation,capture&&ids.length>0]);
  if(r.rowCount!==1)throw Error('Shared generation invalidation failed');
  await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
  return generation;
@@ -148,9 +169,11 @@ export async function refreshSharedBasisDeltaTx(tx,{from,anchor}){
  if(anchor==null||!Number.isFinite(asOf.getTime()))throw RangeError('Invalid delta anchor');
  const state=await lockSharedGeneration(tx),to=String(state.generation);
  if(!/^(0|[1-9][0-9]*)$/.test(String(from))||BigInt(from)>BigInt(to))throw RangeError('Invalid delta generation');
- const prior=await tx.query('SELECT generation,anchor FROM job_evaluation_basis_state WHERE singleton=true FOR UPDATE');
- if(prior.rows?.length!==1||String(prior.rows[0].generation)!==String(from)||new Date(prior.rows[0].anchor).toISOString()!==asOf.toISOString())
+ const prior=await tx.query('SELECT generation,anchor,temporal_certified FROM job_evaluation_basis_state WHERE singleton=true FOR UPDATE');
+ if(state.journal_complete!==true||prior.rows?.length!==1||prior.rows[0].temporal_certified!==true||String(prior.rows[0].generation)!==String(from)||new Date(prior.rows[0].anchor).toISOString()!==asOf.toISOString())
    throw Error('Delta requires matching fixed-anchor base');
+ const range=await tx.query('SELECT count(DISTINCT generation)::bigint AS n FROM job_change_journal WHERE generation>$1::bigint AND generation<=$2::bigint',[from,to]);
+ if(range.rows?.length!==1||BigInt(range.rows[0].n)!==BigInt(to)-BigInt(from))throw Error('Journal generation gap');
  await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
  const {readJournalPage}=await import('./prepared-evaluation.js');
  let after=null,changed=0,written=0,removed=0;
@@ -165,9 +188,9 @@ export async function refreshSharedBasisDeltaTx(tx,{from,anchor}){
    if(ids.length<250)break;
  }
  const proof=await proveSharedBasisTx(tx,to,asOf);
- // Journal completeness has not been established. A delta candidate remains
- // unavailable for serving, including when the journal has no changes.
- const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=false,temporal_certified=true,valid_until=$2 WHERE singleton=true',[to,proof.validUntil]);
+ // The locked journal was certified, its generation range is contiguous,
+ // and the independent full proof found no omitted/incorrect inputs.
+ const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=true,temporal_certified=true,valid_until=$2 WHERE singleton=true',[to,proof.validUntil]);
  if(r.rowCount!==1)throw Error('Delta checkpoint failed');
- return {from:String(from),generation:to,anchor:asOf.toISOString(),changed,written,removed,proof,complete:false};
+ return {from:String(from),generation:to,anchor:asOf.toISOString(),changed,written,removed,proof,complete:true};
 }

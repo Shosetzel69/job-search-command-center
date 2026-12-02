@@ -7,7 +7,7 @@ import {
   roleSubfamiliesForFamily,
 } from '../../../shared/role-taxonomy-runtime.mjs';
 import { getMigrationPool,withTransaction } from './pool.js';
-import {lockSharedGeneration,invalidateSharedBasisTx} from '../shared-evaluation-basis.js';
+import {beginCatalogWriterTx,invalidateSharedBasisTx} from '../shared-evaluation-basis.js';
 import { withTenantTransaction } from './tenant-gateway.js';
 
 function listValues(value) {
@@ -216,11 +216,16 @@ export async function backfillCanonicalJobClassification(
         classification.classification_version,
       ],
     );
-    const result=env.APP_ENV==='dev'&&env.JSCC_659_JOURNAL==='1'
+    const result=env.APP_ENV==='dev'
       ? await withTransaction(async tx=>{
-          await lockSharedGeneration(tx);
+          const state=await beginCatalogWriterTx(tx,env);
+          // The classification snapshot was loaded before the lock. Refuse to
+          // overwrite a changed source row; a later backfill can retry it.
+          const current=await tx.query(`SELECT job_id,title,company,location,country_codes,work_mode,payload,
+            job_version,classification_version,evaluation_basis_hash FROM canonical_jobs WHERE job_id=$1 FOR UPDATE`,[String(row.job_id)]);
+          if(current.rows?.length!==1||JSON.stringify(current.rows[0])!==JSON.stringify(row))return {rowCount:0};
           const r=await write(tx);
-          if(r.rowCount)await invalidateSharedBasisTx(tx,[String(row.job_id)]);
+          if(state&&r.rowCount)await invalidateSharedBasisTx(tx,[String(row.job_id)],{capture:env.JSCC_659_JOURNAL==='1'});
           return r;
         },{env,db})
       : await write(db);

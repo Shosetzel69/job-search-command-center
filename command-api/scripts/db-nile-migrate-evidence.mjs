@@ -98,7 +98,7 @@ try {
     if(exists.rows[0]?.present!==true)throw Error('W025_M01 015 missing '+name);
   }
   console.log('EVALUATION015_NATIVE_ADDITIVE_SCHEMA=PASS');
-  const {rebuildSharedBasisTx}=await import('../src/shared-evaluation-basis.js');
+  const {rebuildSharedBasisTx,beginCatalogWriterTx,invalidateSharedBasisTx,refreshSharedBasisDeltaTx}=await import('../src/shared-evaluation-basis.js');
   const {randomUUID}=await import('node:crypto');
   const client=await db.connect();
   try{
@@ -112,10 +112,21 @@ try {
     const tx={query:(sql,params)=>client.query(sql,params)};
     const built=await rebuildSharedBasisTx(tx,anchor);
     if(built.complete||built.proof.validUntil!==future.toISOString()||built.proof.expected!==built.written)throw Error('P659 native temporal proof mismatch');
+    const captureEnv={APP_ENV:'dev',JSCC_659_JOURNAL:'1'};
+    const certified=await rebuildSharedBasisTx(tx,anchor,{env:captureEnv});
+    if(!certified.complete)throw Error('P659 native baseline not certified');
+    await beginCatalogWriterTx(tx,captureEnv);
     await client.query('DELETE FROM source_postings WHERE posting_id=$1',[posting]);
     await client.query('DELETE FROM canonical_jobs WHERE job_id=$1',[job]);
+    await invalidateSharedBasisTx(tx,[job],{kind:'DELETE'});
+    const delta=await refreshSharedBasisDeltaTx(tx,{from:certified.generation,anchor});
+    if(!delta.complete||delta.removed!==1||delta.proof.expected!==built.proof.expected-1)throw Error('P659 native delete delta mismatch');
     const repeated=await rebuildSharedBasisTx(tx,anchor);
     if(repeated.proof.expected!==built.proof.expected-1)throw Error('P659 repeated rebuild left stale identity');
+    await beginCatalogWriterTx(tx,{APP_ENV:'dev'});
+    await invalidateSharedBasisTx(tx,[job],{capture:false});
+    const dirty=await client.query('SELECT journal_complete FROM job_evaluation_generation WHERE singleton=true');
+    if(dirty.rows[0]?.journal_complete!==false)throw Error('P659 unjournaled writer did not invalidate baseline');
     await client.query('ROLLBACK');
     console.log('EVALUATION016_NATIVE_TEMPORAL_PROOF=PASS');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
