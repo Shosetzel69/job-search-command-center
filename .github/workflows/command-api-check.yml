@@ -563,7 +563,7 @@ jobs:
           export W025_NATIVE_RUN_ID=multiuser
           export W025_NATIVE_CHALLENGE="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
           benchmark_rc=0
-          timeout --signal=TERM --kill-after=30s 5400 node scripts/benchmark-659-db-prototypes.mjs || benchmark_rc=$?
+          timeout --signal=TERM --kill-after=30s 5400 node scripts/benchmark-659-phase4d-isolated.mjs || benchmark_rc=$?
           # Count provider direct-buffer exhaustion across the entire benchmark,
           # even if the application recovered and all measured queries returned.
           oom_count="$(docker logs "$id" 2>&1 | awk '/OutOfMemoryError: Cannot reserve.*direct buffer memory/{n++} END{print n+0}')"
