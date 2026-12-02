@@ -2437,6 +2437,11 @@ export async function beginModelBuildTx(tx,nomenclatures,{sourceGeneration,ancho
  const count=p659_one(await tx.query(`SELECT count(*)::integer AS n FROM job_evaluation_basis
  WHERE source_generation<=$1::bigint AND anchor=$2::timestamptz`,[sourceGeneration,anchor])).n;
  if(!Number.isSafeInteger(count)||count<0)p659_fail('Invalid model cardinality');
+ const existing=await tx.query(`SELECT build_id,expected_rows FROM profile_job_model_build
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND source_generation=$3::bigint AND anchor=$4::timestamptz
+ AND profile_version=$5 AND preference_digest=$6 AND algorithm=$7 AND NOT complete ORDER BY build_id LIMIT 1`,
+ [tx.tenantId,profile,sourceGeneration,anchor,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
+ if(existing.rows?.length){const old=existing.rows[0];if(Number(old.expected_rows)!==count)p659_fail('Resume cardinality mismatch');return {profile,build:String(old.build_id),expected:count};}
  const build=randomUUID();
  const r=await tx.query(`INSERT INTO profile_job_model_build
  (tenant_id,search_profile_id,build_id,source_generation,profile_version,preference_digest,algorithm,anchor,expected_rows)
@@ -2444,18 +2449,8 @@ export async function beginModelBuildTx(tx,nomenclatures,{sourceGeneration,ancho
  if(r.rowCount!==1)p659_fail('Model build creation failed');
  return {profile,build,expected:count};
 }
-export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluate=evaluateSharedJob}){
- const state=await p659_lockBuild(tx,profile,build);
- if(state.complete)p659_fail('Published build is immutable');
- const basis=await readEvaluationBasisTx(tx,nomenclatures);
- p659_checkBasis(state,basis);
- await p659_currentShared(tx,state.source_generation,state.anchor);
- // Read the next authoritative page inside the same transaction. No caller
- // can skip a range or supply fabricated input IDs.
- const {readPreparedEvaluationBatch}=await import('./prepared-evaluation.js');
- const rows=await readPreparedEvaluationBatch(tx,{sourceGeneration:state.source_generation,anchor:state.anchor,
- preferenceDigest:basis.preference_digest,after:state.last_job_id,limit:250});
- const anchor=new Date(state.anchor);
+const p659_modelColumns=['input_digest','score','role_family','role_subfamily','sort_title','display_country','display_work_mode','display_contract_type','publication_at','retrieve_at','b2b','is_remote','is_repost','eligibility_state','eligibility_reason_code','row_data'];
+async function p659_writeRows(tx,basis,nomenclatures,{profile,build,rows,anchor,evaluate,upsert=false}){
  for(let start=0;start<rows.length;start+=30){
    const args=[];
    const tuples=rows.slice(start,start+30).map(row=>{
@@ -2471,9 +2466,23 @@ export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluat
    });
    const r=await tx.query(`INSERT INTO profile_job_read_model(tenant_id,search_profile_id,build_id,job_id,input_digest,score,
     role_family,role_subfamily,sort_title,display_country,display_work_mode,display_contract_type,publication_at,retrieve_at,
-    b2b,is_remote,is_repost,eligibility_state,eligibility_reason_code,row_data) VALUES ${tuples.join(',')}`,args);
+    b2b,is_remote,is_repost,eligibility_state,eligibility_reason_code,row_data) VALUES ${tuples.join(',')}${upsert?` ON CONFLICT(tenant_id,search_profile_id,build_id,job_id) DO UPDATE SET ${p659_modelColumns.map(c=>c+'=EXCLUDED.'+c).join(',')}`:''}`,args);
    if(r.rowCount!==tuples.length)p659_fail('Model batch write mismatch');
  }
+}
+export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluate=evaluateSharedJob}){
+ const state=await p659_lockBuild(tx,profile,build);
+ const basis=await readEvaluationBasisTx(tx,nomenclatures);
+ p659_checkBasis(state,basis);
+ await p659_currentShared(tx,state.source_generation,state.anchor);
+ if(state.complete)return {written:Number(state.written_rows),expected:Number(state.expected_rows),exhausted:true};
+ // Read the next authoritative page inside the same transaction. No caller
+ // can skip a range or supply fabricated input IDs.
+ const {readPreparedEvaluationBatch}=await import('./prepared-evaluation.js');
+ const rows=await readPreparedEvaluationBatch(tx,{sourceGeneration:state.source_generation,anchor:state.anchor,
+ preferenceDigest:basis.preference_digest,after:state.last_job_id,limit:250});
+ const anchor=new Date(state.anchor);
+ await p659_writeRows(tx,basis,nomenclatures,{profile,build,rows,anchor,evaluate});
  const written=Number(state.written_rows)+rows.length;
  if(written>Number(state.expected_rows))p659_fail('Model cardinality overflow');
  const cursor=rows.at(-1)?.job_id??state.last_job_id;
@@ -2483,19 +2492,67 @@ export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluat
  await p659_currentShared(tx,state.source_generation,state.anchor);
  return {written,expected:Number(state.expected_rows),exhausted:rows.length<250};
 }
+async function p659_proveModel(tx,basis,profile,build,generation,anchor){
+ const proof=p659_one(await tx.query(`SELECT count(*)::integer AS n,
+ count(*) FILTER(WHERE b.job_id IS NULL OR m.input_digest IS DISTINCT FROM
+ encode(sha256(convert_to(left(jsonb_build_array($6::text)::text,-1)||', '||b.digest_tail,'UTF8')),'hex'))::integer AS missing
+ FROM profile_job_read_model m LEFT JOIN job_evaluation_basis b ON b.job_id=m.job_id
+ AND b.anchor=$4::timestamptz AND b.source_generation<=$5::bigint
+ WHERE m.tenant_id=$1 AND m.search_profile_id=$2 AND m.build_id=$3`,
+ [...p659_scope(tx,profile,build),anchor,generation,basis.preference_digest]));
+ const expected=p659_one(await tx.query(`SELECT count(*)::integer AS n FROM job_evaluation_basis
+ WHERE source_generation<=$1::bigint AND anchor=$2::timestamptz`,[generation,anchor])).n;
+ if(!Number.isSafeInteger(expected)||proof.n!==expected||proof.missing!==0)p659_fail('Model identity or digest coverage mismatch');
+ return expected;
+}
+// Incremental publication is one tenant transaction. The old pointer is not
+// eligible for serving once the shared generation changes. Rollback preserves it.
+export async function refreshTenantModelDeltaTx(tx,nomenclatures,{sourceGeneration,anchor,evaluate=evaluateSharedJob}){
+ const profile=await lockActiveEvaluationProfile(tx),basis=await readEvaluationBasisTx(tx,nomenclatures);
+ if(basis.search_profile_id!==profile)p659_fail('Active profile changed');
+ await p659_currentShared(tx,sourceGeneration,anchor);
+ const ptr=await tx.query(`SELECT build_id FROM profile_job_model_pointer WHERE tenant_id=$1 AND search_profile_id=$2`,[tx.tenantId,profile]);
+ if(ptr.rows?.length!==1)return {ready:false,reason:'NO_POINTER'};
+ const build=String(ptr.rows[0].build_id),state=await p659_lockBuild(tx,profile,build);
+ if(!state.complete||Number(state.profile_version)!==basis.profile_version||state.preference_digest!==basis.preference_digest||
+ state.algorithm!==FIT_ALGORITHM_VERSION||p659_iso(state.anchor)!==p659_iso(anchor))return {ready:false,reason:'BASIS_CHANGED'};
+ const from=p659_gen(state.source_generation),to=p659_gen(sourceGeneration);
+ if(BigInt(from)>BigInt(to))p659_fail('Older model publication denied');
+ if(from===to)return {ready:true,build,generation:to,anchor:p659_iso(anchor),changed:0,removed:0};
+ const gap=p659_one(await tx.query(`SELECT count(DISTINCT generation)::bigint AS n FROM job_change_journal
+ WHERE generation>$1::bigint AND generation<=$2::bigint`,[from,to]));
+ if(BigInt(gap.n)!==BigInt(to)-BigInt(from))return {ready:false,reason:'JOURNAL_GAP'};
+ const {readJournalPage,preparedInputDigest}=await import('./prepared-evaluation.js');
+ let after=null,changed=0,removed=0;
+ for(;;){
+   const ids=await readJournalPage(tx,{from,to,after,limit:250});
+   if(!ids.length)break;
+   const result=await tx.query(`SELECT job_id,input_row,digest_tail FROM job_evaluation_basis
+    WHERE source_generation<=$1::bigint AND anchor=$2::timestamptz AND job_id=ANY($3::uuid[]) ORDER BY job_id`,[to,anchor,ids]);
+   const rows=result.rows.map(row=>{
+     if(String(row.input_row?.job_id)!==String(row.job_id))p659_fail('Prepared row identity mismatch');
+     return {...row.input_row,input_digest:preparedInputDigest(basis.preference_digest,row.digest_tail)};
+   });
+   const present=new Set(rows.map(row=>String(row.job_id))),absent=ids.filter(id=>!present.has(id));
+   if(absent.length)removed+=(await tx.query(`DELETE FROM profile_job_read_model
+    WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND job_id=ANY($4::uuid[])`,[...p659_scope(tx,profile,build),absent])).rowCount;
+   await p659_writeRows(tx,basis,nomenclatures,{profile,build,rows,anchor:new Date(anchor),evaluate,upsert:true});
+   changed+=ids.length;after=ids.at(-1);if(ids.length<250)break;
+ }
+ const count=await p659_proveModel(tx,basis,profile,build,to,anchor);
+ const done=await tx.query(`UPDATE profile_job_model_build SET source_generation=$4,expected_rows=$5,written_rows=$5,last_job_id=NULL
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND complete`,[...p659_scope(tx,profile,build),to,count]);
+ if(done.rowCount!==1)p659_fail('Delta publication failed');
+ await p659_currentShared(tx,to,anchor);
+ return {ready:true,build,generation:to,anchor:p659_iso(anchor),changed,removed};
+}
 export async function publishModelTx(tx,nomenclatures,{profile,build}){
  const state=await p659_lockBuild(tx,profile,build),basis=await readEvaluationBasisTx(tx,nomenclatures);
  p659_checkBasis(state,basis);
  await p659_currentShared(tx,state.source_generation,state.anchor);
  if(Number(state.written_rows)!==Number(state.expected_rows))p659_fail('Incomplete model');
- // Verify exact identity coverage, not just row counts.
- const proof=p659_one(await tx.query(`SELECT count(*)::integer AS n,
- count(*) FILTER(WHERE b.job_id IS NULL)::integer AS missing
- FROM profile_job_read_model m LEFT JOIN job_evaluation_basis b ON b.job_id=m.job_id
- AND b.anchor=$4::timestamptz AND b.source_generation<=$5::bigint
- WHERE m.tenant_id=$1 AND m.search_profile_id=$2 AND m.build_id=$3`,
- [...p659_scope(tx,profile,build),state.anchor,state.source_generation]));
- if(proof.n!==Number(state.expected_rows)||proof.missing!==0)p659_fail('Model identity coverage mismatch');
+ const count=await p659_proveModel(tx,basis,profile,build,state.source_generation,state.anchor);
+ if(count!==Number(state.expected_rows))p659_fail('Model cardinality mismatch');
  const old=await tx.query(`SELECT b.source_generation,b.anchor FROM profile_job_model_pointer p
  JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
  WHERE p.tenant_id=$1 AND p.search_profile_id=$2`,[tx.tenantId,profile]);
@@ -2527,7 +2584,7 @@ export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}=
  [tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
  if(result.rows?.length!==1)return {ready:false};
  const b=result.rows[0];
- if(after&&after.build!==String(b.build_id))p659_fail('Stale model cursor');
+ if(after&&(after.build!==String(b.build_id)||String(after.generation)!==String(b.source_generation)))p659_fail('Stale model cursor');
  const r=await tx.query(`SELECT m.job_id,m.score,m.row_data FROM profile_job_read_model m
  WHERE m.tenant_id=$1 AND m.search_profile_id=$2 AND m.build_id=$3
  AND ($4::uuid IS NULL OR ($5::numeric IS NOT NULL AND (m.score IS NULL OR m.score<$5::numeric
@@ -2537,6 +2594,6 @@ export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}=
  await p659_currentShared(tx,b.source_generation,b.anchor);
  const page=r.rows.slice(0,limit),last=page.at(-1);
  return {ready:true,build:String(b.build_id),anchor:p659_iso(b.anchor),rows:page.map(x=>x.row_data),
- next:r.rows.length>limit?{build:String(b.build_id),job_id:String(last.job_id),score:last.score===null?null:Number(last.score)}:null};
+ next:r.rows.length>limit?{build:String(b.build_id),generation:String(b.source_generation),job_id:String(last.job_id),score:last.score===null?null:Number(last.score)}:null};
 }
 
