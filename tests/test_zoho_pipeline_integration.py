@@ -289,7 +289,7 @@ class ZohoIntegrationTests(unittest.TestCase):
         orchestration.record_results(row, [result])
         connection = MagicMock()
         cursor = connection.__enter__.return_value.cursor.return_value.__enter__.return_value
-        cursor.fetchone.return_value = ("jobsearch_dev",)
+        cursor.fetchone.side_effect = lambda: (False,) if "to_regclass" in str(cursor.execute.call_args.args[0]) else ("jobsearch_dev",)
         cursor.rowcount = 0
         connector = MagicMock(return_value=connection)
         env = {"APP_ENV": "dev", "NILE_DATABASE_URL": "postgresql://localhost/jobsearch_dev"}
@@ -328,7 +328,7 @@ class ZohoIntegrationTests(unittest.TestCase):
         self.assertEqual(postings[0].payload["description"], "")
         connection = MagicMock()
         cursor = connection.__enter__.return_value.cursor.return_value.__enter__.return_value
-        cursor.fetchone.return_value = ("jobsearch_dev",)
+        cursor.fetchone.side_effect = lambda: (False,) if "to_regclass" in str(cursor.execute.call_args.args[0]) else ("jobsearch_dev",)
         connector = MagicMock(return_value=connection)
         env = {"APP_ENV":"dev", "NILE_DATABASE_URL":"postgresql://localhost/jobsearch_dev"}
         with patch.object(corpus, "_upsert_posting", return_value=("missing-synthetic", True)) as upsert:

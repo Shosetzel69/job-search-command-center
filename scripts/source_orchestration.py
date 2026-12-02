@@ -5,6 +5,7 @@ import os
 import json
 import socket
 import ssl
+import subprocess
 import http.client
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -1111,6 +1112,21 @@ def collect_api_sources(config, state, now, plan, run_id=None, progress_callback
     return collection, metadata, mode
 
 
+def refresh_optimized_nile_after_commit(result, *, env=None, run=None):
+    """Optional DEV projection; a failed projection cannot undo corpus commit."""
+    env = os.environ if env is None else env
+    run = subprocess.run if run is None else run
+    if (env.get("APP_ENV") != "dev" or env.get("JSCC_659_JOURNAL") != "1"
+            or not isinstance(result, dict) or result.get("status") != "persisted"):
+        return "SKIPPED"
+    try:
+        run(["node", str(engine.ROOT / "command-api/scripts/refresh-optimized-nile.mjs")],
+            env=dict(env), cwd=str(engine.ROOT), check=True, timeout=300)
+        return "PASS"
+    except (OSError, subprocess.SubprocessError):
+        return "FAILED"
+
+
 def nile_only_dev_retrieve(env=None):
     """The admitted DEV Cloud Run worker must not read or publish job snapshots."""
     env = os.environ if env is None else env
@@ -1195,6 +1211,10 @@ def run(config, now, run_id=None, retrieve_scope=None, request_signature=None):
             if (shared_corpus_result.get("status") != "persisted"
                     or not isinstance(shared_corpus_result.get("canonical_publication_by_preferred_source"), dict)):
                 raise RuntimeError("DEV Nile publication evidence unavailable")
+            model_status = refresh_optimized_nile_after_commit(shared_corpus_result)
+            if model_status != "SKIPPED":
+                shared_corpus_result["optimized_model_status"] = model_status
+                diagnostics.emit_event("search.model.refresh", "INFO" if model_status == "PASS" else "WARN", run_id=run_id, status=model_status)
         else:
             output = engine.process_records(config, collection, now)
             output = optimized.merge_with_existing(output, state, config, now)
