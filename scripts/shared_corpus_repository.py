@@ -1029,7 +1029,7 @@ def _upsert_posting(cursor: Any, posting: SharedPosting, run_id: str, now: datet
     return job_id, created
 
 
-def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: str, now: datetime) -> int:
+def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: str, now: datetime, *, changed_jobs: set[str] | None = None) -> int:
     source_ids = sorted({_text(value) for value in complete_source_ids if _text(value)})
     if not source_ids:
         return 0
@@ -1049,10 +1049,12 @@ def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: 
          WHERE source_id = ANY(%s)
            AND seen_run_id IS DISTINCT FROM %s
            AND lifecycle_status IN ('ACTIVE', 'UNCONFIRMED')
-        """,
+        """ + (" RETURNING job_id" if changed_jobs is not None else ""),
         (now, source_ids, run_id),
     )
     advanced = int(getattr(cursor, "rowcount", 0) or 0)
+    if changed_jobs is not None:
+        changed_jobs.update(str(row[0]) for row in cursor.fetchall())
 
     cursor.execute(
         """
@@ -1088,9 +1090,14 @@ def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: 
                END
           FROM next_state AS state
          WHERE job.job_id = state.job_id
-        """,
+           AND (job.lifecycle_status IS DISTINCT FROM state.lifecycle_status
+                OR (state.lifecycle_status <> 'INACTIVE' AND
+                    (job.inactive_at IS NOT NULL OR job.retention_until IS NOT NULL)))
+        """ + (" RETURNING job.job_id" if changed_jobs is not None else ""),
         (now, now),
     )
+    if changed_jobs is not None:
+        changed_jobs.update(str(row[0]) for row in cursor.fetchall())
     return advanced
 
 
@@ -1181,8 +1188,31 @@ def persist_collection(
                     f"Connected database does not match environment binding: expected {expected}"
                 )
 
+            # IMP2: opt-in candidate only; serialize known shared writers before DML.
+            # Do not advertise journal completeness until all writer paths are proved.
+            journal_enabled = runtime_env.get("APP_ENV") == "dev" and runtime_env.get("JSCC_659_JOURNAL") == "1"
+            changed_jobs = set()
+            generation = None
+            journal_present = False
+            if runtime_env.get("APP_ENV") == "dev":
+                cursor.execute("SELECT to_regclass('public.job_evaluation_generation') IS NOT NULL")
+                schema_row = cursor.fetchone()
+                if not schema_row or not isinstance(schema_row[0], bool):
+                    raise SharedCorpusError("Journal schema check unavailable")
+                journal_present = schema_row[0]
+                if journal_enabled and not journal_present:
+                    raise SharedCorpusError("Journal schema required")
+            if journal_present:
+                cursor.execute("SELECT generation FROM job_evaluation_generation WHERE singleton=true FOR UPDATE")
+                generation_row = cursor.fetchone()
+                if not generation_row:
+                    raise SharedCorpusError("Evaluation generation unavailable")
+                generation = int(generation_row[0]) + 1
+
             for posting in postings:
-                _, was_created = _upsert_posting(cursor, posting, run_id, now)
+                job_id, was_created = _upsert_posting(cursor, posting, run_id, now)
+                if journal_present:
+                    changed_jobs.add(str(job_id))
                 counts = per_source.setdefault(posting.source_id, {"postings_created": 0, "postings_updated": 0})
                 if was_created:
                     created += 1
@@ -1191,7 +1221,23 @@ def persist_collection(
                     updated += 1
                     counts["postings_updated"] += 1
 
-            advanced = _advance_lifecycle(cursor, complete_source_ids, run_id, now)
+            advanced = (_advance_lifecycle(cursor, complete_source_ids, run_id, now, changed_jobs=changed_jobs)
+                        if journal_present else _advance_lifecycle(cursor, complete_source_ids, run_id, now))
+            if journal_present and changed_jobs:
+                ordered = sorted(changed_jobs) if journal_enabled else []
+                for start in range(0, len(ordered), 250):
+                    batch = ordered[start:start + 250]
+                    values = ",".join(["(%s,%s,'UPSERT')"] * len(batch))
+                    params = [value for job_id in batch for value in (generation, job_id)]
+                    cursor.execute("INSERT INTO job_change_journal(generation,job_id,change_kind) VALUES " + values, params)
+                cursor.execute(
+                    "UPDATE job_evaluation_generation SET generation=%s,journal_complete=journal_complete AND %s,updated_at=now() WHERE singleton=true",
+                    (generation, journal_enabled),
+                )
+                if cursor.rowcount != 1:
+                    raise SharedCorpusError("Evaluation generation update failed")
+                cursor.execute("UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true")
+
             publication = _canonical_publication_counts(cursor, run_id) if postings else {}
 
     return {

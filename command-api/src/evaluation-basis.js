@@ -57,16 +57,8 @@ export const PREFERRED_POSTING_BATCH_JOIN_SQL = `JOIN LATERAL (
             LIMIT 1
          ) sp ON true`;
 // A single publication-date/parser fragment is shared by FULL and BATCH.
-const EVALUATION_SOURCE_TEMPLATE_SQL = `FROM canonical_jobs j
-         __PREFERRED_POSTING_JOIN__
-         LEFT JOIN LATERAL (
-           SELECT COALESCE(
-             CASE WHEN date_trunc('milliseconds', sp.posted_at) <= $2
-               THEN date_trunc('milliseconds', sp.posted_at) ELSE NULL END,
-             (
-               SELECT date_trunc('milliseconds', valid.posted_utc)
-               FROM (
-                 SELECT candidate.ord, CASE
+// Shared strict parser for temporal-bound proofs as well as effective publication.
+export const PUBLICATION_CANDIDATES_SQL = `                 SELECT candidate.ord, CASE
                    WHEN parts.m IS NOT NULL
                     AND (parts.m)[1]::int BETWEEN 1 AND 9999
                     AND (parts.m)[2]::int BETWEEN 1 AND 12
@@ -104,7 +96,17 @@ const EVALUATION_SOURCE_TEMPLATE_SQL = `FROM canonical_jobs j
                      regexp_match(candidate.raw_date,
                        '^([0-9]{4})-([0-9]{2})-([0-9]{2})(T([0-9]{2}):([0-9]{2})(:([0-9]{2})([.]([0-9]{1,6}))?)?(Z|([+-])([0-9]{2}):([0-9]{2})))?$')
                      ELSE NULL END AS m
-                 ) parts
+                 ) parts`;
+const EVALUATION_SOURCE_TEMPLATE_SQL = `FROM canonical_jobs j
+         __PREFERRED_POSTING_JOIN__
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(
+             CASE WHEN date_trunc('milliseconds', sp.posted_at) <= $2
+               THEN date_trunc('milliseconds', sp.posted_at) ELSE NULL END,
+             (
+               SELECT date_trunc('milliseconds', valid.posted_utc)
+               FROM (
+                 ${PUBLICATION_CANDIDATES_SQL}
                ) valid
                WHERE valid.posted_utc IS NOT NULL
                  AND date_trunc('milliseconds', valid.posted_utc) <= $2

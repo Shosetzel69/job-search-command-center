@@ -508,7 +508,7 @@ class SharedCorpusRepositoryTests(unittest.TestCase):
 
     def test_persist_collection_preserves_exact_connection_string_and_db_identity(self):
         seen = {}
-        cursor = FakeCursor([("jobsearch_dev",)])
+        cursor = FakeCursor([("jobsearch_dev",), (False,)])
 
         class CursorContext:
             def __enter__(self):

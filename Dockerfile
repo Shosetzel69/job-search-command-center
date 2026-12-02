@@ -1,6 +1,12 @@
 # GCP-01 / #424: build-only Cloud Run Job image foundation.
 # Cloud Run Service HTTP adaptation is deliberately deferred to M2; this image
 # packages the existing search runtime without changing application behavior.
+# Reuse the exact Node FIT evaluator in the existing worker; no new service.
+FROM node:22-bookworm-slim AS optimized-evaluator
+WORKDIR /app
+COPY command-api/package.json ./command-api/package.json
+RUN cd command-api && npm install --omit=dev --ignore-scripts --no-audit --no-fund
+
 FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
 
 ARG GIT_SHA
@@ -63,6 +69,11 @@ COPY scripts/dev_installation.py \
     scripts/zoho_detail.py \
     scripts/zoho_public_jobs.py \
     ./scripts/
+COPY --from=optimized-evaluator /usr/local/bin/node /usr/local/bin/node
+COPY --from=optimized-evaluator /app/command-api/node_modules ./command-api/node_modules/
+COPY command-api/package.json ./command-api/package.json
+COPY command-api/src/ ./command-api/src/
+COPY command-api/scripts/db-evaluation-migrate-013.mjs command-api/scripts/refresh-optimized-nile.mjs ./command-api/scripts/
 COPY shared/ ./shared/
 COPY config/ ./config/
 COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/

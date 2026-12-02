@@ -6,7 +6,8 @@ import {
   familyForSubfamily,
   roleSubfamiliesForFamily,
 } from '../../../shared/role-taxonomy-runtime.mjs';
-import { getMigrationPool } from './pool.js';
+import { getMigrationPool,withTransaction } from './pool.js';
+import {beginCatalogWriterTx,invalidateSharedBasisTx} from '../shared-evaluation-basis.js';
 import { withTenantTransaction } from './tenant-gateway.js';
 
 function listValues(value) {
@@ -173,7 +174,7 @@ export async function backfillCanonicalJobClassification(
     const classification = classifyCanonicalJob(row);
     if (classification.classification_status === 'unknown') unknown += 1;
     if (classification.classification_status === 'conflict') conflicts += 1;
-    const result = await db.query(
+    const write = async tx => tx.query(
       `UPDATE canonical_jobs
           SET job_version = CASE
                 WHEN classification_version='legacy' OR evaluation_basis_hash='' THEN job_version
@@ -215,6 +216,19 @@ export async function backfillCanonicalJobClassification(
         classification.classification_version,
       ],
     );
+    const result=env.APP_ENV==='dev'
+      ? await withTransaction(async tx=>{
+          const state=await beginCatalogWriterTx(tx,env);
+          // The classification snapshot was loaded before the lock. Refuse to
+          // overwrite a changed source row; a later backfill can retry it.
+          const current=await tx.query(`SELECT job_id,title,company,location,country_codes,work_mode,payload,
+            job_version,classification_version,evaluation_basis_hash FROM canonical_jobs WHERE job_id=$1 FOR UPDATE`,[String(row.job_id)]);
+          if(current.rows?.length!==1||JSON.stringify(current.rows[0])!==JSON.stringify(row))return {rowCount:0};
+          const r=await write(tx);
+          if(state&&r.rowCount)await invalidateSharedBasisTx(tx,[String(row.job_id)],{capture:env.JSCC_659_JOURNAL==='1'});
+          return r;
+        },{env,db})
+      : await write(db);
     processed += 1;
     changed += Number(result.rowCount || 0);
   }

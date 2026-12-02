@@ -12,6 +12,15 @@ case "$RESTORE_DATABASE_URL" in
     ;;
 esac
 
+# Restore is a destructive verification operation, never a live catalog writer.
+# A candidate-enabled DEV target must be quiesced and restored by a separately
+# authorized maintenance procedure, not this verification helper.
+candidate=$(psql "$RESTORE_DATABASE_URL" -v ON_ERROR_STOP=1 -Atc "SELECT to_regclass('public.job_evaluation_generation') IS NOT NULL")
+if [[ "$candidate" == "t" ]]; then
+  echo "Refusing restore into journal-managed database" >&2
+  exit 2
+fi
+[[ "$candidate" == "f" ]] || { echo "Restore target schema unresolved" >&2; exit 2; }
 sha256sum --check "$BACKUP_SHA256_FILE"
 pg_restore --clean --if-exists --no-owner --no-acl --dbname="$RESTORE_DATABASE_URL" "$BACKUP_FILE"
 

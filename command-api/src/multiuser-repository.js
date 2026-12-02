@@ -20,7 +20,7 @@ import { crossTenantNomenclatureReferenceCount } from './db/cross-tenant-referen
 import { FIT_ALGORITHM_VERSION, evaluateSharedJob, materializeCachedJob } from './profile-evaluation.js';
 import { userRefreshScopes } from './retrieve-scope.js';
 import { performance } from 'node:perf_hooks';
-import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_ROW_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
+import { INPUT_DIGEST_SQL,evaluationPreferenceDigest,EVALUATION_SOURCE_SQL,EVALUATION_BATCH_SOURCE_SQL,EVALUATION_FIELDS_SQL,EVALUATION_VISIBLE_SQL,EVALUATION_PENDING_SQL } from './evaluation-basis.js';
 import { devPurgeActive, readFailedRunCompletion } from './runtime-gcp.js';
 import { measureNileSql } from './performance-telemetry.js';
 
@@ -1930,6 +1930,31 @@ export async function persistIncrementalBatchTx(tx,basis,entries,now) {
     RETURNING job_id`,args);
   return result.rows?.length||0;
 }
+// #659 IMP3/IMP4 candidate: bounded tenant-local writes from a verified shared
+// generation. Not called by existing routes until IMP1/2/6 publication is ready.
+// The checkpoint is deliberately not advanced here: caller must persist it in
+// this very transaction together with the generation-specific read model.
+export async function persistPreparedEvaluationBatchTx(tx,basis,rows,anchor,nomenclatures){
+  if(!Array.isArray(rows)||rows.length>250)throw new RangeError('Prepared evaluation batch exceeds 250');
+  const seen=new Set(),entries=[];
+  for(const row of rows){
+    if(!row||!ADVANCE_CURSOR_UUID.test(String(row.job_id))||
+       !ADVANCE_CURSOR_DIGEST.test(row.input_digest)||seen.has(String(row.job_id))||
+       !Number.isSafeInteger(Number(row.job_version))||Number(row.job_version)<1)
+      throw new Error('Invalid prepared evaluation row');
+    seen.add(String(row.job_id));
+    entries.push({row,evaluation:evaluateSharedJob(row,basis.preferences,nomenclatures,anchor)});
+  }
+  let accepted=0;
+  for(let i=0;i<entries.length;i+=ADVANCE_WRITE_BATCH_MAX){
+    const batch=entries.slice(i,i+ADVANCE_WRITE_BATCH_MAX);
+    const count=await persistIncrementalBatchTx(tx,basis,batch,anchor);
+    if(count!==batch.length)throw new Error('Prepared evaluation write conflict');
+    accepted+=count;
+  }
+  return accepted;
+}
+
 export async function persistIncrementalEvaluationTx(tx,basis,row,evaluation,now) {
   return (await persistIncrementalBatchTx(tx,basis,[{row,evaluation}],now))===1;
 }
@@ -2077,7 +2102,7 @@ export function decodeGlobalCursor(raw) {
 }
 export function encodeGlobalCursor(c){return Buffer.from(JSON.stringify({v:3,...c})).toString('base64url');}
 
-export function buildGlobalListingQuery(tenant,basis,spec,anchor){
+export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=null}={}){
   const p=[tenant,anchor,basis.search_profile_id,basis.preference_digest,FIT_ALGORITHM_VERSION,
     basis.profile_version,JSON.stringify(basis.personal),JSON.stringify(basis.policy)];
   const add=v=>{p.push(v);return '$'+p.length;};
@@ -2121,28 +2146,60 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    (NOT ${cursorNull}::boolean AND (${expression} IS NULL OR ${expression} ${compare} ${value}::${cast}
     OR (${expression}=${value}::${cast} AND job_id>${cursorId}::uuid)))
    OR (${cursorNull}::boolean AND ${expression} IS NULL AND job_id>${cursorId}::uuid))`;
-  // #659: hash each input once and keep full payloads/FIT details out of the
-  // materialized listing population. Rehydrate only the bounded page inside
-  // the same SQL statement and tenant snapshot using the selected posting ID.
+  // The model path shares every filter, KPI, watermark and cursor with legacy.
+  // Readiness and live profile/policy checks are part of the same SQL statement.
+  const modelParam=modelBuild===null?null:add(modelBuild);
+  const modelGuard=modelParam===null?'':` AND EXISTS(
+    SELECT 1 FROM profile_job_model_pointer ptr
+    JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
+    JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=mb.source_generation AND g.journal_complete
+    JOIN job_evaluation_basis_state bs ON bs.singleton=true AND bs.generation=g.generation AND bs.complete AND bs.anchor=mb.anchor
+    WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$3 AND ptr.build_id=${modelParam}::uuid
+      AND mb.complete AND bs.temporal_certified AND mb.anchor<=$2
+      AND (bs.valid_until IS NULL OR $2<bs.valid_until) AND mb.profile_version=$6 AND mb.preference_digest=$4 AND mb.algorithm=$5
+    )`;
+  // #659 V2: managed Nile differential timings show secondary hydration
+  // joins amplify latency per page row. Carry the original fields through
+  // the single materialized digest computation; never rejoin the corpus.
   return {params:p,sql:`WITH ${TENANT_EVALUATION_CTE}, basis_guard AS (
    SELECT p.search_profile_id FROM search_profile p
     LEFT JOIN search_profile_preferences pref ON pref.tenant_id=p.tenant_id AND pref.search_profile_id=p.search_profile_id
     LEFT JOIN collection_policy policy ON policy.singleton=true
    WHERE p.tenant_id=$1 AND p.search_profile_id=$3 AND p.status='ACTIVE'
     AND p.profile_version=$6 AND COALESCE(pref.preferences,'{}'::jsonb)=$7::jsonb
-    AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb
+    AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb${modelGuard}
   ), input_population AS MATERIALIZED (
-   SELECT j.job_id,j.title,j.company,j.location,j.role_family,j.role_subfamily,j.job_version,
-    sp.posting_id,publication.effective_posted_at,${INPUT_DIGEST_SQL} AS input_digest,
-    state.archived_at,state.state->>'review_required_at' AS review_required_at,
-    eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.sort_title,
+${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, state.state->>'review_required_at' AS review_required_at,
+    eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.eligible,
+    eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,
     eval.display_country,eval.display_work_mode,eval.display_contract_type,
-    eval.b2b,eval.publication_at,eval.retrieve_at,eval.is_repost,eval.is_remote,
+    eval.b2b,eval.publication_at,eval.publication_precision,eval.retrieve_at,
+    eval.is_repost,eval.is_remote,eval.evaluated_at,
     eval.fit_matrix IS NOT NULL AS has_fit_matrix,eval.input_digest AS cached_input_digest,
     eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
-   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)
+   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.country_codes,r.work_mode,r.role_family,r.role_subfamily,
+    r.seniority,r.contract_type,r.remote_scope,r.job_version,r.classification_status,r.classification_confidence,
+    r.classification_version,r.lifecycle_status,r.payload,r.last_seen_at,r.posting_id,r.source_name,
+    r.canonical_url,r.posted_at,r.posting_last_seen_at,r.repost_of_posting_id,r.posting_payload,r.effective_posted_at,
+    m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    m.score,m.eligibility_state,m.eligibility_reason_code,r.eligible,r.pros,r.risks,r.exclusion_reason,r.fit_matrix,
+    m.sort_title,m.display_country,m.display_work_mode,m.display_contract_type,m.b2b,m.publication_at,
+    r.publication_precision,m.retrieve_at,m.is_repost,m.is_remote,r.evaluated_at,
+    r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
+    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version
+   FROM profile_job_read_model m
+   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(
+    job_id uuid,title text,company text,location text,country_codes text[],work_mode text,role_family text,role_subfamily text[],
+    seniority text,contract_type text,remote_scope text,job_version integer,classification_status text,classification_confidence numeric,
+    classification_version text,lifecycle_status text,payload jsonb,last_seen_at timestamptz,posting_id uuid,source_name text,
+    canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,posting_payload jsonb,
+    effective_posted_at timestamptz,eligible boolean,pros jsonb,risks jsonb,exclusion_reason text,fit_matrix jsonb,
+    publication_precision text,evaluated_at timestamptz)
+   LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=m.job_id
+   WHERE m.tenant_id=$1 AND m.search_profile_id=$3 AND m.build_id=${modelParam}::uuid
+    AND r.job_id=m.job_id AND EXISTS(SELECT 1 FROM basis_guard)`}
   ), population AS (
    SELECT input_population.*,
     (has_fit_matrix AND cached_input_digest IS NOT DISTINCT FROM input_digest
@@ -2167,7 +2224,15 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
     count(*) FILTER(WHERE is_repost)::integer AS repost,
     count(*) FILTER(WHERE ${new24})::integer AS new24h FROM matched
   ), page AS (
-   SELECT matched.*,CASE WHEN summary.pending=0 THEN ${sortExpr}::text ELSE publication_at::text END AS cursor_value
+   SELECT job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
+    seniority,contract_type,remote_scope,job_version,classification_status,classification_confidence,
+    classification_version,lifecycle_status,payload,last_seen_at,posting_id,source_name,
+    canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,posting_payload,
+    effective_posted_at,input_digest,archived_at,review_required_at,score,eligibility_state,
+    eligibility_reason_code,eligible,pros,risks,exclusion_reason,fit_matrix,sort_title,
+    display_country,display_work_mode,display_contract_type,b2b,publication_at,publication_precision,
+    retrieve_at,is_repost,is_remote,evaluated_at,current_evaluation,
+    CASE WHEN summary.pending=0 THEN ${sortExpr}::text ELSE publication_at::text END AS cursor_value
    FROM matched CROSS JOIN summary
    WHERE (${cursorWatermark}::text IS NULL OR summary.watermark=${cursorWatermark}::text)
     AND ((summary.pending=0 AND (${cursorStatus}::text IS NULL OR ${cursorStatus}::text='GLOBAL')
@@ -2177,23 +2242,11 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor){
    ORDER BY CASE WHEN summary.pending=0 THEN ${sortExpr} END ${direction} NULLS LAST,
     CASE WHEN summary.pending>0 THEN publication_at END DESC NULLS LAST,job_id ASC
    LIMIT ${limit}::integer
-  ), hydrated_page AS (
-   SELECT ${EVALUATION_ROW_FIELDS_SQL},page.effective_posted_at,page.input_digest,
-    page.archived_at,page.review_required_at,
-    page.score,page.eligibility_state,page.eligibility_reason_code,eval.eligible,
-    eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,page.sort_title,
-    page.display_country,page.display_work_mode,page.display_contract_type,
-    page.b2b,page.publication_at,eval.publication_precision,page.retrieve_at,
-    page.is_repost,page.is_remote,eval.evaluated_at,page.current_evaluation,page.cursor_value
-   FROM page
-   JOIN canonical_jobs j ON j.job_id=page.job_id
-   JOIN source_postings sp ON sp.posting_id=page.posting_id AND sp.job_id=page.job_id
-   ${EVALUATION_JOIN_SQL}
   )
   SELECT EXISTS(SELECT 1 FROM basis_guard) AS basis_ok,summary.pending,summary.watermark,
-   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(hydrated_page) ORDER BY
-    CASE WHEN summary.pending=0 THEN hydrated_page.${sortExpr} END ${direction} NULLS LAST,
-    CASE WHEN summary.pending>0 THEN hydrated_page.publication_at END DESC NULLS LAST,hydrated_page.job_id ASC) FROM hydrated_page),'[]'::jsonb) AS page
+   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY
+    CASE WHEN summary.pending=0 THEN page.${sortExpr} END ${direction} NULLS LAST,
+    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page),'[]'::jsonb) AS page
   FROM summary CROSS JOIN totals`};
 }
 
@@ -2208,8 +2261,28 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
     spec.filter_hash=hash([spec.filter_hash,tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preferences.fit_threshold??80,basis.policy]);
     if(spec.cursor&&(spec.cursor.sort!==spec.sort||spec.cursor.dir!==spec.dir||
       spec.cursor.filter_hash!==spec.filter_hash||spec.cursor.profile_eval_digest!==basis.preference_digest))throw stale();
-    const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor);
-    const snapshot=(await measureNileSql('global_listing_sql',tx,q.sql,q.params,env)).rows?.[0];
+    // DEV-only opt-in. Do not query new relations on existing schemas unless
+    // explicitly enabled after the migration and writer-coverage gate.
+    let snapshot;
+    if(env.APP_ENV==='dev'&&env.JSCC_659_JOURNAL==='1'&&env.JSCC_659_MODEL_SERVING==='1'){
+      const model=await tx.query(`SELECT ptr.build_id FROM profile_job_model_pointer ptr
+        JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
+        JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=mb.source_generation AND g.journal_complete
+        JOIN job_evaluation_basis_state bs ON bs.singleton=true AND bs.generation=g.generation AND bs.complete AND bs.anchor=mb.anchor
+        WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$2 AND mb.complete AND bs.temporal_certified AND mb.anchor<=$3
+        AND (bs.valid_until IS NULL OR $3<bs.valid_until)
+        AND mb.profile_version=$4 AND mb.preference_digest=$5 AND mb.algorithm=$6`,
+        [tx.tenantId,basis.search_profile_id,anchor,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
+      if(model.rows?.length===1){
+        const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor,{modelBuild:String(model.rows[0].build_id)});
+        const candidate=(await measureNileSql('global_listing_model_sql',tx,q.sql,q.params,env)).rows?.[0];
+        if(candidate?.basis_ok&&Number(candidate.pending)===0)snapshot=candidate;
+      }
+    }
+    if(!snapshot){
+      const q=buildGlobalListingQuery(tx.tenantId,basis,spec,anchor);
+      snapshot=(await measureNileSql('global_listing_sql',tx,q.sql,q.params,env)).rows?.[0];
+    }
     if(!snapshot?.basis_ok)throw stale();
     const pending=Number(snapshot.pending);
     if(!Number.isSafeInteger(pending)||pending<0||!HEX.test(snapshot.watermark)||!Array.isArray(snapshot.page))throw error('Global listing unavailable',503);
@@ -2327,3 +2400,202 @@ export async function observeDevNilePlan(operation,nomenclatures,env=process.env
     return {status:'ERROR',operation,stage:error?.diagnosticStage||stage,sqlstate:/^[0-9A-Z]{5}$/.test(error?.code||'')?error.code:null};
   }
 }
+
+// #659 IMP5/IMP6 candidate primitives. Call only inside an authenticated,
+// tenant-scoped transaction; no active route or background job is enabled.
+
+const p659_fail=message=>{throw new Error(message)};
+const p659_one=r=>r.rows?.length===1?r.rows[0]:p659_fail('Model state unavailable');
+const p659_iso=value=>new Date(value).toISOString();
+const p659_gen=value=>String(value);
+function p659_scope(tx,profile,build){
+ if(!ADVANCE_CURSOR_UUID.test(tx.tenantId)||!ADVANCE_CURSOR_UUID.test(profile)||!ADVANCE_CURSOR_UUID.test(build))p659_fail('Invalid model scope');
+ return [tx.tenantId,profile,build];
+}
+async function p659_currentShared(tx,generation,anchor){
+ const r=await tx.query(`SELECT g.generation FROM job_evaluation_generation g
+ JOIN job_evaluation_basis_state s ON s.singleton=true AND s.generation=g.generation
+ WHERE g.singleton=true AND g.journal_complete AND s.complete AND g.generation=$1::bigint
+ AND s.anchor=$2::timestamptz`,[generation,anchor]);
+ if(r.rows?.length!==1)p659_fail('Shared generation not ready');
+}
+async function p659_lockBuild(tx,profile,build){
+ const args=p659_scope(tx,profile,build);
+ if(await lockActiveEvaluationProfile(tx)!==profile)p659_fail('Active profile changed');
+ return p659_one(await tx.query(`SELECT * FROM profile_job_model_build
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 FOR UPDATE`,args));
+}
+function p659_checkBasis(state,basis){
+ if(Number(state.profile_version)!==basis.profile_version||state.preference_digest!==basis.preference_digest||
+ state.algorithm!==FIT_ALGORITHM_VERSION)p659_fail('Evaluation basis changed');
+}
+export async function beginModelBuildTx(tx,nomenclatures,{sourceGeneration,anchor}){
+ const profile=await lockActiveEvaluationProfile(tx);
+ const basis=await readEvaluationBasisTx(tx,nomenclatures);
+ if(basis.search_profile_id!==profile)p659_fail('Active profile changed');
+ await p659_currentShared(tx,sourceGeneration,anchor);
+ const count=p659_one(await tx.query(`SELECT count(*)::integer AS n FROM job_evaluation_basis
+ WHERE source_generation<=$1::bigint AND anchor<=$2::timestamptz`,[sourceGeneration,anchor])).n;
+ if(!Number.isSafeInteger(count)||count<0)p659_fail('Invalid model cardinality');
+ const existing=await tx.query(`SELECT build_id,expected_rows FROM profile_job_model_build
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND source_generation=$3::bigint AND anchor=$4::timestamptz
+ AND profile_version=$5 AND preference_digest=$6 AND algorithm=$7 AND NOT complete ORDER BY build_id LIMIT 1`,
+ [tx.tenantId,profile,sourceGeneration,anchor,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
+ if(existing.rows?.length){const old=existing.rows[0];if(Number(old.expected_rows)!==count)p659_fail('Resume cardinality mismatch');return {profile,build:String(old.build_id),expected:count};}
+ const build=randomUUID();
+ const r=await tx.query(`INSERT INTO profile_job_model_build
+ (tenant_id,search_profile_id,build_id,source_generation,profile_version,preference_digest,algorithm,anchor,expected_rows)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[...p659_scope(tx,profile,build),sourceGeneration,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION,anchor,count]);
+ if(r.rowCount!==1)p659_fail('Model build creation failed');
+ return {profile,build,expected:count};
+}
+const p659_modelColumns=['input_digest','score','role_family','role_subfamily','sort_title','display_country','display_work_mode','display_contract_type','publication_at','retrieve_at','b2b','is_remote','is_repost','eligibility_state','eligibility_reason_code','row_data'];
+async function p659_writeRows(tx,basis,nomenclatures,{profile,build,rows,anchor,evaluate,upsert=false}){
+ for(let start=0;start<rows.length;start+=30){
+   const args=[];
+   const tuples=rows.slice(start,start+30).map(row=>{
+     const evaluation=evaluate(row,basis.preferences,nomenclatures,anchor),p=evaluationProjection(row,evaluation);
+     const data={...row,score:evaluation.score,eligible:evaluation.eligible,eligibility_state:evaluation.eligibilityState,
+      eligibility_reason_code:evaluation.eligibilityReasonCode,pros:evaluation.pros,risks:evaluation.risks,
+      exclusion_reason:evaluation.exclusionReason,fit_matrix:p.fit_matrix,evaluated_at:anchor.toISOString(),...p};
+     args.push(...p659_scope(tx,profile,build),row.job_id,row.input_digest,evaluation.score,row.role_family,row.role_subfamily,
+      p.sort_title,p.display_country,p.display_work_mode,p.display_contract_type,p.publication_at,p.retrieve_at,
+      p.b2b,p.is_remote,p.is_repost,evaluation.eligibilityState,evaluation.eligibilityReasonCode,JSON.stringify(data));
+     const base=args.length-20;
+     return '('+Array.from({length:20},(_,i)=>'$'+(base+i+1)+(i===19?'::jsonb':'')).join(',')+')';
+   });
+   const r=await tx.query(`INSERT INTO profile_job_read_model(tenant_id,search_profile_id,build_id,job_id,input_digest,score,
+    role_family,role_subfamily,sort_title,display_country,display_work_mode,display_contract_type,publication_at,retrieve_at,
+    b2b,is_remote,is_repost,eligibility_state,eligibility_reason_code,row_data) VALUES ${tuples.join(',')}${upsert?` ON CONFLICT(tenant_id,search_profile_id,build_id,job_id) DO UPDATE SET ${p659_modelColumns.map(c=>c+'=EXCLUDED.'+c).join(',')}`:''}`,args);
+   if(r.rowCount!==tuples.length)p659_fail('Model batch write mismatch');
+ }
+}
+export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluate=evaluateSharedJob}){
+ const state=await p659_lockBuild(tx,profile,build);
+ const basis=await readEvaluationBasisTx(tx,nomenclatures);
+ p659_checkBasis(state,basis);
+ await p659_currentShared(tx,state.source_generation,state.anchor);
+ if(state.complete)return {written:Number(state.written_rows),expected:Number(state.expected_rows),exhausted:true};
+ // Read the next authoritative page inside the same transaction. No caller
+ // can skip a range or supply fabricated input IDs.
+ const {readPreparedEvaluationBatch}=await import('./prepared-evaluation.js');
+ const rows=await readPreparedEvaluationBatch(tx,{sourceGeneration:state.source_generation,anchor:state.anchor,
+ preferenceDigest:basis.preference_digest,after:state.last_job_id,limit:250});
+ const anchor=new Date(state.anchor);
+ await p659_writeRows(tx,basis,nomenclatures,{profile,build,rows,anchor,evaluate});
+ const written=Number(state.written_rows)+rows.length;
+ if(written>Number(state.expected_rows))p659_fail('Model cardinality overflow');
+ const cursor=rows.at(-1)?.job_id??state.last_job_id;
+ const r=await tx.query(`UPDATE profile_job_model_build SET written_rows=$4,last_job_id=$5
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND NOT complete`,[...p659_scope(tx,profile,build),written,cursor]);
+ if(r.rowCount!==1)p659_fail('Model checkpoint write failed');
+ await p659_currentShared(tx,state.source_generation,state.anchor);
+ return {written,expected:Number(state.expected_rows),exhausted:rows.length<250};
+}
+async function p659_proveModel(tx,basis,profile,build,generation,anchor){
+ const proof=p659_one(await tx.query(`SELECT count(*)::integer AS n,
+ count(*) FILTER(WHERE b.job_id IS NULL OR m.input_digest IS DISTINCT FROM
+ encode(sha256(convert_to(left(jsonb_build_array($6::text)::text,-1)||', '||b.digest_tail,'UTF8')),'hex'))::integer AS missing
+ FROM profile_job_read_model m LEFT JOIN job_evaluation_basis b ON b.job_id=m.job_id
+ AND b.anchor<=$4::timestamptz AND b.source_generation<=$5::bigint
+ WHERE m.tenant_id=$1 AND m.search_profile_id=$2 AND m.build_id=$3`,
+ [...p659_scope(tx,profile,build),anchor,generation,basis.preference_digest]));
+ const expected=p659_one(await tx.query(`SELECT count(*)::integer AS n FROM job_evaluation_basis
+ WHERE source_generation<=$1::bigint AND anchor<=$2::timestamptz`,[generation,anchor])).n;
+ if(!Number.isSafeInteger(expected)||proof.n!==expected||proof.missing!==0)p659_fail('Model identity or digest coverage mismatch');
+ return expected;
+}
+// Incremental publication is one tenant transaction. The old pointer is not
+// eligible for serving once the shared generation changes. Rollback preserves it.
+export async function refreshTenantModelDeltaTx(tx,nomenclatures,{sourceGeneration,anchor,evaluate=evaluateSharedJob}){
+ const profile=await lockActiveEvaluationProfile(tx),basis=await readEvaluationBasisTx(tx,nomenclatures);
+ if(basis.search_profile_id!==profile)p659_fail('Active profile changed');
+ await p659_currentShared(tx,sourceGeneration,anchor);
+ const ptr=await tx.query(`SELECT build_id FROM profile_job_model_pointer WHERE tenant_id=$1 AND search_profile_id=$2`,[tx.tenantId,profile]);
+ if(ptr.rows?.length!==1)return {ready:false,reason:'NO_POINTER'};
+ const build=String(ptr.rows[0].build_id),state=await p659_lockBuild(tx,profile,build);
+ if(!state.complete||Number(state.profile_version)!==basis.profile_version||state.preference_digest!==basis.preference_digest||
+ state.algorithm!==FIT_ALGORITHM_VERSION)return {ready:false,reason:'BASIS_CHANGED'};
+ const lineage=p659_one(await tx.query('SELECT delta_epoch_anchor FROM job_evaluation_basis_state WHERE singleton=true AND generation=$1::bigint AND anchor=$2::timestamptz',[sourceGeneration,anchor]));
+ if(lineage.delta_epoch_anchor==null||new Date(state.anchor)<new Date(lineage.delta_epoch_anchor)||new Date(state.anchor)>new Date(anchor))return {ready:false,reason:'TEMPORAL_EPOCH_CHANGED'};
+ const from=p659_gen(state.source_generation),to=p659_gen(sourceGeneration);
+ if(BigInt(from)>BigInt(to))p659_fail('Older model publication denied');
+ if(from===to&&p659_iso(state.anchor)===p659_iso(anchor))return {ready:true,build,generation:to,anchor:p659_iso(anchor),changed:0,removed:0};
+ const gap=p659_one(await tx.query(`SELECT count(DISTINCT generation)::bigint AS n FROM job_change_journal
+ WHERE generation>$1::bigint AND generation<=$2::bigint`,[from,to]));
+ if(BigInt(gap.n)!==BigInt(to)-BigInt(from))return {ready:false,reason:'JOURNAL_GAP'};
+ const {readJournalPage,preparedInputDigest}=await import('./prepared-evaluation.js');
+ let after=null,changed=0,removed=0;
+ for(;;){
+   const ids=await readJournalPage(tx,{from,to,after,limit:250});
+   if(!ids.length)break;
+   const result=await tx.query(`SELECT job_id,input_row,digest_tail FROM job_evaluation_basis
+    WHERE source_generation<=$1::bigint AND anchor<=$2::timestamptz AND job_id=ANY($3::uuid[]) ORDER BY job_id`,[to,anchor,ids]);
+   const rows=result.rows.map(row=>{
+     if(String(row.input_row?.job_id)!==String(row.job_id))p659_fail('Prepared row identity mismatch');
+     return {...row.input_row,input_digest:preparedInputDigest(basis.preference_digest,row.digest_tail)};
+   });
+   const present=new Set(rows.map(row=>String(row.job_id))),absent=ids.filter(id=>!present.has(id));
+   if(absent.length)removed+=(await tx.query(`DELETE FROM profile_job_read_model
+    WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND job_id=ANY($4::uuid[])`,[...p659_scope(tx,profile,build),absent])).rowCount;
+   await p659_writeRows(tx,basis,nomenclatures,{profile,build,rows,anchor:new Date(anchor),evaluate,upsert:true});
+   changed+=ids.length;after=ids.at(-1);if(ids.length<250)break;
+ }
+ const count=await p659_proveModel(tx,basis,profile,build,to,anchor);
+ const done=await tx.query(`UPDATE profile_job_model_build SET source_generation=$4,expected_rows=$5,written_rows=$5,last_job_id=NULL,anchor=$6
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND complete`,[...p659_scope(tx,profile,build),to,count,anchor]);
+ if(done.rowCount!==1)p659_fail('Delta publication failed');
+ await p659_currentShared(tx,to,anchor);
+ return {ready:true,build,generation:to,anchor:p659_iso(anchor),changed,removed};
+}
+export async function publishModelTx(tx,nomenclatures,{profile,build}){
+ const state=await p659_lockBuild(tx,profile,build),basis=await readEvaluationBasisTx(tx,nomenclatures);
+ p659_checkBasis(state,basis);
+ await p659_currentShared(tx,state.source_generation,state.anchor);
+ if(Number(state.written_rows)!==Number(state.expected_rows))p659_fail('Incomplete model');
+ const count=await p659_proveModel(tx,basis,profile,build,state.source_generation,state.anchor);
+ if(count!==Number(state.expected_rows))p659_fail('Model cardinality mismatch');
+ const old=await tx.query(`SELECT b.source_generation,b.anchor FROM profile_job_model_pointer p
+ JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
+ WHERE p.tenant_id=$1 AND p.search_profile_id=$2`,[tx.tenantId,profile]);
+ if(old.rows?.length>1)p659_fail('Invalid published pointer');
+ if(old.rows?.[0]&&(BigInt(old.rows[0].source_generation)>BigInt(state.source_generation)||
+ (p659_gen(old.rows[0].source_generation)===p659_gen(state.source_generation)&&p659_iso(old.rows[0].anchor)>p659_iso(state.anchor))))p659_fail('Older model publication denied');
+ const done=await tx.query(`UPDATE profile_job_model_build SET complete=true
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3`,p659_scope(tx,profile,build));
+ if(done.rowCount!==1)p659_fail('Model completion failed');
+ const pointer=await tx.query(`INSERT INTO profile_job_model_pointer(tenant_id,search_profile_id,build_id)
+ VALUES($1,$2,$3) ON CONFLICT(tenant_id,search_profile_id) DO UPDATE SET build_id=EXCLUDED.build_id`,p659_scope(tx,profile,build));
+ if(pointer.rowCount!==1)p659_fail('Model pointer update failed');
+ await p659_currentShared(tx,state.source_generation,state.anchor);
+ return {build,generation:p659_gen(state.source_generation),anchor:p659_iso(state.anchor)};
+}
+// Narrow tenant-scoped serving primitive, intentionally not the full global
+// listing contract. Only a current and complete snapshot may be returned.
+export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}={}){
+ if(![20,30,40].includes(limit)||after!==null&&(!ADVANCE_CURSOR_UUID.test(after.job_id)||!ADVANCE_CURSOR_UUID.test(after.build)||
+ (after.score!==null&&(typeof after.score!=='number'||!Number.isFinite(after.score)||after.score<0||after.score>100))))p659_fail('Invalid model cursor');
+ const basis=await readEvaluationBasisTx(tx,nomenclatures);
+ const result=await tx.query(`SELECT b.build_id,b.anchor,b.source_generation FROM profile_job_model_pointer p
+ JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
+ JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=b.source_generation AND g.journal_complete
+ JOIN job_evaluation_basis_state s ON s.singleton=true AND s.generation=g.generation AND s.complete AND s.anchor=b.anchor
+ WHERE p.tenant_id=$1 AND p.search_profile_id=$2 AND b.complete AND s.temporal_certified
+ AND b.anchor<=statement_timestamp() AND (s.valid_until IS NULL OR statement_timestamp()<s.valid_until)
+ AND b.profile_version=$3 AND b.preference_digest=$4 AND b.algorithm=$5`,
+ [tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
+ if(result.rows?.length!==1)return {ready:false};
+ const b=result.rows[0];
+ if(after&&(after.build!==String(b.build_id)||String(after.generation)!==String(b.source_generation)||after.anchor!==p659_iso(b.anchor)))p659_fail('Stale model cursor');
+ const r=await tx.query(`SELECT m.job_id,m.score,m.row_data FROM profile_job_read_model m
+ WHERE m.tenant_id=$1 AND m.search_profile_id=$2 AND m.build_id=$3
+ AND ($4::uuid IS NULL OR ($5::numeric IS NOT NULL AND (m.score IS NULL OR m.score<$5::numeric
+ OR (m.score=$5::numeric AND m.job_id>$4::uuid))) OR ($5::numeric IS NULL AND m.score IS NULL AND m.job_id>$4::uuid))
+ ORDER BY m.score DESC NULLS LAST,m.job_id ASC LIMIT $6::integer`,
+ [tx.tenantId,basis.search_profile_id,b.build_id,after?.job_id??null,after?.score??null,limit+1]);
+ await p659_currentShared(tx,b.source_generation,b.anchor);
+ const page=r.rows.slice(0,limit),last=page.at(-1);
+ return {ready:true,build:String(b.build_id),anchor:p659_iso(b.anchor),rows:page.map(x=>x.row_data),
+ next:r.rows.length>limit?{build:String(b.build_id),generation:String(b.source_generation),anchor:p659_iso(b.anchor),job_id:String(last.job_id),score:last.score===null?null:Number(last.score)}:null};
+}
+
