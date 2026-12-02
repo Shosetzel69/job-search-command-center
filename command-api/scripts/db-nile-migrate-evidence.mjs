@@ -13,8 +13,8 @@ const db=new pg.Pool({connectionString:url,max:2,connectionTimeoutMillis:10000,i
 try {
   await attestNativeDatabase(db);
   const items=await loadMigrations();
-  const expected=Array.from({length:15},(_,i)=>String(i+1).padStart(3,'0'));
-  if(items.length!==15||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
+  const expected=Array.from({length:16},(_,i)=>String(i+1).padStart(3,'0'));
+  if(items.length!==16||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
   // Exercise the real 011 -> 012 DEV release path on the attested disposable
   // native Nile instance, not against managed DEV. Retain the complete
   // ledger, cardinality, schema and idempotence oracles below.
@@ -83,7 +83,7 @@ try {
   // Apply the exact 014 candidate only on the already-attested disposable CI DB.
   // Existing dedicated 012/013 managed release routes retain their original scope.
   const next=await migrate({db});
-  if(next.current!=='015'||next.applied.length!==2||next.applied[0]!=='014_shared_evaluation_basis.sql'||next.applied[1]!=='015_profile_job_read_model.sql')
+  if(next.current!=='016'||next.applied.length!==3||next.applied[0]!=='014_shared_evaluation_basis.sql'||next.applied[1]!=='015_profile_job_read_model.sql'||next.applied[2]!=='016_shared_basis_temporal_validity.sql')
     throw Error('W025_M01 014 apply mismatch');
   const initial=await db.query('SELECT generation,journal_complete FROM job_evaluation_generation WHERE singleton=true');
   if(initial.rows.length!==1||String(initial.rows[0].generation)!=='0'||initial.rows[0].journal_complete!==false)
@@ -98,8 +98,29 @@ try {
     if(exists.rows[0]?.present!==true)throw Error('W025_M01 015 missing '+name);
   }
   console.log('EVALUATION015_NATIVE_ADDITIVE_SCHEMA=PASS');
+  const {rebuildSharedBasisTx}=await import('../src/shared-evaluation-basis.js');
+  const {randomUUID}=await import('node:crypto');
+  const client=await db.connect();
+  try{
+    await client.query('BEGIN');
+    const anchor=new Date('2026-01-01T00:00:00Z'),future=new Date('2026-01-02T00:00:00Z');
+    const job=randomUUID(),posting=randomUUID();
+    await client.query(`INSERT INTO canonical_jobs(job_id,title,company,country_codes,work_mode,role_family,lifecycle_status,first_seen_at,last_seen_at,payload)
+      VALUES($1,'Technical Project Manager','P659 native',ARRAY['RO']::text[],'remote','PROJECT_DELIVERY_MANAGEMENT','ACTIVE',$2,$2,'{}'::jsonb)`,[job,anchor]);
+    await client.query(`INSERT INTO source_postings(posting_id,job_id,source_id,source_name,identity_kind,identity_value,external_job_id,posted_at,lifecycle_status,first_seen_at,last_seen_at,seen_run_id,payload)
+      VALUES($1,$2,'p659-native','P659 native','EXTERNAL_ID',$3,$3,$4,'ACTIVE',$5,$5,'p659-native','{}'::jsonb)`,[posting,job,posting,future,anchor]);
+    const tx={query:(sql,params)=>client.query(sql,params)};
+    const built=await rebuildSharedBasisTx(tx,anchor);
+    if(built.complete||built.proof.validUntil!==future.toISOString()||built.proof.expected!==built.written)throw Error('P659 native temporal proof mismatch');
+    await client.query('DELETE FROM source_postings WHERE posting_id=$1',[posting]);
+    await client.query('DELETE FROM canonical_jobs WHERE job_id=$1',[job]);
+    const repeated=await rebuildSharedBasisTx(tx,anchor);
+    if(repeated.proof.expected!==built.proof.expected-1)throw Error('P659 repeated rebuild left stale identity');
+    await client.query('ROLLBACK');
+    console.log('EVALUATION016_NATIVE_TEMPORAL_PROOF=PASS');
+  }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   const stored=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
-  if(stored.rows.length!==15||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
+  if(stored.rows.length!==16||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
     throw new Error('W025_M01 checksum mismatch');
   const schema=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='coverage_scope_state' AND column_name='role_subfamilies'");
   if(schema.rowCount!==1)throw new Error('W025_M01 role family schema absent');
@@ -107,7 +128,7 @@ try {
   if(requestTable.rowCount!==1)throw new Error('Retrieve request tenant schema absent');
   console.log('W025_MIGRATIONS_FIRST=PASS');
   const second=await migrate({db});
-  if(second.applied.length!==0||second.current!=='015')throw new Error('W025_M02 not idempotent');
+  if(second.applied.length!==0||second.current!=='016')throw new Error('W025_M02 not idempotent');
   const again=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
   if(JSON.stringify(stored.rows)!==JSON.stringify(again.rows))throw new Error('W025_M02 migration ledger changed');
   console.log('W025_MIGRATIONS_IDEMPOTENCE=PASS');

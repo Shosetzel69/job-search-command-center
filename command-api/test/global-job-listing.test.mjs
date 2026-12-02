@@ -97,3 +97,12 @@ test('#659 V2 computes digest once and carries full rows without secondary joins
  assert.equal(sql.split('LEFT JOIN tenant_evaluation eval ON eval.job_id=j.job_id').length-1,1);
  assert.match(sql,/jsonb_agg\(to_jsonb\(page\)/);
 });
+
+test('659 model guard accepts only certified temporal interval and retains live query anchor',()=>{
+ const spec=normalizeGlobalQuery({sort:'fit',limit:20});
+ const {sql,params}=buildGlobalListingQuery(id,basis,spec,anchor,{modelBuild:id});
+ assert.match(sql,/bs.temporal_certified/);
+ assert.match(sql,/mb.anchor<=\$2/);
+ assert.match(sql,/bs.valid_until IS NULL OR \$2<bs.valid_until/);
+ assert.equal(params[1],anchor);
+});

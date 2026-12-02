@@ -57,16 +57,8 @@ export const PREFERRED_POSTING_BATCH_JOIN_SQL = `JOIN LATERAL (
             LIMIT 1
          ) sp ON true`;
 // A single publication-date/parser fragment is shared by FULL and BATCH.
-const EVALUATION_SOURCE_TEMPLATE_SQL = `FROM canonical_jobs j
-         __PREFERRED_POSTING_JOIN__
-         LEFT JOIN LATERAL (
-           SELECT COALESCE(
-             CASE WHEN date_trunc('milliseconds', sp.posted_at) <= $2
-               THEN date_trunc('milliseconds', sp.posted_at) ELSE NULL END,
-             (
-               SELECT date_trunc('milliseconds', valid.posted_utc)
-               FROM (
-                 SELECT candidate.ord, CASE
+// Shared strict parser for temporal-bound proofs as well as effective publication.
+export const PUBLICATION_CANDIDATES_SQL = `                 SELECT candidate.ord, CASE
                    WHEN parts.m IS NOT NULL
                     AND (parts.m)[1]::int BETWEEN 1 AND 9999
                     AND (parts.m)[2]::int BETWEEN 1 AND 12
@@ -102,9 +94,55 @@ const EVALUATION_SOURCE_TEMPLATE_SQL = `FROM canonical_jobs j
                  CROSS JOIN LATERAL (
                    SELECT CASE WHEN candidate.raw_type = 'string' THEN
                      regexp_match(candidate.raw_date,
-                       '^([0-9]{4})-([0-9]{2})-([0-9]{2})(T([0-9]{2}):([0-9]{2})(:([0-9]{2})([.]([0-9]{1,6}))?)?(Z|([+-])([0-9]{2}):([0-9]{2})))?$')
+                       '^([0-9]{4})-([0-9]{2})-([0-9]{2})(T([0-9]{2}):([0-9]{2})(:([0-9]{2})([.]([0-9]{1,6}))?)?(Z|([+-])([0-9]{2}):([0-9]{2})))? `FROM canonical_jobs j
+         __PREFERRED_POSTING_JOIN__
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(
+             CASE WHEN date_trunc('milliseconds', sp.posted_at) <= $2
+               THEN date_trunc('milliseconds', sp.posted_at) ELSE NULL END,
+             (
+               SELECT date_trunc('milliseconds', valid.posted_utc)
+               FROM (
+                 ${PUBLICATION_CANDIDATES_SQL}
+               ) valid
+               WHERE valid.posted_utc IS NOT NULL
+                 AND date_trunc('milliseconds', valid.posted_utc) <= $2
+                 AND EXTRACT(YEAR FROM valid.posted_utc) BETWEEN 1 AND 9999
+               ORDER BY valid.ord
+               LIMIT 1
+             )
+           ) AS effective_posted_at
+         ) publication ON true`;
+export const EVALUATION_SOURCE_SQL = EVALUATION_SOURCE_TEMPLATE_SQL.replace(
+  '__PREFERRED_POSTING_JOIN__', PREFERRED_POSTING_FULL_JOIN_SQL);
+export const EVALUATION_BATCH_SOURCE_SQL = EVALUATION_SOURCE_TEMPLATE_SQL.replace(
+  '__PREFERRED_POSTING_JOIN__', PREFERRED_POSTING_BATCH_JOIN_SQL);
+export const EVALUATION_ROW_FIELDS_SQL = `j.job_id,j.title,j.company,j.location,j.country_codes,j.work_mode,
+ j.role_family,j.role_subfamily,j.seniority,j.contract_type,j.remote_scope,j.job_version,
+ j.classification_status,j.classification_confidence,j.classification_version,
+ j.lifecycle_status,j.payload,j.last_seen_at,sp.posting_id,sp.source_name,sp.canonical_url,
+ sp.posted_at,sp.last_seen_at AS posting_last_seen_at,sp.repost_of_posting_id,
+ sp.payload AS posting_payload`;
+export const EVALUATION_FIELDS_SQL = `${EVALUATION_ROW_FIELDS_SQL},publication.effective_posted_at,
+ ${INPUT_DIGEST_SQL} AS input_digest`;
+
+export const EVALUATION_VISIBLE_SQL = `(j.lifecycle_status <> 'INACTIVE' OR j.retention_until IS NULL OR j.retention_until > $2)`;
+export const EVALUATION_PENDING_SQL = `(eval.fit_matrix IS NULL OR eval.input_digest IS DISTINCT FROM (${INPUT_DIGEST_SQL})
+ OR eval.fit_algorithm_version IS DISTINCT FROM $5::text
+ OR eval.job_version IS DISTINCT FROM j.job_version)`;
+)
                      ELSE NULL END AS m
-                 ) parts
+                 ) parts`;
+const EVALUATION_SOURCE_TEMPLATE_SQL = `FROM canonical_jobs j
+         __PREFERRED_POSTING_JOIN__
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(
+             CASE WHEN date_trunc('milliseconds', sp.posted_at) <= $2
+               THEN date_trunc('milliseconds', sp.posted_at) ELSE NULL END,
+             (
+               SELECT date_trunc('milliseconds', valid.posted_utc)
+               FROM (
+                 ${PUBLICATION_CANDIDATES_SQL}
                ) valid
                WHERE valid.posted_utc IS NOT NULL
                  AND date_trunc('milliseconds', valid.posted_utc) <= $2

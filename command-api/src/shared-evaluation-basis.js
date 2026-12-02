@@ -1,5 +1,5 @@
 // #659 shared basis foundation. Global rows contain no tenant data.
-import { EVALUATION_BATCH_SOURCE_SQL, EVALUATION_SOURCE_SQL, EVALUATION_ROW_FIELDS_SQL, EVALUATION_VISIBLE_SQL, INPUT_DIGEST_SQL } from './evaluation-basis.js';
+import { EVALUATION_BATCH_SOURCE_SQL, EVALUATION_SOURCE_SQL, PUBLICATION_CANDIDATES_SQL, EVALUATION_ROW_FIELDS_SQL, EVALUATION_VISIBLE_SQL, INPUT_DIGEST_SQL } from './evaluation-basis.js';
 
 const tail=INPUT_DIGEST_SQL.replace('$4::text,','')
  .replace(/^encode\(sha256\(convert_to\(/,'')
@@ -18,7 +18,14 @@ export const SHARED_BASIS_READ_SQL=`SELECT j.job_id,to_jsonb(input) AS input_row
 // relation. Compare the entire input row as well as digest ingredients: some
 // display fields are intentionally not part of the FIT digest.
 export const SHARED_BASIS_PROOF_SQL=`WITH authoritative AS (
- SELECT j.job_id,to_jsonb(input) AS input_row,substring((${tail}) FROM 2) AS digest_tail
+ SELECT j.job_id,to_jsonb(input) AS input_row,substring((${tail}) FROM 2) AS digest_tail,
+ LEAST(
+  CASE WHEN j.lifecycle_status='INACTIVE' AND j.retention_until>$1::timestamptz THEN j.retention_until END,
+  CASE WHEN date_trunc('milliseconds',sp.posted_at)>$1::timestamptz THEN date_trunc('milliseconds',sp.posted_at) END,
+  CASE WHEN date_trunc('milliseconds',sp.last_seen_at)>$1::timestamptz THEN date_trunc('milliseconds',sp.last_seen_at) END,
+  (SELECT min(date_trunc('milliseconds',future.posted_utc)) FROM (${PUBLICATION_CANDIDATES_SQL}) future
+   WHERE date_trunc('milliseconds',future.posted_utc)>$1::timestamptz)
+ ) AS next_transition
  ${EVALUATION_SOURCE_SQL.replaceAll('$2','$1::timestamptz')}
  CROSS JOIN LATERAL (SELECT ${columns}) input
  WHERE ${visible}
@@ -30,16 +37,19 @@ SELECT count(*) FILTER(WHERE a.job_id IS NOT NULL)::integer AS expected,
  count(*) FILTER(WHERE b.job_id IS NOT NULL)::integer AS actual,
  count(*) FILTER(WHERE a.job_id IS NULL OR b.job_id IS NULL
  OR a.input_row IS DISTINCT FROM b.input_row
- OR a.digest_tail IS DISTINCT FROM b.digest_tail)::integer AS mismatches
+ OR a.digest_tail IS DISTINCT FROM b.digest_tail)::integer AS mismatches,
+ min(a.next_transition) AS valid_until
  FROM authoritative a FULL OUTER JOIN candidate b ON a.job_id=b.job_id`;
 
 export async function proveSharedBasisTx(tx,generation,anchor){
  const proof=(await tx.query(SHARED_BASIS_PROOF_SQL,[anchor,generation])).rows;
  if(proof?.length!==1)throw Error('Shared basis proof unavailable');
- const {expected,actual,mismatches}=proof[0];
+ const {expected,actual,mismatches,valid_until}=proof[0];
  if(![expected,actual,mismatches].every(n=>Number.isSafeInteger(n)&&n>=0)||
  expected!==actual||mismatches!==0)throw Error('Shared basis identity or input mismatch');
- return {expected,actual,mismatches};
+ const validUntil=valid_until===null?null:new Date(valid_until);
+ if(validUntil!==null&&(!Number.isFinite(validUntil.getTime())||validUntil<new Date(anchor)))throw Error('Invalid shared temporal proof');
+ return {expected,actual,mismatches,validUntil:validUntil?.toISOString()??null};
 }
 
 // Fixed anchor: never reuse this basis at another anchor without proving
@@ -105,9 +115,10 @@ export async function rebuildSharedBasisTx(tx,anchor){
  if(proof.expected!==written)throw Error('Shared basis proof cardinality mismatch');
  // Deliberately keep complete=false until the all-writer proof and temporal
  // validity policy are implemented. No route can serve this state today.
- const r=await tx.query(`INSERT INTO job_evaluation_basis_state(singleton,generation,anchor,complete)
- VALUES(true,$1,$2,false) ON CONFLICT(singleton) DO UPDATE SET
- generation=EXCLUDED.generation,anchor=EXCLUDED.anchor,complete=false`,[generation,asOf]);
+ const r=await tx.query(`INSERT INTO job_evaluation_basis_state(singleton,generation,anchor,complete,temporal_certified,valid_until)
+ VALUES(true,$1,$2,false,true,$3) ON CONFLICT(singleton) DO UPDATE SET
+ generation=EXCLUDED.generation,anchor=EXCLUDED.anchor,complete=false,
+ temporal_certified=true,valid_until=EXCLUDED.valid_until`,[generation,asOf,proof.validUntil]);
  if(r.rowCount!==1)throw Error('Shared basis checkpoint failed');
  return {generation,anchor:asOf.toISOString(),scanned,written,proof,complete:false};
 }
@@ -156,7 +167,7 @@ export async function refreshSharedBasisDeltaTx(tx,{from,anchor}){
  const proof=await proveSharedBasisTx(tx,to,asOf);
  // Journal completeness has not been established. A delta candidate remains
  // unavailable for serving, including when the journal has no changes.
- const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=false WHERE singleton=true',[to]);
+ const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=false,temporal_certified=true,valid_until=$2 WHERE singleton=true',[to,proof.validUntil]);
  if(r.rowCount!==1)throw Error('Delta checkpoint failed');
  return {from:String(from),generation:to,anchor:asOf.toISOString(),changed,written,removed,proof,complete:false};
 }

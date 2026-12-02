@@ -2155,7 +2155,8 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
     JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=mb.source_generation AND g.journal_complete
     JOIN job_evaluation_basis_state bs ON bs.singleton=true AND bs.generation=g.generation AND bs.complete AND bs.anchor=mb.anchor
     WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$3 AND ptr.build_id=${modelParam}::uuid
-      AND mb.complete AND mb.anchor=$2 AND mb.profile_version=$6 AND mb.preference_digest=$4 AND mb.algorithm=$5
+      AND mb.complete AND bs.temporal_certified AND mb.anchor<=$2
+      AND (bs.valid_until IS NULL OR $2<bs.valid_until) AND mb.profile_version=$6 AND mb.preference_digest=$4 AND mb.algorithm=$5
     )`;
   // #659 V2: managed Nile differential timings show secondary hydration
   // joins amplify latency per page row. Carry the original fields through
@@ -2263,12 +2264,13 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
     // DEV-only opt-in. Do not query new relations on existing schemas unless
     // explicitly enabled after the migration and writer-coverage gate.
     let snapshot;
-    if(env.APP_ENV==='dev'&&env.JSCC_659_MODEL_SERVING==='1'){
+    if(env.APP_ENV==='dev'&&env.JSCC_659_JOURNAL==='1'&&env.JSCC_659_MODEL_SERVING==='1'){
       const model=await tx.query(`SELECT ptr.build_id FROM profile_job_model_pointer ptr
         JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
         JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=mb.source_generation AND g.journal_complete
         JOIN job_evaluation_basis_state bs ON bs.singleton=true AND bs.generation=g.generation AND bs.complete AND bs.anchor=mb.anchor
-        WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$2 AND mb.complete AND mb.anchor=$3
+        WHERE ptr.tenant_id=$1 AND ptr.search_profile_id=$2 AND mb.complete AND bs.temporal_certified AND mb.anchor<=$3
+        AND (bs.valid_until IS NULL OR $3<bs.valid_until)
         AND mb.profile_version=$4 AND mb.preference_digest=$5 AND mb.algorithm=$6`,
         [tx.tenantId,basis.search_profile_id,anchor,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
       if(model.rows?.length===1){
@@ -2519,7 +2521,8 @@ export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}=
  JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
  JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=b.source_generation AND g.journal_complete
  JOIN job_evaluation_basis_state s ON s.singleton=true AND s.generation=g.generation AND s.complete AND s.anchor=b.anchor
- WHERE p.tenant_id=$1 AND p.search_profile_id=$2 AND b.complete
+ WHERE p.tenant_id=$1 AND p.search_profile_id=$2 AND b.complete AND s.temporal_certified
+ AND b.anchor<=statement_timestamp() AND (s.valid_until IS NULL OR statement_timestamp()<s.valid_until)
  AND b.profile_version=$3 AND b.preference_digest=$4 AND b.algorithm=$5`,
  [tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION]);
  if(result.rows?.length!==1)return {ready:false};
