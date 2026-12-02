@@ -2357,7 +2357,7 @@ const p659_one=r=>r.rows?.length===1?r.rows[0]:p659_fail('Model state unavailabl
 const p659_iso=value=>new Date(value).toISOString();
 const p659_gen=value=>String(value);
 function p659_scope(tx,profile,build){
- if(!UUID.test(tx.tenantId)||!UUID.test(profile)||!UUID.test(build))p659_fail('Invalid model p659_scope');
+ if(!ADVANCE_CURSOR_UUID.test(tx.tenantId)||!ADVANCE_CURSOR_UUID.test(profile)||!ADVANCE_CURSOR_UUID.test(build))p659_fail('Invalid model scope');
  return [tx.tenantId,profile,build];
 }
 async function p659_currentShared(tx,generation,anchor){
@@ -2392,7 +2392,7 @@ export async function beginModelBuildTx(tx,nomenclatures,{sourceGeneration,ancho
  if(r.rowCount!==1)p659_fail('Model build creation failed');
  return {profile,build,expected:count};
 }
-export async function appendModelBatchTx(tx,nomenclatures,{profile,build}){
+export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluate=evaluateSharedJob}){
  const state=await p659_lockBuild(tx,profile,build);
  if(state.complete)p659_fail('Published build is immutable');
  const basis=await readEvaluationBasisTx(tx,nomenclatures);
@@ -2407,7 +2407,7 @@ export async function appendModelBatchTx(tx,nomenclatures,{profile,build}){
  for(let start=0;start<rows.length;start+=30){
    const args=[];
    const tuples=rows.slice(start,start+30).map(row=>{
-     const evaluation=evaluateSharedJob(row,basis.preferences,nomenclatures,anchor),p=evaluationProjection(row,evaluation);
+     const evaluation=evaluate(row,basis.preferences,nomenclatures,anchor),p=evaluationProjection(row,evaluation);
      const data={...row,score:evaluation.score,eligible:evaluation.eligible,eligibility_state:evaluation.eligibilityState,
       eligibility_reason_code:evaluation.eligibilityReasonCode,pros:evaluation.pros,risks:evaluation.risks,
       exclusion_reason:evaluation.exclusionReason,fit_matrix:p.fit_matrix,evaluated_at:anchor.toISOString(),...p};
@@ -2462,7 +2462,7 @@ export async function publishModelTx(tx,nomenclatures,{profile,build}){
 // Narrow tenant-scoped serving primitive, intentionally not the full global
 // listing contract. Only a current and complete snapshot may be returned.
 export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}={}){
- if(![20,30,40].includes(limit)||after!==null&&(!UUID.test(after.job_id)||!UUID.test(after.build)||
+ if(![20,30,40].includes(limit)||after!==null&&(!ADVANCE_CURSOR_UUID.test(after.job_id)||!ADVANCE_CURSOR_UUID.test(after.build)||
  (after.score!==null&&(typeof after.score!=='number'||!Number.isFinite(after.score)||after.score<0||after.score>100))))p659_fail('Invalid model cursor');
  const basis=await readEvaluationBasisTx(tx,nomenclatures);
  const result=await tx.query(`SELECT b.build_id,b.anchor,b.source_generation FROM profile_job_model_pointer p

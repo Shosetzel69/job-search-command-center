@@ -1,5 +1,5 @@
 // #659 shared basis foundation. Global rows contain no tenant data.
-import { EVALUATION_SOURCE_SQL, EVALUATION_ROW_FIELDS_SQL, EVALUATION_VISIBLE_SQL, INPUT_DIGEST_SQL } from './evaluation-basis.js';
+import { EVALUATION_BATCH_SOURCE_SQL, EVALUATION_ROW_FIELDS_SQL, EVALUATION_VISIBLE_SQL, INPUT_DIGEST_SQL } from './evaluation-basis.js';
 
 const tail=INPUT_DIGEST_SQL.replace('$4::text,','')
  .replace(/^encode\(sha256\(convert_to\(/,'')
@@ -7,7 +7,7 @@ const tail=INPUT_DIGEST_SQL.replace('$4::text,','')
 if(!tail.startsWith('jsonb_build_array(')||!tail.endsWith(')::text'))throw Error('Shared digest contract changed');
 export const SHARED_INPUT_DIGEST_SQL="encode(sha256(convert_to(left(jsonb_build_array($4::text)::text,-1)||', '||j.digest_tail,'UTF8')),'hex')";
 const columns=EVALUATION_ROW_FIELDS_SQL+',publication.effective_posted_at';
-const source=EVALUATION_SOURCE_SQL.replaceAll('$2','$1::timestamptz');
+const source=EVALUATION_BATCH_SOURCE_SQL.replaceAll('$2','$1::timestamptz');
 const visible=EVALUATION_VISIBLE_SQL.replaceAll('$2','$1::timestamptz');
 export const SHARED_BASIS_READ_SQL=`SELECT j.job_id,to_jsonb(input) AS input_row,
  substring((${tail}) FROM 2) AS digest_tail
@@ -94,4 +94,35 @@ export async function invalidateSharedBasisTx(tx,ids,{kind='UPSERT'}={}){
  if(r.rowCount!==1)throw Error('Shared generation invalidation failed');
  await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
  return generation;
+}
+
+// Apply a bounded journal range to the fixed-anchor shared candidate. No
+// publication is authorized by this primitive. Re-read authoritative rows,
+// including preferred-posting changes; absent IDs are removed from the basis.
+export async function refreshSharedBasisDeltaTx(tx,{from,anchor}){
+ const asOf=new Date(anchor);
+ if(anchor==null||!Number.isFinite(asOf.getTime()))throw RangeError('Invalid delta anchor');
+ const state=await lockSharedGeneration(tx),to=String(state.generation);
+ if(!/^(0|[1-9][0-9]*)$/.test(String(from))||BigInt(from)>BigInt(to))throw RangeError('Invalid delta generation');
+ const prior=await tx.query('SELECT generation,anchor FROM job_evaluation_basis_state WHERE singleton=true FOR UPDATE');
+ if(prior.rows?.length!==1||String(prior.rows[0].generation)!==String(from)||new Date(prior.rows[0].anchor).toISOString()!==asOf.toISOString())
+   throw Error('Delta requires matching fixed-anchor base');
+ await tx.query('UPDATE job_evaluation_basis_state SET complete=false WHERE singleton=true');
+ const {readJournalPage}=await import('./prepared-evaluation.js');
+ let after=null,changed=0,written=0,removed=0;
+ for(;;){
+   const ids=await readJournalPage(tx,{from,to,after,limit:250});
+   if(!ids.length)break;
+   const rows=await readSharedBasisBatch(tx,asOf,ids),present=new Set(rows.map(r=>String(r.job_id)));
+   written+=await writeSharedBasisBatch(tx,to,asOf,rows);
+   const absent=ids.filter(id=>!present.has(id));
+   if(absent.length)removed+=(await tx.query('DELETE FROM job_evaluation_basis WHERE job_id=ANY($1::uuid[])', [absent])).rowCount;
+   changed+=ids.length;after=ids.at(-1);
+   if(ids.length<250)break;
+ }
+ // Journal completeness has not been established. A delta candidate remains
+ // unavailable for serving, including when the journal has no changes.
+ const r=await tx.query('UPDATE job_evaluation_basis_state SET generation=$1,complete=false WHERE singleton=true',[to]);
+ if(r.rowCount!==1)throw Error('Delta checkpoint failed');
+ return {from:String(from),generation:to,anchor:asOf.toISOString(),changed,written,removed,complete:false};
 }

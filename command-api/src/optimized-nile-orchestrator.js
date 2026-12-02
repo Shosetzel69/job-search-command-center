@@ -2,7 +2,8 @@
 // An incomplete journal is deliberately not promoted to complete here.
 import {withTenantTransaction} from './db/tenant-gateway.js';
 import {withTransaction} from './db/pool.js';
-import {rebuildSharedBasisTx} from './shared-evaluation-basis.js';
+import {rebuildSharedBasisTx,refreshSharedBasisDeltaTx} from './shared-evaluation-basis.js';
+import {createEvaluationReuseCache} from './evaluation-reuse.js';
 import {beginModelBuildTx,appendModelBatchTx,publishModelTx} from './multiuser-repository.js';
 import {runBoundedTenantWriters} from './prepared-evaluation.js';
 
@@ -10,6 +11,7 @@ export async function buildPreparedTenantModels({accounts,nomenclatures,sourceGe
  if(env.APP_ENV!=='dev')throw Error('Optimized Nile candidate is DEV only');
  if(!db||typeof db.connect!=='function')throw Error('Explicit database pool required');
  const poolMax=Number(env.DB_POOL_MAX||2);
+ const reuse=createEvaluationReuseCache({maxEntries:2000});
  return runBoundedTenantWriters(accounts,poolMax,async account=>{
    if(account.status!=='ACTIVE')throw Error('Active tenant required');
    const tx=fn=>withTenantTransaction(account,fn,{env,db});
@@ -19,7 +21,7 @@ export async function buildPreparedTenantModels({accounts,nomenclatures,sourceGe
    try{
      let previous=-1;
      for(;;){
-       const progress=await tx(t=>appendModelBatchTx(t,nomenclatures,build));
+       const progress=await tx(t=>appendModelBatchTx(t,nomenclatures,{...build,evaluate:reuse.evaluate}));
        if(progress.written===progress.expected)break;
        if(progress.written<=previous||progress.exhausted)throw Error('Model build made no progress');
        previous=progress.written;
@@ -36,5 +38,14 @@ export async function prepareSharedBasis({anchor=new Date(),env=process.env,db}=
    const guard=await tx.query('SELECT current_database() AS database');
    if(guard.rows?.[0]?.database!=='jobsearch_dev')throw Error('DEV database required');
    return rebuildSharedBasisTx(tx,anchor);
+ },{env,db});
+}
+
+export async function prepareSharedDelta({from,anchor,env=process.env,db}={}){
+ if(env.APP_ENV!=='dev'||!db||typeof db.connect!=='function')throw Error('Explicit DEV database pool required');
+ return withTransaction(async tx=>{
+   const guard=await tx.query('SELECT current_database() AS database');
+   if(guard.rows?.[0]?.database!=='jobsearch_dev')throw Error('DEV database required');
+   return refreshSharedBasisDeltaTx(tx,{from,anchor});
  },{env,db});
 }
