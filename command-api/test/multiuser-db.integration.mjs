@@ -177,7 +177,6 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
       const {withTransaction}=await import('../src/db/pool.js');
       const {lockSharedGeneration,invalidateSharedBasisTx}=await import('../src/shared-evaluation-basis.js');
       const {refreshAfterRetrieve}=await import('../src/optimized-nile-orchestrator.js');
-      const {readModelFitPageTx}=await import('../src/multiuser-repository.js');
       const catalog=JSON.parse(await readFile(new URL('../../data/nomenclatures.json',import.meta.url),'utf8'));
       const opt={...env,JSCC_659_JOURNAL:'1',JSCC_659_MODEL_SERVING:'1',DB_POOL_MAX:'3'};
       const first=new Date('2026-01-03T12:00:00Z'),second=new Date('2026-01-03T12:01:00Z'),seen=new Date('2026-01-03T11:00:00Z');
@@ -203,7 +202,7 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
         const parity=async a=>{
           const advanced=await advanceProfileEvaluation(a,catalog,env,{db:runtimeDb,now:second});
           assert.equal(advanced.status,'COMPLETE');
-          for(const sort of ['fit','publication','retrieve','title','country','mode']){
+          for(const sort of ['fit','publication','retrieve','title','country','work_mode']){
             const spec={sort,dir:'desc',limit:20,q:'P659NATIVE'};
             const legacy=await listGlobalProfileJobs(a,catalog,spec,env,{db:runtimeDb,now:second});
             const optimized=await listGlobalProfileJobs(a,catalog,spec,opt,{db:runtimeDb,now:second});

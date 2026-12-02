@@ -520,7 +520,7 @@ jobs:
 
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/dev-portability'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -563,6 +563,7 @@ jobs:
               browser.close()
           print("SEARCH_IMAGE_SMOKE=PASS")
           '
+          docker run --rm --network none --entrypoint node lot1-search:local --input-type=module -e "import('./command-api/src/optimized-nile-orchestrator.js').then(m=>{if(typeof m.refreshAfterRetrieve!=='function')process.exit(1);console.log('P659_WORKER_IMPORT_SMOKE=PASS')})"
       - name: Service image startup and anonymous protection (no network)
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
