@@ -119,7 +119,7 @@ test('013 remote preflight reuses exact migration ledger and refuses writable or
  };
  const pending=await run();
  assert.equal(pending.readiness,'PENDING_013');
- assert.equal(pending.checksum,files.at(-1).checksum);
+ assert.equal(pending.checksum,files[12].checksum);
  assert.equal(pending.apply_authorized,false);
  assert.equal((await run({applied:true})).readiness,'ALREADY_APPLIED');
  await assert.rejects(()=>run({db:'jobsearch_test'}),/DIAGNOSTIC_SCOPE_DENIED/);

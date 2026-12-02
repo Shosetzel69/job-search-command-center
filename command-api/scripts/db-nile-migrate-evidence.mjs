@@ -13,8 +13,8 @@ const db=new pg.Pool({connectionString:url,max:2,connectionTimeoutMillis:10000,i
 try {
   await attestNativeDatabase(db);
   const items=await loadMigrations();
-  const expected=Array.from({length:13},(_,i)=>String(i+1).padStart(3,'0'));
-  if(items.length!==13||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
+  const expected=Array.from({length:14},(_,i)=>String(i+1).padStart(3,'0'));
+  if(items.length!==14||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
   // Exercise the real 011 -> 012 DEV release path on the attested disposable
   // native Nile instance, not against managed DEV. Retain the complete
   // ledger, cardinality, schema and idempotence oracles below.
@@ -45,12 +45,12 @@ try {
   console.log('RETRIEVE012_NATIVE_PREFIX_APPLY_RETRY=PASS');
   const evaluationEnv={APP_ENV:'dev',CLOUD_RUN_JOB:'jscc-db-migrate-dev',SOURCE_SHA:source,
     NILE_MIGRATION_DATABASE_URL:url,EVALUATION013_MODE:'inspect'};
-  const inspected013=await prepareOrApplyEvaluation013({env:evaluationEnv,buildIdentity,db,migrations:items});
+  const inspected013=await prepareOrApplyEvaluation013({env:evaluationEnv,buildIdentity,db,migrations:items.slice(0,13)});
   if(inspected013.before!=='PENDING_013'||inspected013.applied)throw new Error('W025_M01 013 precheck mismatch');
   const apply013={...evaluationEnv,EVALUATION013_MODE:'apply',EVALUATION013_OWNER_GATE:'APPROVE_EVALUATION_DEV_NILE_013_'+source};
-  const applied013=await prepareOrApplyEvaluation013({env:apply013,buildIdentity,db,migrations:items});
+  const applied013=await prepareOrApplyEvaluation013({env:apply013,buildIdentity,db,migrations:items.slice(0,13)});
   if(!applied013.applied||applied013.after!=='ALREADY_APPLIED')throw new Error('W025_M01 013 apply mismatch');
-  const retry013=await prepareOrApplyEvaluation013({env:apply013,buildIdentity,db,migrations:items});
+  const retry013=await prepareOrApplyEvaluation013({env:apply013,buildIdentity,db,migrations:items.slice(0,13)});
   if(retry013.applied||retry013.after!=='ALREADY_APPLIED')throw new Error('W025_M02 013 retry mismatch');
   console.log('EVALUATION013_NATIVE_PREFIX_APPLY_RETRY=PASS');
   // Destructive schema rollback is exercised only on this admitted ephemeral
@@ -69,19 +69,32 @@ try {
     const {COLUMNS,INDEXES}=await import('./db-evaluation-migrate-013.mjs');
     for(const index of Object.keys(INDEXES))await rollbackClient.query('DROP INDEX '+index);
     await rollbackClient.query('ALTER TABLE profile_job_evaluation '+Object.keys(COLUMNS).map(c=>'DROP COLUMN '+c).join(', '));
-    const removed=await rollbackClient.query("DELETE FROM schema_migrations WHERE version='013' AND checksum=$1 RETURNING version",[items.at(-1).checksum]);
+    const removed=await rollbackClient.query("DELETE FROM schema_migrations WHERE version='013' AND checksum=$1 RETURNING version",[items[12].checksum]);
     if(removed.rows.length!==1)throw Error('EVALUATION013_ROLLBACK_LEDGER_DENIED');
     await rollbackClient.query('COMMIT');
   }catch(e){try{await rollbackClient.query('ROLLBACK');}catch{discardRollbackClient=true;}throw e;}
   finally{if(discardRollbackClient)rollbackClient.release(true);else rollbackClient.release();}
-  const rolledBack=await prepareOrApplyEvaluation013({env:evaluationEnv,buildIdentity,db,migrations:items});
+  const rolledBack=await prepareOrApplyEvaluation013({env:evaluationEnv,buildIdentity,db,migrations:items.slice(0,13)});
   if(rolledBack.before!=='PENDING_013')throw Error('EVALUATION013_ROLLBACK_POSTCHECK_FAILED');
-  const restored013=await prepareOrApplyEvaluation013({env:apply013,buildIdentity,db,migrations:items});
+  const restored013=await prepareOrApplyEvaluation013({env:apply013,buildIdentity,db,migrations:items.slice(0,13)});
   if(!restored013.applied||restored013.after!=='ALREADY_APPLIED')throw Error('EVALUATION013_ROLLBACK_REAPPLY_FAILED');
   console.log('EVALUATION013_NATIVE_EMPTY_ROLLBACK_REAPPLY=PASS');
 
+  // Apply the exact 014 candidate only on the already-attested disposable CI DB.
+  // Existing dedicated 012/013 managed release routes retain their original scope.
+  const next=await migrate({db});
+  if(next.current!=='014'||next.applied.length!==1||next.applied[0]!=='014_shared_evaluation_basis.sql')
+    throw Error('W025_M01 014 apply mismatch');
+  const initial=await db.query('SELECT generation,journal_complete FROM job_evaluation_generation WHERE singleton=true');
+  if(initial.rows.length!==1||String(initial.rows[0].generation)!=='0'||initial.rows[0].journal_complete!==false)
+    throw Error('W025_M01 014 initial generation mismatch');
+  for(const name of ['job_change_journal','job_evaluation_basis','job_evaluation_basis_state']){
+    const exists=await db.query('SELECT to_regclass($1) IS NOT NULL AS present',['public.'+name]);
+    if(exists.rows[0]?.present!==true)throw Error('W025_M01 014 missing '+name);
+  }
+  console.log('EVALUATION014_NATIVE_ADDITIVE_SCHEMA=PASS');
   const stored=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
-  if(stored.rows.length!==13||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
+  if(stored.rows.length!==14||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
     throw new Error('W025_M01 checksum mismatch');
   const schema=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='coverage_scope_state' AND column_name='role_subfamilies'");
   if(schema.rowCount!==1)throw new Error('W025_M01 role family schema absent');
@@ -89,7 +102,7 @@ try {
   if(requestTable.rowCount!==1)throw new Error('Retrieve request tenant schema absent');
   console.log('W025_MIGRATIONS_FIRST=PASS');
   const second=await migrate({db});
-  if(second.applied.length!==0||second.current!=='013')throw new Error('W025_M02 not idempotent');
+  if(second.applied.length!==0||second.current!=='014')throw new Error('W025_M02 not idempotent');
   const again=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
   if(JSON.stringify(stored.rows)!==JSON.stringify(again.rows))throw new Error('W025_M02 migration ledger changed');
   console.log('W025_MIGRATIONS_IDEMPOTENCE=PASS');
