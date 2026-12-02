@@ -1029,7 +1029,7 @@ def _upsert_posting(cursor: Any, posting: SharedPosting, run_id: str, now: datet
     return job_id, created
 
 
-def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: str, now: datetime) -> int:
+def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: str, now: datetime, *, changed_jobs: set[str] | None = None) -> int:
     source_ids = sorted({_text(value) for value in complete_source_ids if _text(value)})
     if not source_ids:
         return 0
@@ -1049,10 +1049,12 @@ def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: 
          WHERE source_id = ANY(%s)
            AND seen_run_id IS DISTINCT FROM %s
            AND lifecycle_status IN ('ACTIVE', 'UNCONFIRMED')
-        """,
+        """ + (" RETURNING job_id" if changed_jobs is not None else ""),
         (now, source_ids, run_id),
     )
     advanced = int(getattr(cursor, "rowcount", 0) or 0)
+    if changed_jobs is not None:
+        changed_jobs.update(str(row[0]) for row in cursor.fetchall())
 
     cursor.execute(
         """
@@ -1088,9 +1090,14 @@ def _advance_lifecycle(cursor: Any, complete_source_ids: Iterable[str], run_id: 
                END
           FROM next_state AS state
          WHERE job.job_id = state.job_id
-        """,
+           AND (job.lifecycle_status IS DISTINCT FROM state.lifecycle_status
+                OR (state.lifecycle_status <> 'INACTIVE' AND
+                    (job.inactive_at IS NOT NULL OR job.retention_until IS NOT NULL)))
+        """ + (" RETURNING job.job_id" if changed_jobs is not None else ""),
         (now, now),
     )
+    if changed_jobs is not None:
+        changed_jobs.update(str(row[0]) for row in cursor.fetchall())
     return advanced
 
 
@@ -1192,14 +1199,6 @@ def persist_collection(
                 if not generation_row:
                     raise SharedCorpusError("Evaluation generation unavailable")
                 generation = int(generation_row[0]) + 1
-                if complete_source_ids:
-                    cursor.execute(
-                        """SELECT DISTINCT job_id FROM source_postings
-                           WHERE source_id = ANY(%s) AND seen_run_id IS DISTINCT FROM %s
-                             AND lifecycle_status IN ('ACTIVE','UNCONFIRMED')""",
-                        (sorted(complete_source_ids), run_id),
-                    )
-                    changed_jobs.update(str(row[0]) for row in cursor.fetchall())
 
             for posting in postings:
                 job_id, was_created = _upsert_posting(cursor, posting, run_id, now)
@@ -1213,13 +1212,15 @@ def persist_collection(
                     updated += 1
                     counts["postings_updated"] += 1
 
-            advanced = _advance_lifecycle(cursor, complete_source_ids, run_id, now)
+            advanced = (_advance_lifecycle(cursor, complete_source_ids, run_id, now, changed_jobs=changed_jobs)
+                        if journal_enabled else _advance_lifecycle(cursor, complete_source_ids, run_id, now))
             if journal_enabled and changed_jobs:
-                for job_id in sorted(changed_jobs):
-                    cursor.execute(
-                        "INSERT INTO job_change_journal(generation,job_id,change_kind) VALUES(%s,%s,'UPSERT')",
-                        (generation, job_id),
-                    )
+                ordered = sorted(changed_jobs)
+                for start in range(0, len(ordered), 250):
+                    batch = ordered[start:start + 250]
+                    values = ",".join(["(%s,%s,'UPSERT')"] * len(batch))
+                    params = [value for job_id in batch for value in (generation, job_id)]
+                    cursor.execute("INSERT INTO job_change_journal(generation,job_id,change_kind) VALUES " + values, params)
                 cursor.execute(
                     "UPDATE job_evaluation_generation SET generation=%s,journal_complete=false,updated_at=now() WHERE singleton=true",
                     (generation,),
