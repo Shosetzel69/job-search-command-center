@@ -649,6 +649,202 @@ try{
 
  }
 
+
+ // Phase4C S1: same evaluator, fixture, batch sizes, refresh and serving
+ // contract as Phase4A, native PostgreSQL with explicit non-owner RLS.
+ {
+ const {randomBytes}=await import('node:crypto');
+ const image='postgres:16.9-bookworm';
+ const docker=(args,opts={})=>execFileSync('docker',args,{encoding:'utf8',timeout:180000,maxBuffer:4*1024*1024,...opts}).trim();
+ const ownerPassword=randomBytes(24).toString('hex'),appPassword=randomBytes(24).toString('hex');
+ let container=null,pgAdmin=null,pgAdminRead=null,pgTenant=null;
+ try{
+   docker(['pull',image],{stdio:['ignore','pipe','pipe']});
+   const imageId=docker(['image','inspect','--format','{{.Id}}',image]);
+   assert.match(imageId,/^sha256:[a-f0-9]{64}$/);
+   container=docker(['run','-d','--publish','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+ownerPassword,imageId]);
+   assert.match(container,/^[a-f0-9]{64}$/);
+   const endpoint=docker(['port',container,'5432/tcp']);
+   assert.match(endpoint,/^127\.0\.0\.1:[0-9]+$/);
+   const port=Number(endpoint.split(':')[1]);
+   const options={host:'127.0.0.1',port,database:'postgres',connectionTimeoutMillis:3000,query_timeout:60000};
+   pgAdmin=new pg.Pool({...options,user:'postgres',password:ownerPassword,max:1});
+   pgAdminRead=new pg.Pool({...options,user:'postgres',password:ownerPassword,max:4});
+   pgTenant=new pg.Pool({...options,user:'p659_app',password:appPassword,max:10});
+   let ready=false;
+   for(let i=0;i<60;i++){try{await pgAdmin.query('SELECT 1');ready=true;break}catch{}await new Promise(r=>setTimeout(r,500))}
+   assert.ok(ready,'native PostgreSQL startup');
+   // Password is generated hex, not externally supplied. Never print it.
+   await pgAdmin.query("CREATE ROLE p659_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+appPassword+"'");
+   await pgAdmin.query('CREATE TABLE tenants(id uuid PRIMARY KEY)');
+   for(const u of users)await pgAdmin.query('INSERT INTO tenants VALUES($1)',[u.profile_id]);
+   emit('P659_PHASE4C_PROVIDER',{image_id:imageId,version:(await pgAdmin.query('SHOW server_version')).rows[0].server_version,network:'loopback only',tenant_role:'non-owner'});
+ const {evaluateFitV2,FIT_CRITERIA}=await import('../../shared/fit-v2.mjs');
+ const prefs=phase2Prefs.map((p,i)=>({...p,fit_config:Object.fromEntries(FIT_CRITERIA.map((k,j)=>[k,j===0?{weight:20}:{weight:[20,20,20,15,15,10][j],ratings:{remote:i%5+1,hybrid:3,onsite:1,contract:5,technology:4,'synthetic employer 1':4}}]))}));
+ const keys=prefs.map(p=>hashValue([p,nomen,anchor.toISOString()]));
+ assert.equal(new Set(keys).size,5);
+ const dateKeys=['last_seen_at','posted_at','posting_last_seen_at','effective_posted_at'];
+ const restore=v=>{for(const k of dateKeys)if(typeof v[k]==='string')v[k]=new Date(v[k]);return v};
+ const tenant=async(i,fn)=>{
+   const c=await pgTenant.connect();
+   try{
+     await c.query('BEGIN');
+     await c.query("SELECT set_config('p659.tenant_id',$1,true)",[users[i].profile_id]);
+     const result=await fn(c);
+     await c.query('COMMIT');return result;
+   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ };
+ await pgAdmin.query('CREATE TABLE p659_c_source(job_id uuid PRIMARY KEY,input jsonb NOT NULL)');
+ await pgAdmin.query('CREATE TABLE p659_c_journal(generation integer NOT NULL,job_id uuid NOT NULL,op text NOT NULL,PRIMARY KEY(generation,job_id))');
+ await pgAdmin.query('CREATE TABLE p659_c_generation(singleton boolean PRIMARY KEY,generation integer NOT NULL,ready boolean NOT NULL)');
+ await pgAdmin.query('CREATE TABLE p659_c_projection(tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,job_id uuid NOT NULL,score integer,eligible boolean NOT NULL,family text NOT NULL,result_hash text NOT NULL,PRIMARY KEY(tenant_id,job_id))');
+ await pgAdmin.query('CREATE TABLE p659_c_checkpoint(tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,generation integer NOT NULL,preference_key text NOT NULL,PRIMARY KEY(tenant_id))');
+ await pgAdmin.query('CREATE INDEX p659_c_page_idx ON p659_c_projection(tenant_id,family,score DESC,job_id)');
+ // Native RLS on the two tenant relations; owner is separate from application role.
+ for(const table of ['p659_c_projection','p659_c_checkpoint']){
+   await pgAdmin.query('ALTER TABLE '+table+' ENABLE ROW LEVEL SECURITY');
+   await pgAdmin.query('CREATE POLICY tenant_scope ON '+table+" USING (tenant_id::text=current_setting('p659.tenant_id',true)) WITH CHECK (tenant_id::text=current_setting('p659.tenant_id',true))");
+   await pgAdmin.query('GRANT SELECT,INSERT,UPDATE,DELETE ON '+table+' TO p659_app');
+ }
+ await pgAdmin.query('GRANT SELECT ON p659_c_generation TO p659_app');
+ const batch=250;
+ async function sourceWrite(c,rows){
+   for(let j=0;j<rows.length;j+=batch){
+     const args=[],v=rows.slice(j,j+batch).map(row=>{args.push(row.job_id,JSON.stringify(row));return '($'+(args.length-1)+',$'+args.length+'::jsonb)'});
+     assert.equal((await c.query('INSERT INTO p659_c_source VALUES '+v.join(','),args)).rowCount,v.length);
+   }
+ }
+ const seedA=await measure(async()=>{await sourceWrite(pgAdmin,corpus.value);await pgAdmin.query('INSERT INTO p659_c_generation VALUES(true,1,false)')});
+ function project(row,p){const v=evaluateSharedJob(row,p,nomen,anchor);return {job_id:row.job_id,score:v.score,eligible:v.eligible,family:row.role_family,result_hash:hashValue(v)}}
+ const allIds=corpus.value.map(r=>r.job_id);
+ async function readRows(ids,cap){
+   const parts=[];let pos=0;const batches=[];
+   for(let j=0;j<ids.length;j+=batch)batches.push(ids.slice(j,j+batch));
+   await Promise.all(Array.from({length:cap},async()=>{while(pos<batches.length){
+     const i=pos++;parts[i]=(await pgAdminRead.query('SELECT job_id,input FROM p659_c_source WHERE job_id=ANY($1::uuid[]) ORDER BY job_id',[batches[i]])).rows.map(r=>restore(r.input));
+   }}));return parts.flat().sort((a,b)=>a.job_id.localeCompare(b.job_id));
+ }
+ async function refresh(gen,ids,cap,{failTenant=-1}={}){
+   const start=performance.now();
+   const rd=await measure(()=>readRows(ids,cap));
+   const present=new Set(rd.value.map(r=>r.job_id)); const deleted=ids.filter(id=>!present.has(id));
+   const calc=await measure(()=>{const cache=new Map();return prefs.map((p,i)=>{if(!cache.has(keys[i]))cache.set(keys[i],rd.value.map(row=>project(row,p)));return cache.get(keys[i])})});
+   const wr=await measure(async()=>{
+     for(let i=0;i<users.length;i++){
+       await tenant(i,async c=>{
+         const checkpoint=(await c.query('SELECT generation,preference_key FROM p659_c_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+         if(checkpoint?.generation===gen){assert.equal(checkpoint.preference_key,keys[i]);return;}
+         assert.ok(gen===1?!checkpoint:checkpoint?.generation===gen-1,'checkpoint order');
+         if(gen>1)await c.query('DELETE FROM p659_c_projection WHERE tenant_id=$1 AND job_id=ANY($2::uuid[])',[users[i].profile_id,ids]);
+         for(let j=0;j<calc.value[i].length;j+=batch){
+           const args=[users[i].profile_id],v=calc.value[i].slice(j,j+batch).map(row=>{args.push(row.job_id,row.score,row.eligible,row.family,row.result_hash);return '($1,'+Array.from({length:5},(_,k)=>'$'+(args.length-4+k)).join(',')+')'});
+           assert.equal((await c.query('INSERT INTO p659_c_projection VALUES '+v.join(','),args)).rowCount,v.length);
+         }
+         if(i===failTenant)throw Error('P659_C_INJECTED_ROLLBACK');
+         if(gen>1)await c.query('DELETE FROM p659_c_checkpoint WHERE tenant_id=$1',[users[i].profile_id]);
+         await c.query('INSERT INTO p659_c_checkpoint VALUES($1,$2,$3)',[users[i].profile_id,gen,keys[i]]);
+       });
+     }
+   });
+   // Verify every tenant checkpoint before opening the globally gated read path.
+   for(let i=0;i<users.length;i++)await tenant(i,async c=>{
+     const x=(await c.query('SELECT generation,preference_key FROM p659_c_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+     assert.equal(x.generation,gen);assert.equal(x.preference_key,keys[i]);
+   });
+   assert.equal((await pgAdmin.query('UPDATE p659_c_generation SET ready=true WHERE singleton=true AND generation=$1 AND NOT ready',[gen])).rowCount,1);
+   emit('P659_PHASE4C_REFRESH',{generation:gen,ids:ids.length,deleted:deleted.length,readers:cap,unique_profiles:new Set(keys).size,read_ms:round(rd.ms),compute_ms:round(calc.ms),write_ms:round(wr.ms),wall_ms:round(performance.now()-start)});
+ }
+ async function listA(i){
+   return tenant(i,async c=>{
+     const state=(await c.query('SELECT generation,ready FROM p659_c_generation WHERE singleton=true')).rows[0];
+     if(!state.ready)return {ready:false};
+     const ck=(await c.query('SELECT generation,preference_key FROM p659_c_checkpoint WHERE tenant_id=$1',[users[i].profile_id])).rows[0];
+     if(ck?.generation!==state.generation||ck.preference_key!==keys[i])return {ready:false};
+     const params=[users[i].profile_id,families[0]];
+     const totals=(await c.query('SELECT count(*)::int AS n,count(*) FILTER(WHERE eligible)::int AS eligible FROM p659_c_projection WHERE tenant_id=$1 AND family=$2',params)).rows[0];
+     const page=(await c.query('SELECT job_id,score,eligible,family,result_hash FROM p659_c_projection WHERE tenant_id=$1 AND family=$2 ORDER BY score DESC NULLS LAST,job_id LIMIT 20',params)).rows;
+     const after=(await c.query('SELECT generation,ready FROM p659_c_generation WHERE singleton=true')).rows[0];
+     if(!after.ready||after.generation!==state.generation)return {ready:false};
+     return {ready:true,totals,page};
+   });
+ }
+ async function verifyA(gen){
+   const full=(await pgAdmin.query('SELECT input FROM p659_c_source ORDER BY job_id')).rows.map(r=>restore(r.input));
+   const cache=new Map(),refs=[];
+   for(let i=0;i<users.length;i++){
+     if(!cache.has(keys[i]))cache.set(keys[i],full.map(row=>project(row,prefs[i])));
+     const expected=cache.get(keys[i]);
+     const actual=await tenant(i,async c=>(await c.query('SELECT job_id,score,eligible,family,result_hash FROM p659_c_projection WHERE tenant_id=$1 ORDER BY job_id',[users[i].profile_id])).rows);
+     assert.deepEqual(actual,expected,'all persisted row hashes and projection fields');
+     const filtered=expected.filter(r=>r.family===families[0]);
+     const page=[...filtered].sort((a,b)=>(b.score??-1)-(a.score??-1)||a.job_id.localeCompare(b.job_id)).slice(0,20);
+     refs.push({ready:true,totals:{n:filtered.length,eligible:filtered.filter(r=>r.eligible).length},page});
+   }
+   const samples=[];
+   for(let rep=0;rep<3;rep++)await Promise.all(users.map(async(_,i)=>{
+     const x=await measure(()=>listA(i));assert.deepEqual(x.value,refs[i]);samples.push(x.ms);
+   }));
+   emit('P659_PHASE4C_SERVE',{generation:gen,rows:full.length,profiles:users.length,concurrency:10,latency:stats(samples),parity:true});
+ }
+
+ emit('P659_PHASE4C_SEED',{rows:n,ms:round(seedA.ms)});
+ await refresh(1,allIds,4);await verifyA(1);
+ // Deliberate cross-tenant read/write under non-owner app role.
+ await tenant(0,async c=>{
+   assert.equal((await c.query('SELECT count(*)::int AS n FROM p659_c_projection')).rows[0].n,n);
+   assert.equal((await c.query('SELECT count(*)::int AS n FROM p659_c_projection WHERE tenant_id=$1',[users[1].profile_id])).rows[0].n,0);
+   assert.equal((await c.query('SELECT count(*)::int AS n FROM p659_c_checkpoint WHERE tenant_id=$1',[users[1].profile_id])).rows[0].n,0);
+ });
+ await assert.rejects(()=>tenant(0,c=>c.query('INSERT INTO p659_c_projection VALUES($1,$2,0,false,$3,$4)',[users[1].profile_id,'65900000-1111-4111-8111-999999999997',families[0],'forbidden'])),e=>e.code==='42501');
+ const noContext=await pgTenant.query('SELECT count(*)::int AS n FROM p659_c_projection');
+ assert.equal(noContext.rows[0].n,0);
+ emit('P659_PHASE4C_RLS',{status:'PASS',cross_tenant_read_denied:true,cross_tenant_insert_denied:true,missing_context_denied:true,scope:'trusted application session context, not independent identity authentication'});
+
+ // One controlled atomic writer: update 100 payloads without version bump,
+ // delete one and insert one. Journal and dirty marker commit together.
+ const edits=corpus.value.slice(0,100).map((r,i)=>({...r,posting_payload:{...r.posting_payload,description:'phase4a edit '+i}}));
+ const removed=corpus.value[100].job_id;
+ const inserted={...corpus.value[101],job_id:'65900000-1111-4111-8111-999999999998'};
+ const changes=[...edits.map(r=>[r.job_id,'UPDATE']),[removed,'DELETE'],[inserted.job_id,'INSERT']];
+ const mutation=await measure(async()=>{
+   const c=await pgAdmin.connect();try{
+     await c.query('BEGIN');
+     for(const row of edits)assert.equal((await c.query('UPDATE p659_c_source SET input=$2::jsonb WHERE job_id=$1',[row.job_id,JSON.stringify(row)])).rowCount,1);
+     assert.equal((await c.query('DELETE FROM p659_c_source WHERE job_id=$1',[removed])).rowCount,1);
+     await sourceWrite(c,[inserted]);
+     const args=[],tuples=changes.map(([id,op])=>{args.push(id,op);return '(2,$'+(args.length-1)+',$'+args.length+')'});
+     assert.equal((await c.query('INSERT INTO p659_c_journal VALUES '+tuples.join(','),args)).rowCount,changes.length);
+     assert.equal((await c.query('UPDATE p659_c_generation SET generation=2,ready=false WHERE singleton=true AND generation=1 AND ready')).rowCount,1);
+     await c.query('COMMIT');
+   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ });
+ const jr=await measure(async()=> (await pgAdmin.query('SELECT job_id,op FROM p659_c_journal WHERE generation=2 ORDER BY job_id')).rows);
+ assert.deepEqual(jr.value.map(r=>[r.job_id,r.op]),changes.sort((a,b)=>a[0].localeCompare(b[0])));
+ const changedIds=jr.value.map(r=>r.job_id);
+ const independent=(await pgAdmin.query('SELECT job_id,input FROM p659_c_source ORDER BY job_id')).rows;
+ const nextHashes=new Map(independent.map(r=>[r.job_id,hashValue(restore(r.input))]));
+ const detected=[...new Set([...originalHashes.value.keys(),...nextHashes.keys()])].filter(id=>originalHashes.value.get(id)!==nextHashes.get(id)).sort();
+ assert.deepEqual(changedIds,detected,'journal independent full hash parity');
+ assert.deepEqual(await listA(0),{ready:false});
+ emit('P659_PHASE4C_JOURNAL',{changes:changedIds.length,mutation_ms:round(mutation.ms),lookup_ms:round(jr.ms),parity:true});
+ // Interrupt after three committed tenants. Fourth tenant rolls back.
+ await assert.rejects(()=>refresh(2,changedIds,4,{failTenant:3}),/P659_C_INJECTED_ROLLBACK/);
+ assert.deepEqual(await listA(0),{ready:false});
+ await tenant(3,async c=>{
+   assert.equal((await c.query('SELECT generation FROM p659_c_checkpoint WHERE tenant_id=$1',[users[3].profile_id])).rows[0].generation,1);
+   assert.equal((await c.query('SELECT count(*)::int AS n FROM p659_c_projection WHERE tenant_id=$1',[users[3].profile_id])).rows[0].n,n);
+ });
+ const resume=await measure(()=>refresh(2,changedIds,4));
+ await verifyA(2);
+ emit('P659_PHASE4C_RECOVERY',{status:'PASS',resume_ms:round(resume.ms),rollback_checkpoint:true,dirty_guard:true,parity:true});
+ emit('P659_PHASE4C_TERMINAL',{status:'PASS',scenario:'S1',rows:n,profiles:10,limitations:['scratch source and narrow read model','fixed 4 readers and batch 250','sequential tenant writer','single controlled global writer','no product schema migration or all-writer proof','fail-closed reads during refresh, no availability guarantee','S2/S3 and concurrency tuning deferred','no product API or complete listing contract measured']});
+
+ }finally{
+   await Promise.all([pgTenant,pgAdminRead,pgAdmin].filter(Boolean).map(p=>p.end()));
+   if(container)docker(['rm','-f',container]);
+ }
+ }
+
  // All SQL substitutions are exact/fail-closed. No product queries are edited.
  const e=await import('../src/evaluation-basis.js');
  const exact=(s,a,b)=>{assert.equal(s.split(a).length,2,'SQL anchor '+a.slice(0,120));return s.replace(a,()=>b)};
