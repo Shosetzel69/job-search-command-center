@@ -30,8 +30,9 @@ export async function executeEmailAuth(action,input,env=process.env,{db=getPool(
     const row=await emailCredential(email,env,{db});
     const exists=await db.query("SELECT identity_id FROM user_identity WHERE lower(email)=$1 LIMIT 1",[email]);
     const allowed=purpose==='REGISTER'?!exists.rows.length:Boolean(row&&row.status==='ACTIVE'&&!row.deletion_started_at&&row.email_verified);
+    // Never issue a usable challenge for an ineligible account. Still use the same persistent throttle and acknowledgement.
     // Persist the challenge for both cases to avoid revealing account existence.
-    const challenge=await issueEmailChallenge(email,purpose,env,{db});
+    const challenge=await issueEmailChallenge(email,purpose,env,{db,eligible:allowed});
     if(challenge&&allowed){
       try{await send({...challenge,language:input.language},env);}
       catch{/* Generic acknowledgement protects account existence. Delivery is not guaranteed. */}
