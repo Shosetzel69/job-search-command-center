@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { translate } from '../src/ui-language.mjs';
+
 const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
 const landing = readFileSync(new URL('../src/landing-page.jsx', import.meta.url), 'utf8');
 
@@ -39,32 +41,32 @@ test('#696 web mockup: public navigation targets are real and the preview is exp
     assert.ok(landing.includes('href="#'+id+'"'));
     assert.ok(landing.includes('id="'+id+'"'));
   }
-  assert.ok(landing.includes('Your job search.'));
-  assert.ok(landing.includes('Under control.'));
-  assert.ok(landing.includes('Example data · not a live dashboard'));
-  assert.ok(landing.includes('See how it works'));
+  assert.ok(landing.includes("t('landingTitle1')"));
+  assert.ok(landing.includes("t('landingTitle2')"));
+  assert.ok(translate('en','landingDesktopCaption').includes('Example data · not a live dashboard'));
+  assert.ok(landing.includes("t('landingHow')"));
 });
 
 test('#696: tablet and mobile follow the compact light reference; desktop keeps the dark reference', () => {
   assert.ok(landing.includes('bg-white text-slate-900 xl:bg-[#071326]'));
-  assert.ok(landing.includes('Your Job Search<br/>Under Control.'));
-  assert.ok(landing.includes('Find, review, and manage job opportunities in one place.'));
-  assert.ok(landing.includes('<CompactWorkspacePreview/>'));
+  assert.ok(landing.includes("{t('landingMobileTitle1')}<br/>{t('landingMobileTitle2')}"));
+  assert.ok(landing.includes("t('landingMobileIntro')"));
+  assert.ok(landing.includes('<CompactWorkspacePreview t={t}/>'));
   assert.ok(landing.includes('data-testid="compact-benefits"'));
-  for (const label of ['Find relevant jobs','Stay organized','Be more effective','Your data, your control']) assert.ok(landing.includes(label));
-  assert.ok(landing.includes('aria-label="Mobile navigation"'));
+  for (const key of ['landingCompact1','landingCompact2','landingCompact3','landingCompact4']) { assert.ok(landing.includes(key)); for(const lang of ['en','ro']) assert.notEqual(translate(lang,key),'—'); }
+  assert.ok(landing.includes("aria-label={t('landingMobileNav')}"));
   assert.equal((landing.match(/\{signIn\}/g)||[]).length,1);
 });
 
 test('#696: desktop uses the supplied approved image, while compact layout remains separate', () => {
-  const start = landing.indexOf('function WorkspacePreview(){');
+  const start = landing.indexOf('function WorkspacePreview({t}){');
   const end = landing.indexOf('export default function LandingPage(', start);
   const preview = landing.slice(start, end);
   assert.ok(landing.includes("import desktopApprovedImage from './assets/jscc-desktop-approved.webp'"));
   assert.ok(preview.includes('src={desktopApprovedImage}'));
   assert.ok(preview.includes('xl:block'));
-  assert.ok(preview.includes('Analytics shown are illustrative, not currently available.'));
-  assert.ok(landing.includes('<CompactWorkspacePreview/>'));
+  assert.ok(preview.includes("t('landingDesktopCaption')") && translate('en','landingDesktopCaption').includes('Analytics shown are illustrative, not currently available.'));
+  assert.ok(landing.includes('<CompactWorkspacePreview t={t}/>'));
   const image = readFileSync(new URL('../src/assets/jscc-desktop-approved.webp', import.meta.url));
   assert.equal(image.toString('ascii', 0, 4), 'RIFF');
   assert.equal(image.toString('ascii', 8, 12), 'WEBP');
