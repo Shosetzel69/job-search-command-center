@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { translate } from '../src/ui-language.mjs';
 import { createSingleFireGuard } from '../src/action-dialog-guard.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -71,7 +72,8 @@ test('cancel path performs zero mutations', () => {
 });
 
 test('source dialog exposes required category validation before mutation', () => {
-  assert.match(admin, /Categoria este obligatorie inainte de salvarea sursei/);
+  assert.match(admin, /t\('adminCategoryRequired'\)/);
+  for(const lang of ['en','ro']) assert.notEqual(translate(lang,'adminCategoryRequired'),'—');
   assert.match(admin, /aria-invalid=/);
   assert.match(admin, /source-category-error/);
   assert.match(admin, /role="alert"/);
