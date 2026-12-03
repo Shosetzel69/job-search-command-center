@@ -1,7 +1,7 @@
 import { getPool,withTransaction } from './db/pool.js';
 import { normalizeEmail,validPassword,hashPassword,verifyPassword } from './email-auth-crypto.js';
 import { emailAuthEnabled,sendEmailCode,smtpConfig } from './email-auth-smtp.js';
-import { takeEmailRateLimit,issueEmailChallenge,consumeEmailChallenge } from './email-auth-challenges.js';
+import { takeEmailRateLimit,issueEmailChallenge,consumeEmailChallenge,pruneExpiredEmailAuth } from './email-auth-challenges.js';
 import { provisionVerifiedEmailIdentity,completeEmailProvisioning,emailCredential } from './multiuser-repository.js';
 
 const fail=(status,message)=>Object.assign(new Error(message),{status});
@@ -21,6 +21,7 @@ export async function executeEmailAuth(action,input,env=process.env,{db=getPool(
   if(!input||typeof input!=='object'||Array.isArray(input))throw fail(400,'Invalid request');
   // A shared ceiling limits distributed abuse even without a trusted client IP.
   if(!await takeEmailRateLimit('global','all',120,hour,env,{db}))throw fail(429,'Try again later');
+  await pruneExpiredEmailAuth(env,{db});
   let email;try{email=normalizeEmail(input.email);}catch{throw fail(400,'Invalid email');}
   const login=action==='login';
   const requestCode=action==='register-code'||action==='reset-code';
