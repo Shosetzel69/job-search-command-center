@@ -17,7 +17,7 @@ export function admit659(env,identity){
  return {source,mode};
 }
 export function ledger659(files,rows){
- if(files.length!==16||files.some((m,i)=>m.version!==String(i+1).padStart(3,'0'))||
+ if(![16,17].includes(files.length)||(files.length===17&&files[16].name!=='017_email_auth.sql')||files.some((m,i)=>m.version!==String(i+1).padStart(3,'0'))||
     TARGET.some((name,i)=>files[i+13].name!==name))fail('P659_MIGRATION_INVENTORY_DENIED');
  if(![13,16].includes(rows.length)||rows.some((row,i)=>String(row.version)!==files[i].version||
     row.name!==files[i].name||row.checksum!==files[i].checksum))fail('P659_MIGRATION_LEDGER_MISMATCH');
@@ -54,7 +54,7 @@ export async function prepareOrApply659({env=process.env,buildIdentity,db,migrat
   const before=await inspect(client,files);
   const applied=[];
   if(mode==='apply'&&before==='PENDING_014_016'){
-   for(const m of files.slice(13)){
+   for(const m of files.slice(13,16)){
     await client.query(m.sql);
     await client.query('INSERT INTO schema_migrations(version,name,checksum) VALUES ($1,$2,$3)',[m.version,m.name,m.checksum]);
     applied.push(m.name);
