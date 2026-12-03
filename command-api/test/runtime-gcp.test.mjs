@@ -326,7 +326,7 @@ test('#659 known administrative locks never masquerade as Retrieve runs',async()
    };
    const result=await readRuntimeJson(gcp,{sourceSha:SHA},'data/run-status.json');
    assert.equal(result.payload.run_id,null);
-   assert.equal(result.payload.status,'unavailable');
+   assert.equal(result.payload.status,descriptor.purpose==='UNKNOWN'?'unavailable':'maintenance');
    assert.match(result.payload.limitations[0],descriptor.purpose==='UNKNOWN'?/authoritative run/:/during maintenance/);
   }
  }finally{globalThis.fetch=old;}
