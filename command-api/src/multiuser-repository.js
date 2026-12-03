@@ -2084,7 +2084,7 @@ export function normalizeGlobalQuery(input={}) {
   const sort=String(input.sort||'publication'),dir=String(input.dir||'desc');
   if(!Object.hasOwn(SORTS,sort)||!['asc','desc'].includes(dir))throw error('Invalid global sort');
   if(![20,30,40].includes(spec.limit))throw error('Invalid page size');
-  const scope={...spec};delete scope.cursor;delete scope.limit;delete scope.prefetch;delete scope.as_of;delete scope.count_only;delete scope.count_basis;
+  const scope={...spec};delete scope.cursor;delete scope.limit;delete scope.prefetch;delete scope.as_of;scope.count_only=false;scope.count_basis='';
   for(const k of ['role_family','role_subfamily','work_mode','contract_type'])scope[k]=[...new Set(scope[k])].sort();
   return {...spec,sort,dir,filter_hash:hash(scope),cursor:decodeGlobalCursor(input.cursor)};
 }
