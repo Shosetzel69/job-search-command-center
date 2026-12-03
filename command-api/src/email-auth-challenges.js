@@ -17,18 +17,18 @@ export async function takeEmailRateLimit(scope,value,limit,windowMs,env=process.
   return result.rows.length===1;
 }
 
-export async function issueEmailChallenge(email,purpose,env=process.env,{db=getPool(env),now=new Date()}={}){
+export async function issueEmailChallenge(email,purpose,env=process.env,{db=getPool(env),now=new Date(),eligible=true}={}){
   email=normalizeEmail(email);
   const key=keyFor(env),id=randomUUID(),code=generateCode();
   const expires=new Date(now.getTime()+CODE_TTL_MS);
   const cutoff=new Date(now.getTime()-RESEND_INTERVAL_MS);
-  const digest=digestCode({key,id,email,purpose,code});
-  const result=await db.query(`INSERT INTO email_auth_challenge(challenge_id,email,purpose,code_digest,created_at,expires_at)
-    VALUES ($1,$2,$3,$4,$5,$6)
+  const digest=digestCode({key,id,email,purpose,code:eligible?code:generateCode()});
+  const result=await db.query(`INSERT INTO email_auth_challenge(challenge_id,email,purpose,code_digest,created_at,expires_at,consumed_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$8)
     ON CONFLICT(email,purpose) DO UPDATE SET challenge_id=EXCLUDED.challenge_id,code_digest=EXCLUDED.code_digest,
-      created_at=EXCLUDED.created_at,expires_at=EXCLUDED.expires_at,attempts=0,consumed_at=NULL
-    WHERE email_auth_challenge.created_at<=$7 RETURNING challenge_id`,[id,email,purpose,digest,now,expires,cutoff]);
-  return result.rows.length?{id,email,purpose,code}:null;
+      created_at=EXCLUDED.created_at,expires_at=EXCLUDED.expires_at,attempts=0,consumed_at=EXCLUDED.consumed_at
+    WHERE email_auth_challenge.created_at<=$7 RETURNING challenge_id`,[id,email,purpose,digest,now,expires,cutoff,eligible?null:now]);
+  return result.rows.length&&eligible?{id,email,purpose,code}:null;
 }
 
 export async function consumeEmailChallenge(email,purpose,code,env=process.env,{db=getPool(env),now=new Date()}={}){
