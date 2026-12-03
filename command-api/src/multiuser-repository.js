@@ -780,6 +780,9 @@ export async function savePreferences(authContext, effective, env = process.env,
     );
     const changed = current.rows.length === 0 || Boolean(current.rows[0].changed);
     if (!changed) return personal;
+    if (env.APP_ENV==='dev' && env.JSCC_659_JOURNAL==='1' && await devPurgeActive(env)) {
+      throw httpError('DEV maintenance in progress',409);
+    }
 
     await tx.query(
       `INSERT INTO search_profile_preferences(
@@ -2491,6 +2494,37 @@ export async function appendModelBatchTx(tx,nomenclatures,{profile,build,evaluat
  if(r.rowCount!==1)p659_fail('Model checkpoint write failed');
  await p659_currentShared(tx,state.source_generation,state.anchor);
  return {written,expected:Number(state.expected_rows),exhausted:rows.length<250};
+}
+// One authenticated, resumable step; no provider dispatch or background promise.
+// The profile row lock serializes concurrent callers and preference writers.
+export async function advancePreparedTenantModel(authContext,nomenclatures,env=process.env,{db=getPool(env)}={}){
+ if(env.APP_ENV!=='dev'||env.JSCC_659_JOURNAL!=='1'||env.JSCC_659_MODEL_SERVING!=='1')return {status:'DISABLED'};
+ if(authContext?.status!=='ACTIVE')throw httpError('Active tenant required',403);
+ return withTenantTransaction(authContext,async tx=>{
+   await guardDevProjectionWrite(tx,env);
+   const basis=await readEvaluationBasisTx(tx,nomenclatures);
+   const shared=(await tx.query(`SELECT s.generation,s.anchor FROM job_evaluation_basis_state s
+ JOIN job_evaluation_generation g ON g.singleton=true AND g.generation=s.generation AND g.journal_complete
+ WHERE s.singleton=true AND s.complete AND s.temporal_certified AND s.anchor<=statement_timestamp()
+ AND (s.valid_until IS NULL OR statement_timestamp()<s.valid_until)`)).rows;
+   if(shared?.length!==1)return {status:'UNAVAILABLE'};
+   const {generation,anchor}=shared[0];
+   const ready=(await tx.query(`SELECT 1 FROM profile_job_model_pointer p
+ JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
+ WHERE p.tenant_id=$1 AND p.search_profile_id=$2 AND b.complete AND b.source_generation=$3::bigint
+ AND b.anchor=$4::timestamptz AND b.profile_version=$5 AND b.preference_digest=$6 AND b.algorithm=$7`,
+ [tx.tenantId,basis.search_profile_id,generation,anchor,basis.profile_version,basis.preference_digest,FIT_ALGORITHM_VERSION])).rows;
+   if(ready?.length===1)return {status:'READY'};
+   const build=await beginModelBuildTx(tx,nomenclatures,{sourceGeneration:generation,anchor});
+   const state=await p659_lockBuild(tx,build.profile,build.build);
+   if(Number(state.written_rows)===Number(state.expected_rows)){
+     await publishModelTx(tx,nomenclatures,build);
+     return {status:'READY'};
+   }
+   const progress=await appendModelBatchTx(tx,nomenclatures,build);
+   if(progress.written<=Number(state.written_rows))p659_fail('Model build made no progress');
+   return {status:'BUILDING',written:progress.written,expected:progress.expected};
+ },{env,db});
 }
 async function p659_proveModel(tx,basis,profile,build,generation,anchor){
  const {preparedInputDigest}=await import('./prepared-evaluation.js');
