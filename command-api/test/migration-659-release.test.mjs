@@ -13,7 +13,11 @@ test('659 migration admission is DEV exact SHA and exact gate only',()=>{
 test('659 migration rejects incomplete, wrong name or checksum ledgers and extra files',async()=>{
  const files=await loadMigrations(),rows=files.map(({version,name,checksum})=>({version,name,checksum}));
  assert.equal(ledger659(files,rows.slice(0,13)),'PENDING_014_016');
- assert.equal(ledger659(files,rows),'ALREADY_APPLIED');
+ assert.equal(ledger659(files,rows.slice(0,16)),'ALREADY_APPLIED');
+ assert.equal(ledger659(files.slice(0,16),rows.slice(0,16)),'ALREADY_APPLIED');
+ assert.equal(files[16].name,'017_email_auth.sql');
+ assert.throws(()=>ledger659(files,rows),/LEDGER_MISMATCH/);
+ assert.throws(()=>ledger659([...files.slice(0,16),{...files[16],name:'017_unapproved.sql'}],rows.slice(0,16)),/INVENTORY_DENIED/);
  for(const n of [12,14,15])assert.throws(()=>ledger659(files,rows.slice(0,n)),/LEDGER_MISMATCH/);
  assert.throws(()=>ledger659(files,[{...rows[0],name:'wrong'},...rows.slice(1,13)]),/LEDGER_MISMATCH/);
  assert.throws(()=>ledger659(files,[{...rows[0],checksum:'wrong'},...rows.slice(1,13)]),/LEDGER_MISMATCH/);
