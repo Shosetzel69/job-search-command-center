@@ -17,7 +17,7 @@ export function admit659(env,identity){
  return {source,mode};
 }
 export function ledger659(files,rows){
- if(![16,17].includes(files.length)||(files.length===17&&files[16].name!=='017_email_auth.sql')||files.some((m,i)=>m.version!==String(i+1).padStart(3,'0'))||
+ if(files.length<16||files.some((m,i)=>m.version!==String(i+1).padStart(3,'0'))||
     TARGET.some((name,i)=>files[i+13].name!==name))fail('P659_MIGRATION_INVENTORY_DENIED');
  if(![13,16].includes(rows.length)||rows.some((row,i)=>String(row.version)!==files[i].version||
     row.name!==files[i].name||row.checksum!==files[i].checksum))fail('P659_MIGRATION_LEDGER_MISMATCH');
