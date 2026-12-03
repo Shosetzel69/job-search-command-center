@@ -26,7 +26,7 @@ test('in-app action dialog is DOM addressable and has independent cancel/confirm
 });
 
 test('optional source-governance reason is an explicit DOM input and can be empty', () => {
-  assert.match(admin, /Motiv \(optional\)/);
+  assert.match(admin, /t\('adminReasonOptional'\)/);
   assert.match(admin, /current\.reason\.trim\(\) \|\| null/);
 });
 
