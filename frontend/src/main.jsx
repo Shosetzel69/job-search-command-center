@@ -181,8 +181,9 @@ function GoogleSignIn({clientId,loginHint,allowAutoRestore,onCredential,disabled
 function Toast({toast}){if(!toast)return null;return<div className={cx('fixed bottom-5 right-5 z-[90] max-w-sm rounded-xl border bg-white px-4 py-3 text-sm text-slate-800 shadow-lg',toast.type==='success'?'border-emerald-200':toast.type==='error'?'border-red-200':'border-slate-200')} role="status"><div className="flex items-start gap-3"><span className={cx('mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full',toast.type==='success'?'bg-emerald-500':toast.type==='error'?'bg-red-500':'bg-slate-400')}/><span>{toast.message}</span></div></div>;}
 function SignedOutScreen({clientId,loginHint,allowAutoRestore,authError,authStatus,onCredential,environment}){
   const t=useText();
+  const {language}=React.useContext(LanguageContext);
   const signIn=clientId?<GoogleSignIn clientId={clientId} loginHint={loginHint} allowAutoRestore={allowAutoRestore} onCredential={onCredential} disabled={authStatus==='authenticating'}/>:authError?null:<div role="status" className="text-sm text-slate-600">{t('loadingAuth')}</div>;
-  return <LandingPage signIn={signIn} languageSelector={<LanguageSelector/>} environmentMarker={<EnvironmentMarker environment={environment}/>} authError={authError} authStatus={authStatus}/>;
+  return <LandingPage signIn={signIn} language={language} languageSelector={<LanguageSelector/>} environmentMarker={<EnvironmentMarker environment={environment}/>} authError={authError} authStatus={authStatus}/>;
 }
 
 function SidebarBadge({value,active}){return<span className={cx('ml-auto min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-semibold text-white',active?'bg-blue-500':'bg-slate-700')}>{value}</span>;}
