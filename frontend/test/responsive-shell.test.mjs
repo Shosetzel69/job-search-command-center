@@ -88,8 +88,8 @@ test('pagination arrows have localized names, desktop top and shared bottom cont
 
 test('PASS promotion state is compact while non-PASS states retain checklist', () => {
   assert.match(promotion, /status\.status === 'PASS'/);
-  assert.match(promotion, /Promotion PASS/);
-  assert.match(promotion, /Checklist promovare/);
+  assert.match(promotion, /t\('promotionPass'\)/);
+  assert.match(promotion, /t\('promotionChecklist'\)/);
 });
 
 test('L1.11 FIT visual summary preserves scores and explanations on demand',()=>{
