@@ -16,12 +16,12 @@ test('P4 W2 mobile navigation exposes Jobs, manual analysis, applications, archi
   const start = main.indexOf('function BottomNav(');
   const end = main.indexOf('function ProfileMenu', start);
   const block = main.slice(start, end);
-  assert.match(block, /\['jobs','Joburi'/);
-  assert.match(block, /\['analysis','De analizat'/);
-  assert.match(block, /\['archived','Arhivate'/);
-  assert.match(block, /\['applications','Aplicari'/);
-  assert.match(block, />More</);
-  assert.match(block, /Criterii de selectie/);
+  assert.match(block, /\['jobs',t\('jobs'\)/);
+  assert.match(block, /\['analysis',t\('analysis'\)/);
+  assert.match(block, /\['archived',t\('archived'\)/);
+  assert.match(block, /\['applications',t\('applications'\)/);
+  assert.match(block, />\{t\('more'\)\}</);
+  assert.match(block, /t\('criteria'\)/);
   assert.match(block, /role==='ADMIN'/);
 });
 
@@ -30,7 +30,7 @@ test('mobile filter surface uses sticky search and a bottom sheet', () => {
   const end = main.indexOf('function FitBadge', start);
   const block = main.slice(start, end);
   assert.match(block, /sticky top-14/);
-  assert.match(block, /aria-label="Filtre afisare"/);
+  assert.match(block, /aria-label=\{t\('displayFilters'\)\}/);
   assert.match(block, /role="dialog"/);
   assert.match(block, /ScopeBadge scope="GUI ONLY"/);
   assert.match(block, /mobileOpen&&/);
@@ -41,8 +41,8 @@ test('mobile job cards are alternating scan-first cards with overflow actions', 
   const end = main.indexOf('function ErrorPanel', start);
   const block = main.slice(start, end);
   assert.match(block, /index%2===0\?'bg-white':'bg-slate-100'/);
-  assert.match(block, /md:hidden/);
-  assert.match(block, /Mai multe actiuni/);
+  assert.match(block, /xl:hidden/);
+  assert.match(block, /t\('moreActions'\)/);
   assert.match(block, /knownCompact\(job\.mode\)/);
   assert.match(block, /onClick=\{\(\)=>onDetails\(job\)\}/);
 });
@@ -61,15 +61,15 @@ test('bounded jobs pagination remains the only mobile list loading path', () => 
   assert.match(main, /onNext=\{loadMoreJobs\}/);
 });
 
-test('pagination arrows are shared by mobile and web, top and bottom, with accessible names', () => {
+test('pagination arrows have localized names, desktop top and shared bottom controls', () => {
   const block = main.slice(main.indexOf('function JobTable('), main.indexOf('function ErrorPanel('));
-  assert.match(block, /aria-label="Pagina anterioara" title="Pagina anterioara"/);
-  assert.match(block, /aria-label="Pagina urmatoare" title="Pagina urmatoare"/);
+  assert.match(block, /aria-label=\{t\('previous'\)\} title=\{t\('previous'\)\}/);
+  assert.match(block, /aria-label=\{t\('next'\)\} title=\{t\('next'\)\}/);
   assert.match(block, />‹<\/button>/);
   assert.match(block, />›<\/button>/);
   assert.match(block, /min-h-11 min-w-11/);
-  const previous = block.match(/<button\b[^>]*aria-label="Pagina anterioara"[^>]*>‹<\/button>/)?.[0];
-  const next = block.match(/<button\b[^>]*aria-label="Pagina urmatoare"[^>]*>›<\/button>/)?.[0];
+  const previous = block.match(/<button\b[^>]*aria-label=\{t\('previous'\)\}[^>]*>‹<\/button>/)?.[0];
+  const next = block.match(/<button\b[^>]*aria-label=\{t\('next'\)\}[^>]*>›<\/button>/)?.[0];
   assert.ok(previous, 'previous pagination button exists');
   assert.ok(next, 'next pagination button exists');
   for (const button of [previous, next]) {
@@ -81,7 +81,7 @@ test('pagination arrows are shared by mobile and web, top and bottom, with acces
   assert.match(next, /disabled=\{loading\|\|loadingMore\|\|!hasMore\}/);
   assert.match(next, /onClick=\{onNext\}/);
 
-  assert.match(block, /paginate&&controls\("sus"\)/);
+  assert.match(block, /paginate&&<div className="hidden md:block">\{controls\("sus"\)\}/);
   assert.match(block, /paginate&&controls\('jos'\)/);
   assert.doesNotMatch(block, />Anterioara<\/button>|>Urmatoarea<\/button>/);
 });
@@ -92,41 +92,38 @@ test('PASS promotion state is compact while non-PASS states retain checklist', (
   assert.match(promotion, /Checklist promovare/);
 });
 
-test('UX-U1-01: FIT summary is a single scrollable numeric line with explanations on demand',()=>{
+test('L1.11 FIT visual summary preserves scores and explanations on demand',()=>{
   const start=main.indexOf('function FitMatrix(');
   const block=main.slice(start,main.indexOf('function CriteriaPage(',start));
-  const summary=block.slice(block.indexOf('<div className="max-w-full'),block.indexOf('{expanded&&'));
+  const summary=block.slice(0,block.indexOf('{expanded&&'));
   const details=block.slice(block.indexOf('{expanded&&'));
   assert.match(block,/useState\(false\)/);
-  assert.match(block,/FIT necalculat/);
+  assert.match(block,/t\('fitUnavailable'\)/);
   assert.match(block,/FIT_CRITERIA\.map/);
-  assert.match(summary,/overflow-x-auto whitespace-nowrap/);
-  assert.match(summary,/tabIndex=\{0\}/);
   assert.match(summary,/'FIT '\+fit\+'%'/);
-  assert.match(summary,/shortLabels\[row\.criterion\]/);
-  assert.match(summary,/row\.grade/);
-  assert.match(summary,/\{' · '\}/);
+  assert.match(summary,/row\.grade\}\/5/);
+  assert.match(summary,/Math\.max\(0,Math\.min\(100,Number\(row\.grade\)\*20\|\|0\)\)/);
+  assert.match(summary,/aria-hidden="true"/);
   assert.match(summary,/aria-expanded=\{expanded\}/);
   assert.match(summary,/setExpanded\(value=>!value\)/);
-  assert.doesNotMatch(summary,/row\.weight|row\.points|row\.reason|flex-wrap|<p\b/);
-  assert.doesNotMatch(block,/<h[1-6]\b|<dl\b|<meter|<input|grid-cols|flex-wrap/);
+  assert.doesNotMatch(summary,/row\.weight|row\.points|row\.reason/);
   assert.match(details,/\{expanded&&/);
   assert.match(details,/row\.weight/);
   assert.match(details,/row\.grade/);
   assert.match(details,/row\.points/);
   assert.match(details,/reasonLabel\[row\.reason\]/);
-  assert.match(details,/Total ponderi/);
-  assert.match(details,/Stare evaluare/);
+  assert.match(details,/t\('totalWeights'\)/);
+  assert.match(details,/t\('evaluation'\)/);
 });
 
 test('P4 removes duplicate Review action but keeps Details and responsive filters',()=>{
   const block=main.slice(main.indexOf('function JobTable('),main.indexOf('function ErrorPanel('));
   assert.doesNotMatch(block,/title="Review job"/);
-  assert.match(block,/title="Detalii job"/);
+  assert.match(block,/title=\{t\('details'\)\}/);
   const filters=main.slice(main.indexOf('function Filters('),main.indexOf('function FitBadge('));
   assert.doesNotMatch(filters,/<FilterButton active=/);
-  assert.match(main,/Selecteaza toate/);
-  assert.match(main,/Deselecteaza toate/);
+  assert.match(main,/t\('selectAll'\)/);
+  assert.match(main,/t\('deselectAll'\)/);
 });
 
 test('P4 M1 reset runs for both logout and permanent account deletion',()=>{
@@ -159,7 +156,7 @@ test('mobile listing filters are staged until Apply; dismiss does not commit',()
 test('A11Y-01: opening mobile filters focuses the close control and dismissal restores trigger focus',()=>{
   const block=main.slice(main.indexOf('function Filters('),main.indexOf('function FitBadge('));
   assert.match(block,/ref=\{filterTriggerRef\}[^>]*aria-haspopup="dialog"/);
-  assert.match(block,/ref=\{filterCloseRef\}[^>]*aria-label="Inchide filtrele"/);
+  assert.match(block,/ref=\{filterCloseRef\}[^>]*aria-label=\{t\('closeFilters'\)\}/);
   assert.match(block,/useLayoutEffect\(\(\)=>\{\s*if\(!mobileOpen\)return;\s*const trigger=filterTriggerRef\.current;\s*filterCloseRef\.current\?\.focus\(\);\s*return\(\)=>\{if\(trigger\?\.isConnected\)trigger\.focus\(\);\};\s*\},\[mobileOpen\]\)/);
   assert.match(block,/event\.key==='Escape'.*close\(\)/);
 });
