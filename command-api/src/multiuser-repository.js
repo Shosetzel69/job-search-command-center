@@ -2079,11 +2079,12 @@ const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const stale=()=>error('STALE_CURSOR: restart pagination');
 
 export function normalizeGlobalQuery(input={}) {
-  const spec=normalizeJobSearchQuery({...input,cursor:null,count_only:false});
+  const spec=normalizeJobSearchQuery({...input,cursor:null});
+  if(spec.count_only&&input.cursor)throw error('Count-only requests cannot use a cursor');
   const sort=String(input.sort||'publication'),dir=String(input.dir||'desc');
   if(!Object.hasOwn(SORTS,sort)||!['asc','desc'].includes(dir))throw error('Invalid global sort');
   if(![20,30,40].includes(spec.limit))throw error('Invalid page size');
-  const scope={...spec};delete scope.cursor;delete scope.limit;delete scope.prefetch;delete scope.as_of;
+  const scope={...spec};delete scope.cursor;delete scope.limit;delete scope.prefetch;delete scope.as_of;delete scope.count_only;delete scope.count_basis;
   for(const k of ['role_family','role_subfamily','work_mode','contract_type'])scope[k]=[...new Set(scope[k])].sort();
   return {...spec,sort,dir,filter_hash:hash(scope),cursor:decodeGlobalCursor(input.cursor)};
 }
@@ -2244,7 +2245,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
       AND ${keyset('publication_at','timestamptz','<',provisionalValue)}))
    ORDER BY CASE WHEN summary.pending=0 THEN ${sortExpr} END ${direction} NULLS LAST,
     CASE WHEN summary.pending>0 THEN publication_at END DESC NULLS LAST,job_id ASC
-   LIMIT ${limit}::integer
+   LIMIT ${spec.count_only?`LEAST(0,${limit}::integer)`:limit+'::integer'}
   )
   SELECT EXISTS(SELECT 1 FROM basis_guard) AS basis_ok,summary.pending,summary.watermark,
    to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY
@@ -2256,8 +2257,8 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
 export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=process.env,
  {db=getPool(env),now=new Date()}={}){
   const spec=normalizeGlobalQuery(query);
-  const anchor=spec.cursor?new Date(spec.cursor.as_of):new Date(now);
-  if(anchor>new Date(now))throw stale();
+  const anchor=spec.cursor?new Date(spec.cursor.as_of):spec.count_only&&spec.as_of?new Date(spec.as_of):new Date(now);
+  if(!Number.isFinite(anchor.getTime())||anchor>new Date(now))throw stale();
   return withTenantTransaction(authContext,async tx=>{
     const basis=await readEvaluationBasisTx(tx,nomenclatures);
     // Bind continuation to tenant, active profile, effective policy and threshold.
@@ -2291,7 +2292,9 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
     if(!Number.isSafeInteger(pending)||pending<0||!HEX.test(snapshot.watermark)||!Array.isArray(snapshot.page))throw error('Global listing unavailable',503);
     const status=pending===0?'GLOBAL':'PROVISIONAL';
     if(spec.cursor&&(spec.cursor.watermark!==snapshot.watermark||spec.cursor.order_status!==status))throw stale();
-    const rows=snapshot.page.slice(0,spec.limit);
+    const countBasis=hash([tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preference_digest,spec.filter_hash,anchor.toISOString(),snapshot.watermark]);
+    if(spec.count_only&&(pending!==0||spec.count_basis&&spec.count_basis!==countBasis))throw stale();
+    const rows=spec.count_only?[]:snapshot.page.slice(0,spec.limit);
     const jobs=rows.map(row=>materializeCachedJob(row,{
       eligible:row.eligible,eligibilityState:row.eligibility_state,eligibilityReasonCode:row.eligibility_reason_code,
       score:row.score,fitMatrix:row.fit_matrix,pros:row.pros,risks:row.risks,exclusionReason:row.exclusion_reason,
@@ -2308,7 +2311,8 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
       order_status:status,count_status:pending===0?'EXACT':'INCOMPLETE',pending,next_cursor,
       totals:pending===0?{all:Number(t.all_count),high:Number(t.high),b2b:Number(t.b2b),
         remote:Number(t.remote),repost:Number(t.repost),new24h:Number(t.new24h)}:null,
-      results:jobs.length,jobs};
+      count_only:spec.count_only,count_basis:pending===0?countBasis:null,
+      results:spec.count_only?Number(t.all_count):jobs.length,jobs};
   },{env,db});
 }
 
