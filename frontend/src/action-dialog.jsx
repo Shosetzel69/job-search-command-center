@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import {useText} from './ui-language-context.jsx';
 import { createSingleFireGuard } from './action-dialog-guard.mjs';
 
 export default function ActionDialog({
@@ -9,11 +10,12 @@ export default function ActionDialog({
   onChange,
   onCancel,
   onConfirm,
-  confirmLabel = 'Confirma',
+  confirmLabel = null,
   danger = false,
   busy = false,
   confirmDisabled = false,
 }) {
+  const t=useText();
   const confirmGuard = useRef(null);
   if (!confirmGuard.current) confirmGuard.current = createSingleFireGuard();
   const [confirming, setConfirming] = useState(false);
@@ -30,7 +32,7 @@ export default function ActionDialog({
   };
 
   return <>
-    <button type="button" aria-label="Inchide dialogul" className="fixed inset-0 z-[80] bg-slate-950/30" onClick={onCancel} disabled={locked}/>
+    <button type="button" aria-label={t('closeDialog')} className="fixed inset-0 z-[80] bg-slate-950/30" onClick={onCancel} disabled={locked}/>
     <section
       role="dialog"
       aria-modal="true"
@@ -53,8 +55,8 @@ export default function ActionDialog({
         </label>)}
       </div>}
       <div className="mt-5 flex gap-2 sm:justify-end">
-        <button type="button" onClick={onCancel} disabled={locked} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 disabled:opacity-50 sm:flex-none">Renunta</button>
-        <button type="button" onClick={handleConfirm} disabled={locked || confirmDisabled} className={`min-h-11 flex-1 rounded-xl px-4 text-sm font-semibold text-white disabled:opacity-50 sm:flex-none ${danger ? 'bg-red-600' : 'bg-blue-600'}`}>{locked ? 'Se salveaza...' : confirmLabel}</button>
+        <button type="button" onClick={onCancel} disabled={locked} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 disabled:opacity-50 sm:flex-none">{t('cancel')}</button>
+        <button type="button" onClick={handleConfirm} disabled={locked || confirmDisabled} className={`min-h-11 flex-1 rounded-xl px-4 text-sm font-semibold text-white disabled:opacity-50 sm:flex-none ${danger ? 'bg-red-600' : 'bg-blue-600'}`}>{locked ? t('saving') : (confirmLabel ?? t('confirm'))}</button>
       </div>
     </section>
   </>;
