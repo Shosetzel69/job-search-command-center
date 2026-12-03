@@ -42,7 +42,7 @@ test('N2/N4: stale cursor is announced once and page has one live region', () =>
   assert.equal((table.match(/aria-live="polite"/g)||[]).length,1);
   assert.ok(table.includes("{page}/{totalPages??'?'}"));
   assert.ok(table.includes('value={pageSize}'));
-  assert.equal((main.match(/notify\('Cursorul a expirat; lista a fost reluata de la pagina 1\.'\,'info'\)/g)||[]).length,2);
+  assert.equal((main.match(/notify\(\{key:'noticeCursorRestarted'\},'info'\)/g)||[]).length,2);
   assert.equal((main.match(/const transition=await navigateJobPage\(/g)||[]).length,2);
 });
 
