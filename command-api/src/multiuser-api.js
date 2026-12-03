@@ -31,6 +31,7 @@ import {
   saveCapacityPolicy,
   saveCollectionPolicy,
   savePreferences,
+  advancePreparedTenantModel,
   saveSchedulerConfig,
   splitLegacyConfig,
   schedulerConfig,
@@ -330,6 +331,12 @@ export async function handleAuthenticatedRoute(request, env, context) {
   if (request.method === 'GET' && /^\/me\/refresh\/[^/]+$/.test(url.pathname)
       && String(env.APP_ENV || '').toLowerCase()==='dev') {
     return json(await refreshRequestStatus(context,url.pathname.split('/').at(-1),env));
+  }
+
+  if (request.method === 'POST' && url.pathname === '/me/evaluation/model/advance') {
+    requireSameOrigin(request, env);
+    const nomenclatures = (await readNomenclatures(env)).payload;
+    return json(await advancePreparedTenantModel(context,nomenclatures,env));
   }
 
   if (request.method === 'POST' && url.pathname === '/me/evaluation/advance') {
