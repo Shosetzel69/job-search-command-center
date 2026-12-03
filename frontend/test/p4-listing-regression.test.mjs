@@ -77,14 +77,14 @@ function handlerLine(name){
 }
 
 test('G2 R1/R2: backdrop and X both bind to discard, not Apply',()=>{
-  const dismiss=Array.from(mobile.matchAll(/<button\b[^>]*aria-label="Inchide filtrele"[^>]*>/g),match=>match[0]);
+  const dismiss=Array.from(mobile.matchAll(/<button\b[^>]*aria-label=\{t\('closeFilters'\)\}[^>]*>/g),match=>match[0]);
   assert.equal(dismiss.length,2,'backdrop and X');
   for(const button of dismiss){
     requireSource(button,'onClick={close}','R1/R2');
     assert.ok(!button.includes('onClick={apply}'));
   }
-  requireSource(mobile,'onClick={reset} className="min-h-11 rounded-xl border border-slate-200 font-semibold text-slate-600">Reseteaza</button>','Reset binding');
-  requireSource(mobile,'onClick={apply} className="min-h-11 rounded-xl bg-blue-600 font-semibold text-white">Aplica</button>','Apply binding');
+  requireSource(mobile,'onClick={reset} className="min-h-11 rounded-xl border border-slate-200 font-semibold text-slate-600">{t(\'reset\')}</button>','Reset binding');
+  requireSource(mobile,'onClick={apply} className="min-h-11 rounded-xl bg-blue-600 font-semibold text-white">{t(\'applyFilters\')}</button>','Apply binding');
 });
 
 test('G2 R3/R5: actual mobile handlers discard, stage reset, and commit only on Apply',()=>{
@@ -137,7 +137,7 @@ test('G2 R3/R5: actual mobile handlers discard, stage reset, and commit only on 
 test('G3 R6/R7: unknown family counts as active and desktop Reset clears KPI',()=>{
   requireSource(mobile,'(filters.unknownFamily||filters.roleSubfamilies?.length||filters.roleSubfamiliesNone?1:0)','R6');
   const listing=section('function ListingFilters(','function Filters(');
-  requireSource(listing,"search:'',quick:'all'}));onReset?.();}} className=\"text-xs underline\">Reseteaza filtrele</button>",'R7');
+  requireSource(listing,"search:'',quick:'all'}));onReset?.();}} className=\"text-xs underline\">{t('resetFilters')}</button>",'R7');
   const sidebar=section('function Sidebar(','function BottomNav(');
   requireSource(sidebar,'<ListingFilters filters={filters} setFilters={setFilters} defaultFreshness={defaultFreshness} onReset={onResetKpi}/>','R7 sidebar');
   requireSource(main,"defaultFreshness={savedCriteria.freshness} onResetKpi={()=>setKpiFilter('all')}/><main",'R7 App');
