@@ -98,16 +98,16 @@ function Overview({ sources, runStatus, onNavigate }) {
   const summary = adminSourceSummary(sources);
   const activeRun = ['queued','pending','running','in_progress'].includes(runStatus?.status);
   const cards = [
-    [t('adminAutomation'),'OFF','Configurarea schedulerului intra in 2B'],
-    [t('adminCurrentRun'),activeRun ? 'IN CURS' : (runStatus?.status || '—'),activeRun ? 'Urmarire activa' : `Ultima: ${formatTime(runStatus?.completed_at || runStatus?.started_at)}`],
-    [t('adminActiveSources'),String(summary.active),`${sources.length} in registru`],
-    [t('adminValidating'),String(summary.validating),`${summary.problems} cu probleme`],
+    [t('adminAutomation'),'OFF',t('adminSchedulerLater')],
+    [t('adminCurrentRun'),activeRun ? t('promotionActive') : (runStatus?.status || '—'),activeRun ? t('adminTrackingActive') : `${t('adminLast')}: ${formatTime(runStatus?.completed_at || runStatus?.started_at)}`],
+    [t('adminActiveSources'),String(summary.active),`${sources.length} ${t('adminInRegistry')}`],
+    [t('adminValidating'),String(summary.validating),`${summary.problems} ${t('adminWithIssues')}`],
   ];
   return <div className="space-y-5">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label,value,note]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-2 text-2xl font-bold text-slate-950">{value}</div><div className="mt-1 text-xs text-slate-500">{note}</div></div>)}</div>
     <Panel title={t('adminQuickAccess')} note={t('adminSeparate')}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[['update',t('adminUpdate')],['sources',t('adminSources')],['nomenclatures',t('adminNomenclatures')],['coverage','Coverage'],['users',t('adminUsers')],['logs',t('adminLogs')]].map(([key,label]) => <button key={key} onClick={() => onNavigate(key)} className="rounded-xl border border-slate-200 p-4 text-left text-sm font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50">{label}<div className="mt-1 text-xs font-normal text-slate-400">{t('adminOpenSection')}</div></button>)}
+        {[['update',t('adminUpdate')],['sources',t('adminSources')],['nomenclatures',t('adminNomenclatures')],['coverage',t('adminCoverage')],['users',t('adminUsers')],['logs',t('adminLogs')]].map(([key,label]) => <button key={key} onClick={() => onNavigate(key)} className="rounded-xl border border-slate-200 p-4 text-left text-sm font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50">{label}<div className="mt-1 text-xs font-normal text-slate-400">{t('adminOpenSection')}</div></button>)}
       </div>
     </Panel>
   </div>;
@@ -141,9 +141,9 @@ function UpdateData({ runStatus, running, onRun, environment, token, notify, onP
   return <div className="grid gap-5 lg:grid-cols-2">
     <Panel title={t('adminManualRun')} note={t('adminManualRunNote')}>
       <div className="space-y-3 text-sm text-slate-600">
-        <div><span className="text-slate-400">Status:</span> {runStatus?.status || '—'}</div>
-        <div><span className="text-slate-400">Ultima rulare:</span> {formatTime(runStatus?.completed_at || runStatus?.started_at)}</div>
-        <div><span className="text-slate-400">Surse procesate:</span> {runStatus?.sources_processed ?? 0}</div>
+        <div><span className="text-slate-400">{t('adminStatus')}:</span> {runStatus?.status || '—'}</div>
+        <div><span className="text-slate-400">{t('adminLastRun')}:</span> {formatTime(runStatus?.completed_at || runStatus?.started_at)}</div>
+        <div><span className="text-slate-400">{t('adminSourcesProcessed')}:</span> {runStatus?.sources_processed ?? 0}</div>
         <button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button>
       </div>
     </Panel>
@@ -254,7 +254,7 @@ function Registry({ sources, categories, token, notify, setSources, setCategorie
     try {
       const payload = await api(editing ? `/sources/${encodeURIComponent(editing.id)}` : '/sources', token, { method:editing ? 'PUT' : 'POST', body:JSON.stringify(form) });
       applyCatalog(payload);
-      notify(editing ? 'Sursa a fost actualizata.' : 'Sursa a fost adaugata in fluxul de aprobare.','success');
+      notify({key:editing?'adminSourceUpdated':'adminSourceAdded'},'success');
       setOpen(false); setEditing(null);
     } catch (error) { notify({key:'adminSourceSaveFailed',detail:error.message},'error'); }
     finally { setSaving(false); }
@@ -268,10 +268,10 @@ function Registry({ sources, categories, token, notify, setSources, setCategorie
   };
   return <div className="space-y-4">
     <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row"><input value={query} onChange={event => setQuery(event.target.value)} placeholder={t('adminSearchSource')} className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"/><button onClick={() => { setEditing(null); setOpen(true); }} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">{t('adminAddSource')}</button></div>
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="hidden grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>{t('adminSource')}</span><span>{t('adminCategory')}</span><span>{t('adminValidation')}</span><span>{t('adminApproval')}</span><span>{t('adminActions')}</span></div><div className="divide-y divide-slate-100">{rows.map(source => <div key={source.id} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] md:items-center"><div className="min-w-0"><a href={source.url} target="_blank" rel="noreferrer" className="truncate font-semibold text-slate-800 hover:text-blue-700">{source.name}</a><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400"><span>{source.collectionMethod || 'fara metoda'}</span>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}</div></div><div className="text-xs text-slate-600">{source.category}</div><div><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus)}</Pill></div><div><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus)}</Pill></div><div className="flex gap-2"><button onClick={() => { setEditing(source); setOpen(true); }} className="text-xs font-semibold text-slate-600 hover:text-slate-900">{t('adminEdit')}</button><button onClick={() => setDeleteTarget(source)} className="text-xs font-semibold text-red-600">{t('adminRemove')}</button></div></div>)}</div></div>
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="hidden grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>{t('adminSource')}</span><span>{t('adminCategory')}</span><span>{t('adminValidation')}</span><span>{t('adminApproval')}</span><span>{t('adminActions')}</span></div><div className="divide-y divide-slate-100">{rows.map(source => <div key={source.id} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] md:items-center"><div className="min-w-0"><a href={source.url} target="_blank" rel="noreferrer" className="truncate font-semibold text-slate-800 hover:text-blue-700">{source.name}</a><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400"><span>{source.collectionMethod || t('adminNoMethod')}</span>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}</div></div><div className="text-xs text-slate-600">{source.category}</div><div><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus)}</Pill></div><div><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus)}</Pill></div><div className="flex gap-2"><button onClick={() => { setEditing(source); setOpen(true); }} className="text-xs font-semibold text-slate-600 hover:text-slate-900">{t('adminEdit')}</button><button onClick={() => setDeleteTarget(source)} className="text-xs font-semibold text-red-600">{t('adminRemove')}</button></div></div>)}</div></div>
     {!rows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{t('adminNoSources')}</div>}
     {open && <SourceDialog source={editing} categories={categories} saving={saving} onClose={() => { setOpen(false); setEditing(null); }} onSave={save} onCreateCategory={createCategory}/>}
-    {deleteTarget && <ActionDialog title={t('adminRemoveSource')} description={`Elimini definitiv sursa "${deleteTarget.name}"?`} confirmLabel={t('adminRemove')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
+    {deleteTarget && <ActionDialog title={t('adminRemoveSource')} description={`${t('adminRemoveSourcePrompt')} "${deleteTarget.name}"?`} confirmLabel={t('adminRemove')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
   </div>;
 }
 
@@ -354,8 +354,8 @@ function Categories({ categories, sources, token, notify, setCategories, setSour
   return <div className="space-y-4">
     <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><input value={newLabel} onChange={event => setNewLabel(event.target.value)} placeholder={t('adminNewCategory')} className="h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm"/><button disabled={!newLabel.trim() || categoryDuplicate(categories,newLabel)} onClick={create} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{t('adminAdd')}</button></div>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="divide-y divide-slate-100">{ordered.map(category => <div key={category.id} className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center"><div className="flex-1"><div className="font-semibold text-slate-800">{category.label}</div><div className="text-xs text-slate-400">ID: {category.id} · ordine {category.order} · {sources.filter(source => source.category === category.label).length} surse</div></div><Pill tone={category.active ? 'green' : 'slate'}>{category.active ? 'Activa' : 'Inactiva'}</Pill><button onClick={() => { setRenameTarget(category); setRenameValue(category.label); }} className="text-xs font-semibold text-slate-600">{t('adminRename')}</button><button onClick={() => toggle(category)} className="text-xs font-semibold text-slate-600">{category.active ? 'Dezactiveaza' : 'Activeaza'}</button><button onClick={() => requestDelete(category)} className="text-xs font-semibold text-red-600">{t('adminDelete')}</button></div>)}</div></div>
-    {renameTarget && <ActionDialog title={t('adminRenameCategory')} fields={[{name:'label',label:'Nume categorie',autoFocus:true}]} values={{label:renameValue}} onChange={(_,value) => setRenameValue(value)} onCancel={() => { setRenameTarget(null); setRenameValue(''); }} onConfirm={() => rename(renameTarget)} confirmDisabled={!renameValue.trim() || renameValue.trim() === renameTarget.label || categoryDuplicate(categories,renameValue,renameTarget.id)}/>}
-    {deleteTarget && <ActionDialog title={t('adminDeleteCategory')} description={`Stergi categoria "${deleteTarget.label}"?`} confirmLabel={t('adminDelete')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
+    {renameTarget && <ActionDialog title={t('adminRenameCategory')} fields={[{name:'label',label:t('adminCategoryName'),autoFocus:true}]} values={{label:renameValue}} onChange={(_,value) => setRenameValue(value)} onCancel={() => { setRenameTarget(null); setRenameValue(''); }} onConfirm={() => rename(renameTarget)} confirmDisabled={!renameValue.trim() || renameValue.trim() === renameTarget.label || categoryDuplicate(categories,renameValue,renameTarget.id)}/>}
+    {deleteTarget && <ActionDialog title={t('adminDeleteCategory')} description={`${t('adminDeleteCategoryPrompt')} "${deleteTarget.label}"?`} confirmLabel={t('adminDelete')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
   </div>;
 }
 
@@ -459,7 +459,7 @@ function Logs({ runs }) {
               const warning=['partial','blocked','no_extractable_jobs'].includes(item.outcome);
               return <article key={`${item.source}-compact-${index}`} className="rounded-xl border border-slate-200 bg-white p-3">
                 <div className="flex items-start justify-between gap-2"><div className="font-semibold text-slate-700">{item.source}</div><Pill tone={item.outcomeMeta.tone}>{item.outcomeMeta.label}</Pill></div>
-                <div className="mt-2 text-xs text-slate-500">Joburi: <strong className="text-slate-700">{item.jobsLabel}</strong></div>{sourceAccountingLabel(item)&&<div className="text-xs text-slate-500 mt-1">{sourceAccountingLabel(item)}</div>}
+                <div className="mt-2 text-xs text-slate-500">{t('jobs')}: <strong className="text-slate-700">{item.jobsLabel}</strong></div>{sourceAccountingLabel(item)&&<div className="text-xs text-slate-500 mt-1">{sourceAccountingLabel(item)}</div>}
                 <div className={cx('mt-2 break-words text-xs',item.outcome === 'failed' ? 'text-red-700' : warning ? 'text-amber-700' : 'text-slate-500')}>{detail}</div>
               </article>;
             })}
@@ -511,16 +511,16 @@ function CoverageAdmin({ token, notify }) {
     </div>
     <Panel title={t('adminCollectionPolicy')} note={t('adminPolicyNote')}>
       <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-        <div><span className="text-slate-400">Coverage freshness:</span> {policy.collection_freshness_hours ?? '—'}h</div>
-      <div><span className="text-slate-400">Posting max age:</span> {policy.posting_max_age_hours ?? 24}h</div>
-        <div><span className="text-slate-400">Corpus minim:</span> {policy.coverage_min_corpus_volume ?? '—'}</div>
-        <div><span className="text-slate-400">Diversitate minima:</span> {policy.coverage_min_source_diversity ?? '—'}</div>
-        <div><span className="text-slate-400">Cooldown:</span> {policy.coverage_refresh_cooldown_hours ?? 0}h</div>
+        <div><span className="text-slate-400">{t('adminFreshness')}:</span> {policy.collection_freshness_hours ?? '—'}h</div>
+      <div><span className="text-slate-400">{t('adminPostingAge')}:</span> {policy.posting_max_age_hours ?? 24}h</div>
+        <div><span className="text-slate-400">{t('adminCorpusMin')}:</span> {policy.coverage_min_corpus_volume ?? '—'}</div>
+        <div><span className="text-slate-400">{t('adminDiversityMin')}:</span> {policy.coverage_min_source_diversity ?? '—'}</div>
+        <div><span className="text-slate-400">{t('adminCooldown')}:</span> {policy.coverage_refresh_cooldown_hours ?? 0}h</div>
       </div>
     </Panel>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:grid">
-        <span>Jobs Family</span><span>{t('adminStatus')}</span><span>{t('adminVolume')}</span><span>{t('adminSources')}</span><span>{t('adminLastUsable')}</span><span>Scope</span>
+        <span>{t('adminFamily')}</span><span>{t('adminStatus')}</span><span>{t('adminVolume')}</span><span>{t('adminSources')}</span><span>{t('adminLastUsable')}</span><span>{t('adminScope')}</span>
       </div>
       <div className="divide-y divide-slate-100">
         {scopes.map(item => <div key={item.scope_key} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] lg:items-center">
@@ -584,7 +584,7 @@ function UsersAdmin({ token, notify }) {
       await reload();
       notify({key:'adminAccountDeleted'},'success');
     } catch (error) {
-      notify(`Contul nu a putut fi sters: ${error.message}`,'error');
+      notify({key:'noticeDeleteFailed',detail:error.message},'error');
     } finally {
       setBusyUserId(null);
       setDeleteTarget(null);
@@ -603,7 +603,7 @@ function UsersAdmin({ token, notify }) {
       </div>
       <div className="divide-y divide-slate-100">
         {accounts.map(account => <div key={account.user_id} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] lg:items-center">
-          <div className="min-w-0"><div className="truncate font-semibold text-slate-800">{account.email || 'Email indisponibil'}</div><div className="mt-1 truncate text-xs text-slate-400">{account.user_id}</div></div>
+          <div className="min-w-0"><div className="truncate font-semibold text-slate-800">{account.email || t('adminEmailUnavailable')}</div><div className="mt-1 truncate text-xs text-slate-400">{account.user_id}</div></div>
           <div><Pill tone={account.role === 'ADMIN' ? 'blue' : 'slate'}>{account.role}</Pill></div>
           <div><Pill tone={account.status === 'ACTIVE' ? 'green' : 'amber'}>{account.status}</Pill></div>
           <div className="text-xs text-slate-600">{formatTime(account.created_at)}</div>
@@ -618,7 +618,7 @@ function UsersAdmin({ token, notify }) {
     {!accounts.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{t('adminNoAccounts')}</div>}
     {deleteTarget && <ActionDialog
       title={t('adminDeletePermanent')}
-      description={`Stergerea contului ${deleteTarget.email || deleteTarget.user_id} este ireversibila. Sesiunile si datele personale vor fi eliminate; corpusul partajat ramane intact.`}
+      description={`${t('adminAccountDeletePrefix')} ${deleteTarget.email || deleteTarget.user_id} ${t('adminAccountDeleteSuffix')}`}
       confirmLabel={t('adminDeleteConfirm')}
       danger
       busy={busyUserId===deleteTarget.user_id}
