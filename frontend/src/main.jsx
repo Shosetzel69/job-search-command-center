@@ -116,7 +116,7 @@ function criteriaFromConfig(config){
     workOnsite:modes.onsite===true,
     contractTypes:Array.isArray(config?.contract_types)?[...config.contract_types]:[],
     freshness:Number(config?.freshness_hours??24),
-    fitThreshold:Number(config?.fit_threshold??60),
+    fitThreshold:Number(config?.fit_threshold??80),
     fitConfig:config?.fit_config??null,
     keepReposts:config?.keep_reposts!==false,
     rateMin:Number(config?.rate_min_eur_day??0),
@@ -722,7 +722,7 @@ function App(){
     const scope=pageRequestKey({filters,view,kpiFilter});
     if(scope!==jobPage.scope)return;
     // Global listing already returns exact totals; do not duplicate the aggregate query.
-    if(jobPage.orderStatus&&Number.isSafeInteger(jobPage.totals?.all))return;
+    if(jobPage.orderStatus)return;
     let current=true;
     const controller=new AbortController();countAbortRef.current=controller;
     const basis=jobPage.countBasis,anchor=jobPage.generatedAt;
@@ -730,7 +730,7 @@ function App(){
     const timer=setTimeout(()=>scanResultCount({basis,anchor,isCurrent:()=>current&&!controller.signal.aborted,load:cursor=>fetchJson(buildJobsPath({filters,view,kpiFilter,cursor,countOnly:true,asOf:anchor,countBasis:basis,prefetch:0}),auth.token,controller.signal)})
       .then(total=>{if(current&&!controller.signal.aborted&&total!==null)setResultTotal({scope,basis,anchor,total});}).catch(()=>{}),300);
     return()=>{current=false;clearTimeout(timer);controller.abort();if(countAbortRef.current===controller)countAbortRef.current=null;};
-  },[dataState.status,view,auth.token,jobPage.countBasis,jobPage.generatedAt,jobPage.scope,filters.search,filters.freshness,filters.unknownFamily,filters.workModes.join('|'),(filters.roleSubfamilies||[]).join('|'),(filters.contractTypes||[]).join('|'),filters.roleSubfamiliesNone,filters.contractTypesNone,filters.minFit,filters.pageSize,filters.quick,filters.sort,kpiFilter]);
+  },[dataState.status,view,auth.token,jobPage.countBasis,jobPage.generatedAt,jobPage.scope,jobPage.orderStatus,filters.search,filters.freshness,filters.unknownFamily,filters.workModes.join('|'),(filters.roleSubfamilies||[]).join('|'),(filters.contractTypes||[]).join('|'),filters.roleSubfamiliesNone,filters.contractTypesNone,filters.minFit,filters.pageSize,filters.quick,filters.sort,kpiFilter]);
 
   useEffect(()=>{
     if(auth.status!=='authenticated'||!auth.token||dataState.status!=='ready'||jobPage.orderStatus!=='PROVISIONAL'||!['jobs','analysis','archived'].includes(view))return;
@@ -788,7 +788,7 @@ function App(){
   useEffect(()=>{if(restoredJobRef.current||!initialUi.selectedJobId||!jobs.length)return;const found=jobs.find(job=>String(job.id)===String(initialUi.selectedJobId));if(found)setDetailJob(found);restoredJobRef.current=true;},[jobs,initialUi.selectedJobId]);
 
   const activeJobs=useMemo(()=>view==='archived'?jobs:jobs.filter(job=>!archivedKeys.includes(jobKey(job))),[jobs,archivedKeys,view]);
-  const threshold=savedCriteria.fitThreshold||80;
+  const threshold=savedCriteria.fitThreshold??80;
   const jobPopulation=useMemo(()=>jobViewPopulation(activeJobs,filters,ageHours),[activeJobs,filters.freshness,filters.workModes]);
   const baseRows=useMemo(()=>view==='applications'?applications:activeJobs,[view,applications,activeJobs]);
   const listingScope=pageRequestKey({filters,view,kpiFilter});
@@ -832,7 +832,7 @@ function App(){
   },[auth.token,savedCriteria,loadJobsPage,notify]);
 
   const runSearch=useCallback(async()=>{
-    if(!auth.token||running)return;
+    if(!auth.token||running||runStatus?.status==='maintenance')return;
     const sessionEpoch=sessionGenerationRef.current;
     if(!isSearchProfileConfigured(savedCriteria)){setView('criteria');notify('Configureaza familia, subfamilia si restul Search Profile-ului inainte de actualizare.','error');return;}
     setRunning(true);
