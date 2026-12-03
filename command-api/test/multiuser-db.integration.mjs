@@ -212,6 +212,22 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
           }
         };
         await parity(user);
+        await parity(ownerA);
+        // Verify a count token issued to one authenticated tenant cannot be
+        // replayed in the other tenant, even for an identical public query.
+        const countSpec={sort:'fit',dir:'desc',limit:20,result_view:'jobs',q:'P659NATIVE'};
+        const ownerPage=await listGlobalProfileJobs(ownerA,catalog,countSpec,opt,{db:runtimeDb,now:second});
+        const userPage=await listGlobalProfileJobs(user,catalog,countSpec,opt,{db:runtimeDb,now:second});
+        assert.equal(ownerPage.count_status,'EXACT');
+        assert.equal(userPage.count_status,'EXACT');
+        assert.ok(ownerPage.count_basis&&userPage.count_basis);
+        assert.notEqual(ownerPage.count_basis,userPage.count_basis);
+        const countRequest={...countSpec,count_only:'true',as_of:ownerPage.generated_at,count_basis:ownerPage.count_basis};
+        const counted=await listGlobalProfileJobs(ownerA,catalog,countRequest,opt,{db:runtimeDb,now:second});
+        assert.equal(counted.results,ownerPage.totals.all);
+        assert.deepEqual(counted.jobs,[]);
+        assert.deepEqual(counted.totals,ownerPage.totals);
+        await assert.rejects(listGlobalProfileJobs(user,catalog,countRequest,opt,{db:runtimeDb,now:second}),/STALE_CURSOR/);
         await write(async tx=>{
           await tx.query('UPDATE canonical_jobs SET title=$2,job_version=job_version+1 WHERE job_id=$1',[ids[0],'P659NATIVE Project Manager updated']);
           await tx.query('UPDATE source_postings SET last_seen_at=$2 WHERE posting_id=$1',[posts[0],second]);
