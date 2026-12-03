@@ -51,7 +51,7 @@ function WorkspacePreview(){
   </figure>;
 }
 
-export default function LandingPage({ signIn, environmentMarker, authError, authStatus }) {
+export default function LandingPage({ signIn, environmentMarker, authError, authStatus, languageSelector }) {
   return (
     <div className="relative isolate min-h-screen bg-white text-slate-900 xl:bg-[#071326] xl:text-slate-50" lang="en">
       <div aria-hidden="true" className="absolute inset-0 -z-10 hidden xl:block" style={{backgroundImage:'radial-gradient(ellipse at 82% 33%, #103b68 0%, transparent 46%), radial-gradient(ellipse at 37% 100%, #1e2354 0%, transparent 50%)'}}/>
@@ -64,6 +64,7 @@ export default function LandingPage({ signIn, environmentMarker, authError, auth
             <a className="hidden hover:text-sky-300 xl:inline" href="#security">Security</a>
             <a href="#signin" className="inline-flex min-h-11 items-center rounded-full border border-sky-400 px-5 text-white shadow-[0_0_16px_#0ea5e950] hover:bg-blue-900/70">Sign in</a>
           </nav>
+          <div className="text-white">{languageSelector}</div>
           <details className="relative sm:hidden">
             <summary aria-label="Open navigation menu" className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-sky-300 [&::-webkit-details-marker]:hidden"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary>
             <nav aria-label="Mobile navigation" className="absolute right-0 top-full z-20 min-w-40 rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-900 shadow-lg">
