@@ -12,7 +12,7 @@ test('promotion checklist is ADMIN-visible and polls only while active', () => {
   assert.match(main, /payload\?\.status==='QUEUED'\|\|payload\?\.status==='IN_PROGRESS'/);
   assert.match(main, /clearTimeout\(timer\)/);
   assert.match(panel, /data-testid="promotion-status"/);
-  assert.match(panel, /Checklist promovare/);
+  assert.match(panel, /t\('promotionChecklist'\)/);
   assert.match(panel, /step\.description/);
   assert.match(panel, /step\.state/);
   assert.match(panel, /step\.error/);
