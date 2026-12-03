@@ -121,3 +121,17 @@ test('#659 global count-only preserves filter scope and skips page hydration',()
  assert.match(sql,/summary AS/);
  assert.match(sql,/totals AS/);
 });
+
+test('#659 model details are hydrated only after bounded page selection',()=>{
+ const spec=normalizeGlobalQuery({sort:'fit',limit:40,result_view:'jobs',q:'example'});
+ const {sql,params}=buildGlobalListingQuery(id,basis,spec,anchor,{modelBuild:id});
+ const population=sql.slice(sql.indexOf('input_population AS MATERIALIZED ('),sql.indexOf('), population AS ('));
+ assert.match(population,/m\.row_data/);
+ assert.doesNotMatch(population,/posting_payload jsonb/);
+ assert.match(population,/r\.job_id=m\.job_id/);
+ const hydration=sql.indexOf('jsonb_to_record(page.row_data)');
+ assert.ok(hydration>sql.indexOf('LIMIT $'));
+ assert.match(sql,/to_jsonb\(page\)-'row_data'/);
+ assert.match(sql,/posting_payload jsonb/);
+ assert.equal(params.at(-2),41);
+});
