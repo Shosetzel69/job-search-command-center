@@ -2183,33 +2183,16 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
     eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
-   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`${spec.count_only?`   SELECT r.job_id,r.title,r.company,r.location,r.role_family,r.role_subfamily,
+   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.role_family,r.role_subfamily,
     r.job_version,m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
     m.score,m.eligibility_state,m.eligibility_reason_code,m.sort_title,m.display_country,m.display_work_mode,
     m.display_contract_type,m.b2b,m.publication_at,m.retrieve_at,m.is_repost,m.is_remote,
     r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
-    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version
-`:`   SELECT r.job_id,r.title,r.company,r.location,r.country_codes,r.work_mode,r.role_family,r.role_subfamily,
-    r.seniority,r.contract_type,r.remote_scope,r.job_version,r.classification_status,r.classification_confidence,
-    r.classification_version,r.lifecycle_status,r.payload,r.last_seen_at,r.posting_id,r.source_name,
-    r.canonical_url,r.posted_at,r.posting_last_seen_at,r.repost_of_posting_id,r.posting_payload,r.effective_posted_at,
-    m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
-    m.score,m.eligibility_state,m.eligibility_reason_code,r.eligible,r.pros,r.risks,r.exclusion_reason,r.fit_matrix,
-    m.sort_title,m.display_country,m.display_work_mode,m.display_contract_type,m.b2b,m.publication_at,
-    r.publication_precision,m.retrieve_at,m.is_repost,m.is_remote,r.evaluated_at,
-    r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
-    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version
-`}   FROM profile_job_read_model m
-${spec.count_only?`   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(job_id uuid,title text,company text,location text,
+    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version${spec.count_only?'':',m.row_data'}
+   FROM profile_job_read_model m
+   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(job_id uuid,title text,company text,location text,
     role_family text,role_subfamily text[],job_version integer,fit_matrix jsonb)
-`:`   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(
-    job_id uuid,title text,company text,location text,country_codes text[],work_mode text,role_family text,role_subfamily text[],
-    seniority text,contract_type text,remote_scope text,job_version integer,classification_status text,classification_confidence numeric,
-    classification_version text,lifecycle_status text,payload jsonb,last_seen_at timestamptz,posting_id uuid,source_name text,
-    canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,posting_payload jsonb,
-    effective_posted_at timestamptz,eligible boolean,pros jsonb,risks jsonb,exclusion_reason text,fit_matrix jsonb,
-    publication_precision text,evaluated_at timestamptz)
-`}   LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=m.job_id
+   LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=m.job_id
    WHERE m.tenant_id=$1 AND m.search_profile_id=$3 AND m.build_id=${modelParam}::uuid
     AND r.job_id=m.job_id AND EXISTS(SELECT 1 FROM basis_guard)`}
   ), population AS (
@@ -2236,7 +2219,7 @@ ${spec.count_only?`   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(job_id
     count(*) FILTER(WHERE is_repost)::integer AS repost,
     count(*) FILTER(WHERE ${new24})::integer AS new24h FROM matched
   ), page AS (
-   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
+   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':modelParam!==null?`job_id,title,company,location,role_family,role_subfamily,job_version,input_digest,archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,retrieve_at,is_repost,is_remote,current_evaluation,row_data`:`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
     seniority,contract_type,remote_scope,job_version,classification_status,classification_confidence,
     classification_version,lifecycle_status,payload,last_seen_at,posting_id,source_name,
     canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,posting_payload,
@@ -2256,9 +2239,9 @@ ${spec.count_only?`   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(job_id
    LIMIT ${spec.count_only?`LEAST(0,${limit}::integer)`:limit+'::integer'}
   )
   SELECT EXISTS(SELECT 1 FROM basis_guard) AS basis_ok,summary.pending,summary.watermark,
-   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY
+   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(${modelParam!==null&&!spec.count_only?`(to_jsonb(page)-'row_data') || to_jsonb(details)`:'to_jsonb(page)'} ORDER BY
     CASE WHEN summary.pending=0 THEN page.${sortExpr} END ${direction} NULLS LAST,
-    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page),'[]'::jsonb) AS page
+    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page${modelParam!==null&&!spec.count_only?` CROSS JOIN LATERAL jsonb_to_record(page.row_data) AS details(country_codes text[],work_mode text,seniority text,contract_type text,remote_scope text,classification_status text,classification_confidence numeric,classification_version text,lifecycle_status text,payload jsonb,last_seen_at timestamptz,posting_id uuid,source_name text,canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,posting_payload jsonb,effective_posted_at timestamptz,eligible boolean,pros jsonb,risks jsonb,exclusion_reason text,fit_matrix jsonb,publication_precision text,evaluated_at timestamptz)`:' '}),'[]'::jsonb) AS page
   FROM summary CROSS JOIN totals`};
 }
 
