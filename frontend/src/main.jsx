@@ -754,6 +754,33 @@ function App(){
     }catch(error){if(isCurrent())notify('Evaluarea FIT a fost intrerupta: '+error.message,'error');}};
     timer=setTimeout(step,150);return()=>{active=false;clearTimeout(timer);controller.abort();};
   },[auth.status,auth.token,dataState.status,jobPage.orderStatus,view,savedCriteria,loadJobsPage,notify]);
+  // Model checkpoints survive page reload; only the authenticated tenant advances.
+  useEffect(()=>{
+    if(auth.status!=='authenticated'||!auth.token||dataState.status!=='ready')return;
+    let active=true,timer=null,worked=false;
+    const controller=new AbortController(),generation=sessionGenerationRef.current;
+    const current=()=>active&&generation===sessionGenerationRef.current;
+    const step=async()=>{
+      try{
+        const result=await commandApi('/me/evaluation/model/advance',auth.token,{method:'POST',signal:controller.signal});
+        if(!current())return;
+        if(result.status==='DISABLED'||result.status==='UNAVAILABLE')return;
+        if(result.status==='BUILDING'){
+          worked=true;
+          timer=setTimeout(step,250);
+          return;
+        }
+        if(result.status==='READY'&&worked){
+          if(['jobs','analysis','archived'].includes(activeViewRef.current))await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});
+          if(current())notify('Modelul FIT este actualizat.','success');
+        }
+      }catch(error){
+        if(current())notify('Actualizarea modelului FIT a fost intrerupta. Poate fi reluata la reincarcarea paginii.','error');
+      }
+    };
+    timer=setTimeout(step,500);
+    return()=>{active=false;clearTimeout(timer);controller.abort();};
+  },[auth.status,auth.token,dataState.status,savedCriteria,loadJobsPage,notify]);
   useEffect(()=>{if(dataState.status!=='ready'||restoredScrollRef.current)return;restoredScrollRef.current=true;requestAnimationFrame(()=>window.scrollTo({top:initialUi.scrollY||0,behavior:'auto'}));},[dataState.status,initialUi.scrollY]);
   useEffect(()=>{if(restoredJobRef.current||!initialUi.selectedJobId||!jobs.length)return;const found=jobs.find(job=>String(job.id)===String(initialUi.selectedJobId));if(found)setDetailJob(found);restoredJobRef.current=true;},[jobs,initialUi.selectedJobId]);
 
