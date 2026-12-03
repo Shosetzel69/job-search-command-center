@@ -720,6 +720,8 @@ function App(){
     if(dataState.status!=='ready'||!['jobs','analysis','archived'].includes(view)||!auth.token||!jobPage.countBasis||jobPage.loading||jobPage.loadingMore)return;
     const scope=pageRequestKey({filters,view,kpiFilter});
     if(scope!==jobPage.scope)return;
+    // Global listing already returns exact totals; do not duplicate the aggregate query.
+    if(jobPage.orderStatus&&Number.isSafeInteger(jobPage.totals?.all))return;
     let current=true;
     const controller=new AbortController();countAbortRef.current=controller;
     const basis=jobPage.countBasis,anchor=jobPage.generatedAt;
