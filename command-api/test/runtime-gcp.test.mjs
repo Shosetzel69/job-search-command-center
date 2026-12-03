@@ -312,3 +312,22 @@ test('portable DEV installation binds all four resources and rejects fallback', 
   const {acquireDevPurgeLock}=await import('../src/runtime-gcp.js');
   await assert.rejects(()=>acquireDevPurgeLock(portable),/DB Purge is DEV only/);
 });
+
+test('#659 known administrative locks never masquerade as Retrieve runs',async()=>{
+ const {readRuntimeJson}=await import('../src/runtime-gcp.js');
+ const old=globalThis.fetch;
+ try{
+  for(const descriptor of [{maintenance:true},{purpose:'DEV_DB_PURGE'},{purpose:'GOV85_RELEASE_659_FINAL'},{purpose:'UNKNOWN'}]){
+   globalThis.fetch=async input=>{
+    const u=new URL(String(input));
+    if(u.hostname==='metadata.google.internal')return Response.json({access_token:'inert'});
+    assert.equal(decodeURIComponent(u.pathname.split('/o/').at(-1)),'locks/heavy-search.lock');
+    return Response.json(u.search?descriptor:{generation:'11'});
+   };
+   const result=await readRuntimeJson(gcp,{sourceSha:SHA},'data/run-status.json');
+   assert.equal(result.payload.run_id,null);
+   assert.equal(result.payload.status,'unavailable');
+   assert.match(result.payload.limitations[0],descriptor.purpose==='UNKNOWN'?/authoritative run/:/during maintenance/);
+  }
+ }finally{globalThis.fetch=old;}
+});

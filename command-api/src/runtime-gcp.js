@@ -259,7 +259,7 @@ export async function readRuntimeJson(env, runtime, path) {
       return {sha:'0',payload:{...queuedRunStatus({run_id:null}),status:'idle',
         limitations:['No authoritative Retrieve marker is available.']}};
     }
-    if (lock && descriptor?.maintenance === true) {
+    if (lock && (descriptor?.maintenance === true || descriptor?.purpose === 'DEV_DB_PURGE' || (typeof descriptor?.purpose === 'string' && /^GOV85_RELEASE_[0-9]+(?:_[A-Z0-9]+)*$/.test(descriptor.purpose)))) {
       return {sha:lock.sha,payload:{...queuedRunStatus({run_id:null}),status:'unavailable',
         limitations:['Retrieve status is unavailable during maintenance.']}};
     }

@@ -106,3 +106,32 @@ test('659 model guard accepts only certified temporal interval and retains live 
  assert.match(sql,/bs.valid_until IS NULL OR \$2<bs.valid_until/);
  assert.equal(params[1],anchor);
 });
+
+test('#659 global count-only preserves filter scope and skips page hydration',()=>{
+ const input={sort:'fit',limit:20,result_view:'jobs',q:'example'};
+ const normal=normalizeGlobalQuery(input);
+ const count=normalizeGlobalQuery({...input,count_only:'true',as_of:anchor.toISOString(),count_basis:digest});
+ assert.equal(count.count_only,true);
+ assert.equal(count.filter_hash,normal.filter_hash);
+ assert.throws(()=>normalizeGlobalQuery({...input,count_only:'true',cursor:encodeGlobalCursor(cursor())}),/cannot use a cursor/);
+ const sql=buildGlobalListingQuery(id,basis,count,anchor,{modelBuild:id}).sql;
+ assert.match(sql,/LIMIT LEAST\(0,\$\d+::integer\)/);
+ assert.match(sql,/jsonb_to_record\(m.row_data\) AS r\(job_id uuid,title text,company text,location text,/);
+ assert.doesNotMatch(sql,/posting_payload jsonb/);
+ assert.match(sql,/summary AS/);
+ assert.match(sql,/totals AS/);
+});
+
+test('#659 model details are hydrated only after bounded page selection',()=>{
+ const spec=normalizeGlobalQuery({sort:'fit',limit:40,result_view:'jobs',q:'example'});
+ const {sql,params}=buildGlobalListingQuery(id,basis,spec,anchor,{modelBuild:id});
+ const population=sql.slice(sql.indexOf('input_population AS MATERIALIZED ('),sql.indexOf('), population AS ('));
+ assert.match(population,/m\.row_data/);
+ assert.doesNotMatch(population,/posting_payload jsonb/);
+ assert.match(population,/r\.job_id=m\.job_id/);
+ const hydration=sql.indexOf('jsonb_to_record(page.row_data)');
+ assert.ok(hydration>sql.indexOf('LIMIT $'));
+ assert.match(sql,/to_jsonb\(page\)-'row_data'/);
+ assert.match(sql,/posting_payload jsonb/);
+ assert.equal(params.at(-2),41);
+});

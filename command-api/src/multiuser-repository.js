@@ -2079,11 +2079,12 @@ const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const stale=()=>error('STALE_CURSOR: restart pagination');
 
 export function normalizeGlobalQuery(input={}) {
-  const spec=normalizeJobSearchQuery({...input,cursor:null,count_only:false});
+  const spec=normalizeJobSearchQuery({...input,cursor:null});
+  if(spec.count_only&&input.cursor)throw error('Count-only requests cannot use a cursor');
   const sort=String(input.sort||'publication'),dir=String(input.dir||'desc');
   if(!Object.hasOwn(SORTS,sort)||!['asc','desc'].includes(dir))throw error('Invalid global sort');
   if(![20,30,40].includes(spec.limit))throw error('Invalid page size');
-  const scope={...spec};delete scope.cursor;delete scope.limit;delete scope.prefetch;delete scope.as_of;
+  const scope={...spec};delete scope.cursor;delete scope.limit;delete scope.prefetch;delete scope.as_of;scope.count_only=false;scope.count_basis='';
   for(const k of ['role_family','role_subfamily','work_mode','contract_type'])scope[k]=[...new Set(scope[k])].sort();
   return {...spec,sort,dir,filter_hash:hash(scope),cursor:decodeGlobalCursor(input.cursor)};
 }
@@ -2182,24 +2183,15 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
     eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
-   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.country_codes,r.work_mode,r.role_family,r.role_subfamily,
-    r.seniority,r.contract_type,r.remote_scope,r.job_version,r.classification_status,r.classification_confidence,
-    r.classification_version,r.lifecycle_status,r.payload,r.last_seen_at,r.posting_id,r.source_name,
-    r.canonical_url,r.posted_at,r.posting_last_seen_at,r.repost_of_posting_id,r.posting_payload,r.effective_posted_at,
-    m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
-    m.score,m.eligibility_state,m.eligibility_reason_code,r.eligible,r.pros,r.risks,r.exclusion_reason,r.fit_matrix,
-    m.sort_title,m.display_country,m.display_work_mode,m.display_contract_type,m.b2b,m.publication_at,
-    r.publication_precision,m.retrieve_at,m.is_repost,m.is_remote,r.evaluated_at,
+   WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.role_family,r.role_subfamily,
+    r.job_version,m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    m.score,m.eligibility_state,m.eligibility_reason_code,m.sort_title,m.display_country,m.display_work_mode,
+    m.display_contract_type,m.b2b,m.publication_at,m.retrieve_at,m.is_repost,m.is_remote,
     r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
-    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version
+    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version${spec.count_only?'':',m.row_data'}
    FROM profile_job_read_model m
-   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(
-    job_id uuid,title text,company text,location text,country_codes text[],work_mode text,role_family text,role_subfamily text[],
-    seniority text,contract_type text,remote_scope text,job_version integer,classification_status text,classification_confidence numeric,
-    classification_version text,lifecycle_status text,payload jsonb,last_seen_at timestamptz,posting_id uuid,source_name text,
-    canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,posting_payload jsonb,
-    effective_posted_at timestamptz,eligible boolean,pros jsonb,risks jsonb,exclusion_reason text,fit_matrix jsonb,
-    publication_precision text,evaluated_at timestamptz)
+   CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(job_id uuid,title text,company text,location text,
+    role_family text,role_subfamily text[],job_version integer,fit_matrix jsonb)
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=m.job_id
    WHERE m.tenant_id=$1 AND m.search_profile_id=$3 AND m.build_id=${modelParam}::uuid
     AND r.job_id=m.job_id AND EXISTS(SELECT 1 FROM basis_guard)`}
@@ -2227,14 +2219,14 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
     count(*) FILTER(WHERE is_repost)::integer AS repost,
     count(*) FILTER(WHERE ${new24})::integer AS new24h FROM matched
   ), page AS (
-   SELECT job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
+   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':modelParam!==null?`job_id,title,company,location,role_family,role_subfamily,job_version,input_digest,archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,retrieve_at,is_repost,is_remote,current_evaluation,row_data`:`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
     seniority,contract_type,remote_scope,job_version,classification_status,classification_confidence,
     classification_version,lifecycle_status,payload,last_seen_at,posting_id,source_name,
     canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,posting_payload,
     effective_posted_at,input_digest,archived_at,review_required_at,score,eligibility_state,
     eligibility_reason_code,eligible,pros,risks,exclusion_reason,fit_matrix,sort_title,
     display_country,display_work_mode,display_contract_type,b2b,publication_at,publication_precision,
-    retrieve_at,is_repost,is_remote,evaluated_at,current_evaluation,
+    retrieve_at,is_repost,is_remote,evaluated_at,current_evaluation`},
     CASE WHEN summary.pending=0 THEN ${sortExpr}::text ELSE publication_at::text END AS cursor_value
    FROM matched CROSS JOIN summary
    WHERE (${cursorWatermark}::text IS NULL OR summary.watermark=${cursorWatermark}::text)
@@ -2244,20 +2236,20 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
       AND ${keyset('publication_at','timestamptz','<',provisionalValue)}))
    ORDER BY CASE WHEN summary.pending=0 THEN ${sortExpr} END ${direction} NULLS LAST,
     CASE WHEN summary.pending>0 THEN publication_at END DESC NULLS LAST,job_id ASC
-   LIMIT ${limit}::integer
+   LIMIT ${spec.count_only?`LEAST(0,${limit}::integer)`:limit+'::integer'}
   )
   SELECT EXISTS(SELECT 1 FROM basis_guard) AS basis_ok,summary.pending,summary.watermark,
-   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY
+   to_jsonb(totals) AS totals,COALESCE((SELECT jsonb_agg(${modelParam!==null&&!spec.count_only?`(to_jsonb(page)-'row_data') || to_jsonb(details)`:'to_jsonb(page)'} ORDER BY
     CASE WHEN summary.pending=0 THEN page.${sortExpr} END ${direction} NULLS LAST,
-    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page),'[]'::jsonb) AS page
+    CASE WHEN summary.pending>0 THEN page.publication_at END DESC NULLS LAST,page.job_id ASC) FROM page${modelParam!==null&&!spec.count_only?` CROSS JOIN LATERAL jsonb_to_record(page.row_data) AS details(country_codes text[],work_mode text,seniority text,contract_type text,remote_scope text,classification_status text,classification_confidence numeric,classification_version text,lifecycle_status text,payload jsonb,last_seen_at timestamptz,posting_id uuid,source_name text,canonical_url text,posted_at timestamptz,posting_last_seen_at timestamptz,repost_of_posting_id uuid,posting_payload jsonb,effective_posted_at timestamptz,eligible boolean,pros jsonb,risks jsonb,exclusion_reason text,fit_matrix jsonb,publication_precision text,evaluated_at timestamptz)`:' '}),'[]'::jsonb) AS page
   FROM summary CROSS JOIN totals`};
 }
 
 export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=process.env,
  {db=getPool(env),now=new Date()}={}){
   const spec=normalizeGlobalQuery(query);
-  const anchor=spec.cursor?new Date(spec.cursor.as_of):new Date(now);
-  if(anchor>new Date(now))throw stale();
+  const anchor=spec.cursor?new Date(spec.cursor.as_of):spec.count_only&&spec.as_of?new Date(spec.as_of):new Date(now);
+  if(!Number.isFinite(anchor.getTime())||anchor>new Date(now))throw stale();
   return withTenantTransaction(authContext,async tx=>{
     const basis=await readEvaluationBasisTx(tx,nomenclatures);
     // Bind continuation to tenant, active profile, effective policy and threshold.
@@ -2291,7 +2283,9 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
     if(!Number.isSafeInteger(pending)||pending<0||!HEX.test(snapshot.watermark)||!Array.isArray(snapshot.page))throw error('Global listing unavailable',503);
     const status=pending===0?'GLOBAL':'PROVISIONAL';
     if(spec.cursor&&(spec.cursor.watermark!==snapshot.watermark||spec.cursor.order_status!==status))throw stale();
-    const rows=snapshot.page.slice(0,spec.limit);
+    const countBasis=hash([tx.tenantId,basis.search_profile_id,basis.profile_version,basis.preference_digest,spec.filter_hash,anchor.toISOString(),snapshot.watermark]);
+    if(spec.count_only&&(pending!==0||spec.count_basis&&spec.count_basis!==countBasis))throw stale();
+    const rows=spec.count_only?[]:snapshot.page.slice(0,spec.limit);
     const jobs=rows.map(row=>materializeCachedJob(row,{
       eligible:row.eligible,eligibilityState:row.eligibility_state,eligibilityReasonCode:row.eligibility_reason_code,
       score:row.score,fitMatrix:row.fit_matrix,pros:row.pros,risks:row.risks,exclusionReason:row.exclusion_reason,
@@ -2308,7 +2302,8 @@ export async function listGlobalProfileJobs(authContext,nomenclatures,query,env=
       order_status:status,count_status:pending===0?'EXACT':'INCOMPLETE',pending,next_cursor,
       totals:pending===0?{all:Number(t.all_count),high:Number(t.high),b2b:Number(t.b2b),
         remote:Number(t.remote),repost:Number(t.repost),new24h:Number(t.new24h)}:null,
-      results:jobs.length,jobs};
+      count_only:spec.count_only,count_basis:pending===0?countBasis:null,
+      results:spec.count_only?Number(t.all_count):jobs.length,jobs};
   },{env,db});
 }
 
@@ -2651,3 +2646,56 @@ export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}=
  next:r.rows.length>limit?{build:String(b.build_id),generation:String(b.source_generation),anchor:p659_iso(b.anchor),job_id:String(last.job_id),score:last.score===null?null:Number(last.score)}:null};
 }
 
+
+/** Read-only independent recomputation against the certified shared inputs.
+ * No legacy writes, pointer changes, or Retrieve. Only aggregate evidence leaves
+ * the authenticated tenant transaction. A mismatch fails certification.
+ */
+export async function verifyPublishedModelEvaluationTx(tx,nomenclatures){
+ const basis=await readEvaluationBasisTx(tx,nomenclatures);
+ const state=p659_one(await tx.query(`SELECT b.* FROM profile_job_model_pointer p
+ JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
+ WHERE p.tenant_id=$1 AND p.search_profile_id=$2 AND b.complete`,[tx.tenantId,basis.search_profile_id]));
+ p659_checkBasis(state,basis);
+ const profile=basis.search_profile_id,build=String(state.build_id),generation=String(state.source_generation),anchor=new Date(state.anchor);
+ await p659_currentShared(tx,generation,anchor);
+ const expected=await p659_proveModel(tx,basis,profile,build,generation,anchor);
+ const {readPreparedEvaluationBatch}=await import('./prepared-evaluation.js');
+ const canonical=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+ let after=null,checked=0;
+ for(;;){
+   const rows=await readPreparedEvaluationBatch(tx,{sourceGeneration:generation,anchor,preferenceDigest:basis.preference_digest,after,limit:250});
+   if(!rows.length)break;
+   const ids=rows.map(row=>String(row.job_id));
+   const models=(await tx.query(`SELECT job_id,input_digest,score,eligibility_state,eligibility_reason_code,row_data FROM profile_job_read_model
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND job_id=ANY($4::uuid[])`,[...p659_scope(tx,profile,build),ids])).rows;
+   const byId=new Map(models.map(m=>[String(m.job_id),m]));
+   if(models.length!==rows.length||byId.size!==rows.length)p659_fail('Independent model coverage mismatch');
+   for(const row of rows){
+     const m=byId.get(String(row.job_id));
+     const evaluation=evaluateSharedJob(row,basis.preferences,nomenclatures,anchor);
+     const projection=evaluationProjection(row,evaluation);
+     if(!m||m.input_digest!==row.input_digest||
+       (m.score===null?null:Number(m.score))!==evaluation.score||
+       m.eligibility_state!==evaluation.eligibilityState||
+       m.eligibility_reason_code!==evaluation.eligibilityReasonCode||
+       canonical(m.row_data?.fit_matrix)!==canonical(projection.fit_matrix)||
+       m.row_data?.eligible!==evaluation.eligible||
+       canonical(m.row_data?.pros)!==canonical(evaluation.pros)||
+       canonical(m.row_data?.risks)!==canonical(evaluation.risks)||
+       m.row_data?.exclusion_reason!==evaluation.exclusionReason)p659_fail('Independent model evaluation mismatch');
+     checked++;
+   }
+   after=ids.at(-1);
+   if(checked>expected)p659_fail('Independent model cardinality mismatch');
+   if(rows.length<250)break;
+ }
+ if(checked!==expected)p659_fail('Independent model cardinality mismatch');
+ await p659_currentShared(tx,generation,anchor);
+ const currentBasis=await readEvaluationBasisTx(tx,nomenclatures);
+ p659_checkBasis(state,currentBasis);
+ if(currentBasis.search_profile_id!==profile)p659_fail('Independent model profile changed');
+ const pointer=p659_one(await tx.query('SELECT build_id FROM profile_job_model_pointer WHERE tenant_id=$1 AND search_profile_id=$2',[tx.tenantId,profile]));
+ if(String(pointer.build_id)!==build)p659_fail('Independent model pointer changed');
+ return {status:'PASS',method:'INDEPENDENT_RECOMPUTATION',legacy_parity:'NOT_ASSERTED',checked,generation};
+}
