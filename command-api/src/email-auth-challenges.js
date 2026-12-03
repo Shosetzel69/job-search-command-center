@@ -44,3 +44,11 @@ export async function consumeEmailChallenge(email,purpose,code,env=process.env,{
     return valid;
   },{env,db});
 }
+
+ // Bounded expiry housekeeping: only expired challenges and obsolete rate windows.
+ // Never remove active challenges or current rate-limit buckets.
+ export async function pruneExpiredEmailAuth(env=process.env,{db=getPool(env),now=new Date()}={}){
+   const cutoff=new Date(now.getTime()-24*3600000);
+   await db.query('DELETE FROM email_auth_challenge WHERE challenge_id IN (SELECT challenge_id FROM email_auth_challenge WHERE expires_at<$1 ORDER BY expires_at LIMIT 200)',[cutoff]);
+   await db.query('DELETE FROM email_auth_rate_limit WHERE (bucket_key,window_start) IN (SELECT bucket_key,window_start FROM email_auth_rate_limit WHERE window_start<$1 ORDER BY window_start LIMIT 200)',[cutoff]);
+ }
