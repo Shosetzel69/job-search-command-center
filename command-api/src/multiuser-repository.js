@@ -2646,3 +2646,56 @@ export async function readModelFitPageTx(tx,nomenclatures,{limit=20,after=null}=
  next:r.rows.length>limit?{build:String(b.build_id),generation:String(b.source_generation),anchor:p659_iso(b.anchor),job_id:String(last.job_id),score:last.score===null?null:Number(last.score)}:null};
 }
 
+
+/** Read-only independent recomputation against the certified shared inputs.
+ * No legacy writes, pointer changes, or Retrieve. Only aggregate evidence leaves
+ * the authenticated tenant transaction. A mismatch fails certification.
+ */
+export async function verifyPublishedModelEvaluationTx(tx,nomenclatures){
+ const basis=await readEvaluationBasisTx(tx,nomenclatures);
+ const state=p659_one(await tx.query(`SELECT b.* FROM profile_job_model_pointer p
+ JOIN profile_job_model_build b ON b.tenant_id=p.tenant_id AND b.search_profile_id=p.search_profile_id AND b.build_id=p.build_id
+ WHERE p.tenant_id=$1 AND p.search_profile_id=$2 AND b.complete`,[tx.tenantId,basis.search_profile_id]));
+ p659_checkBasis(state,basis);
+ const profile=basis.search_profile_id,build=String(state.build_id),generation=String(state.source_generation),anchor=new Date(state.anchor);
+ await p659_currentShared(tx,generation,anchor);
+ const expected=await p659_proveModel(tx,basis,profile,build,generation,anchor);
+ const {readPreparedEvaluationBatch}=await import('./prepared-evaluation.js');
+ const canonical=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+ let after=null,checked=0;
+ for(;;){
+   const rows=await readPreparedEvaluationBatch(tx,{sourceGeneration:generation,anchor,preferenceDigest:basis.preference_digest,after,limit:250});
+   if(!rows.length)break;
+   const ids=rows.map(row=>String(row.job_id));
+   const models=(await tx.query(`SELECT job_id,input_digest,score,eligibility_state,eligibility_reason_code,row_data FROM profile_job_read_model
+ WHERE tenant_id=$1 AND search_profile_id=$2 AND build_id=$3 AND job_id=ANY($4::uuid[])`,[...p659_scope(tx,profile,build),ids])).rows;
+   const byId=new Map(models.map(m=>[String(m.job_id),m]));
+   if(models.length!==rows.length||byId.size!==rows.length)p659_fail('Independent model coverage mismatch');
+   for(const row of rows){
+     const m=byId.get(String(row.job_id));
+     const evaluation=evaluateSharedJob(row,basis.preferences,nomenclatures,anchor);
+     const projection=evaluationProjection(row,evaluation);
+     if(!m||m.input_digest!==row.input_digest||
+       (m.score===null?null:Number(m.score))!==evaluation.score||
+       m.eligibility_state!==evaluation.eligibilityState||
+       m.eligibility_reason_code!==evaluation.eligibilityReasonCode||
+       canonical(m.row_data?.fit_matrix)!==canonical(projection.fit_matrix)||
+       m.row_data?.eligible!==evaluation.eligible||
+       canonical(m.row_data?.pros)!==canonical(evaluation.pros)||
+       canonical(m.row_data?.risks)!==canonical(evaluation.risks)||
+       m.row_data?.exclusion_reason!==evaluation.exclusionReason)p659_fail('Independent model evaluation mismatch');
+     checked++;
+   }
+   after=ids.at(-1);
+   if(checked>expected)p659_fail('Independent model cardinality mismatch');
+   if(rows.length<250)break;
+ }
+ if(checked!==expected)p659_fail('Independent model cardinality mismatch');
+ await p659_currentShared(tx,generation,anchor);
+ const currentBasis=await readEvaluationBasisTx(tx,nomenclatures);
+ p659_checkBasis(state,currentBasis);
+ if(currentBasis.search_profile_id!==profile)p659_fail('Independent model profile changed');
+ const pointer=p659_one(await tx.query('SELECT build_id FROM profile_job_model_pointer WHERE tenant_id=$1 AND search_profile_id=$2',[tx.tenantId,profile]));
+ if(String(pointer.build_id)!==build)p659_fail('Independent model pointer changed');
+ return {status:'PASS',method:'INDEPENDENT_RECOMPUTATION',legacy_parity:'NOT_ASSERTED',checked,generation};
+}
