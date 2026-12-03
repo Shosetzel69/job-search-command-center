@@ -245,16 +245,16 @@ function Header({view,running,onRun,refreshDisabled=false,metrics}) {
 }
 
 
-function RunProgressPanel({status}) {
+function RunProgressPanel({status}) {const t=useText();
   if(!status)return null;
   const progress=runProgressModel(status);
-  if(status?.status==='maintenance')return <section className="rounded-2xl border border-amber-200 bg-white p-4 text-sm text-slate-700" role="status">Mentenanta in curs. Actualizarea joburilor este temporar indisponibila.</section>;
-  if(status?.status==='unavailable')return <section className="rounded-2xl border border-amber-200 bg-white p-4 text-sm text-slate-700" role="status">Starea actualizarii nu este confirmata. Reincarca datele pentru verificare.</section>;
+  if(status?.status==='maintenance')return <section className="rounded-2xl border border-amber-200 bg-white p-4 text-sm text-slate-700" role="status">{t('maintenance')}</section>;
+  if(status?.status==='unavailable')return <section className="rounded-2xl border border-amber-200 bg-white p-4 text-sm text-slate-700" role="status">{t('unconfirmedRefresh')}</section>;
   if(!progress.active&&!progress.terminal)return null;
-  const title=progress.active?'Actualizare joburi in curs':status?.status==='completed'?'Ultima actualizare finalizata':status?.status==='completed_with_errors'?'Ultima actualizare cu erori':'Ultima actualizare esuata';
-  return <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Progres actualizare surse">
+  const title=t(progress.active?'refreshActive':status?.status==='completed'?'refreshComplete':status?.status==='completed_with_errors'?'refreshWithErrors':'refreshFailed');
+  return <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={t('sourceProgress')}>
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="text-sm font-semibold text-slate-900">{title}</div><div className="mt-1 text-xs text-slate-500">{progress.active&&progress.total===0?'Se pregateste rularea...':<>{progress.processed} din {progress.total} surse planificate procesate</>}</div></div>
+      <div><div className="text-sm font-semibold text-slate-900">{title}</div><div className="mt-1 text-xs text-slate-500">{progress.active&&progress.total===0?t('preparingRun'):<>{progress.processed} {t('of')} {progress.total} {t('sourcesProcessed')}</>}</div></div>
       <div className="text-2xl font-bold tabular-nums text-slate-950">{progress.percent}%</div>
     </div>
     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600 transition-[width] duration-500" style={{width:`${progress.percent}%`}}/></div>
@@ -466,22 +466,22 @@ function ChipsSelector({label,values,onChange,options,placeholder}){const availa
 function RegionSelector({label,values,onChange}){return<div><div className="text-sm text-slate-700">{label}</div><div className="mt-2 flex flex-wrap gap-2">{REGION_OPTIONS.map(region=><button type="button" key={region} onClick={()=>onChange(values.includes(region)?values.filter(x=>x!==region):[...values,region])} className={cx('rounded-full border px-3 py-1.5 text-xs font-semibold',values.includes(region)?'border-blue-200 bg-blue-50 text-blue-700':'border-slate-200 bg-white text-slate-600')}>{region==='ASIA'?'Asia':region}</button>)}</div></div>;}
 function ContractTypeSelector({values,onChange}){return<div><div className="text-sm text-slate-700">Tip contract</div><div className="mt-2 grid gap-2 sm:grid-cols-2">{CONTRACT_TYPE_OPTIONS.map(([code,label])=><CheckRow key={code} checked={values.includes(code)} onChange={checked=>onChange(checked?[...values,code]:values.filter(value=>value!==code))}>{label}</CheckRow>)}</div></div>;}
 const FIT_LABELS={compensation:'Compensatie',work_mode:'Mod de lucru',contract_type:'Tip contract',industry:'Industrie',career:'Oportunitati de cariera',company:'Companie / mediu'};
-function FitProfileEditor({value,onChange}){
+function FitProfileEditor({value,onChange}){const t=useText();
   const update=(key,patch)=>onChange({...value,[key]:{...value[key],...patch}});
   const total=value?FIT_CRITERIA.reduce((n,key)=>n+(value[key]?.weight||0),0):0;
-  return <CriteriaCard title="FIT profesional" scope="PROFIL" note="Ponderi total 100%. Note 0–5. Date lipsa: 0. Fara configuratie, FIT nu se calculeaza.">
-    {!value?<button type="button" className="rounded-xl border px-3 py-2" onClick={()=>onChange(Object.fromEntries(FIT_CRITERIA.map(key=>[key,{weight:0}])))}>Configureaza FIT</button>:<>
-      {FIT_CRITERIA.map(key=><div key={key} className="rounded-xl border p-3 space-y-2"><label className="flex items-center justify-between gap-2"><span>{FIT_LABELS[key]}</span><input aria-label={'Pondere '+FIT_LABELS[key]} type="range" min="0" max="100" step="5" value={value[key]?.weight??0} onChange={e=>update(key,{weight:Number(e.target.value)})} className="w-32 accent-blue-600"/><output className="w-12 text-right">{value[key]?.weight??0}%</output></label>{(value[key]?.weight??0)%5!==0&&<p className="text-xs text-amber-700">{value[key].weight}% — ajusteaza la multiplu de 5</p>}
-      {key==='compensation'?<p className="text-xs text-slate-500">5 daca suma este specificata; altfel 0.</p>:value[key]?.weight>0&&<FitRatingsEditor ratings={value[key]?.ratings||{}} onChange={ratings=>update(key,{ratings})} criterion={key}/>}</div>)}
-      <p role="status" className={total===100?'text-green-700':'text-red-700'}>Total ponderi: {total}%</p><button type="button" className="rounded border px-3 py-2" onClick={()=>onChange(null)}>Dezactiveaza FIT</button>
+  return <CriteriaCard title={t('professionalFit')} scope="PROFIL" note={t('fitConfigNote')}>
+    {!value?<button type="button" className="rounded-xl border px-3 py-2" onClick={()=>onChange(Object.fromEntries(FIT_CRITERIA.map(key=>[key,{weight:0}])))}>{t('configureFit')}</button>:<>
+      {FIT_CRITERIA.map(key=><div key={key} className="rounded-xl border p-3 space-y-2"><label className="flex items-center justify-between gap-2"><span>{t(({compensation:'compensation',work_mode:'workMode',contract_type:'contract',industry:'industry',career:'career',company:'companyEnvironment'})[key]||'unknown')}</span><input aria-label={t('weight')+' '+t(({compensation:'compensation',work_mode:'workMode',contract_type:'contract',industry:'industry',career:'career',company:'companyEnvironment'})[key]||'unknown')} type="range" min="0" max="100" step="5" value={value[key]?.weight??0} onChange={e=>update(key,{weight:Number(e.target.value)})} className="w-32 accent-blue-600"/><output className="w-12 text-right">{value[key]?.weight??0}%</output></label>{(value[key]?.weight??0)%5!==0&&<p className="text-xs text-amber-700">{value[key].weight}% — {t('multipleFive')}</p>}
+      {key==='compensation'?<p className="text-xs text-slate-500">{t('compensationRule')}</p>:value[key]?.weight>0&&<FitRatingsEditor ratings={value[key]?.ratings||{}} onChange={ratings=>update(key,{ratings})} criterion={key}/>}</div>)}
+      <p role="status" className={total===100?'text-green-700':'text-red-700'}>{t('totalWeights')}: {total}%</p><button type="button" className="rounded border px-3 py-2" onClick={()=>onChange(null)}>{t('disableFit')}</button>
     </>}
   </CriteriaCard>;
 }
-function FitRatingsEditor({ratings,onChange,criterion}){
+function FitRatingsEditor({ratings,onChange,criterion}){const t=useText();
   const [label,setLabel]=useState(''),[grade,setGrade]=useState(5);
   const choices=criterion==='work_mode'?['remote','hybrid','onsite']:criterion==='contract_type'?['permanent','temporary','contract','freelance']:null;
-  return <div className="space-y-2">{Object.entries(ratings).map(([key,score])=><div key={key} className="flex items-center gap-2"><span className="flex-1 break-all">{key}</span><input type="range" min="0" max="5" step="1" aria-label={'Nota '+key} value={score} onChange={e=>onChange({...ratings,[key]:Number(e.target.value)})}/><output>{score}/5</output><button type="button" aria-label={'Elimina '+key} onClick={()=>onChange(Object.fromEntries(Object.entries(ratings).filter(([k])=>k!==key)))}>×</button></div>)}
-  <div className="flex flex-wrap gap-2">{choices?<select aria-label="Preferinta" value={label} onChange={e=>setLabel(e.target.value)}><option value="">Selecteaza</option>{choices.map(x=><option key={x}>{x}</option>)}</select>:<input aria-label="Preferinta" value={label} maxLength={160} placeholder="Valoare exacta din anunt" onChange={e=>setLabel(e.target.value)} className="min-w-0 flex-1 rounded border p-2"/>}<select aria-label="Nota preferintei" value={grade} onChange={e=>setGrade(Number(e.target.value))}>{[0,1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select><button type="button" disabled={!label.trim()} onClick={()=>{onChange({...ratings,[label.normalize('NFKC').trim().toLowerCase()]:grade});setLabel('');}} className="rounded border px-2">Adauga</button></div></div>;
+  return <div className="space-y-2">{Object.entries(ratings).map(([key,score])=><div key={key} className="flex items-center gap-2"><span className="flex-1 break-all">{key}</span><input type="range" min="0" max="5" step="1" aria-label={t('grade')+' '+key} value={score} onChange={e=>onChange({...ratings,[key]:Number(e.target.value)})}/><output>{score}/5</output><button type="button" aria-label={t('remove')+' '+key} onClick={()=>onChange(Object.fromEntries(Object.entries(ratings).filter(([k])=>k!==key)))}>×</button></div>)}
+  <div className="flex flex-wrap gap-2">{choices?<select aria-label={t('preference')} value={label} onChange={e=>setLabel(e.target.value)}><option value="">{t('select')}</option>{choices.map(x=><option key={x}>{x}</option>)}</select>:<input aria-label={t('preference')} value={label} maxLength={160} placeholder={t('exactValue')} onChange={e=>setLabel(e.target.value)} className="min-w-0 flex-1 rounded border p-2"/>}<select aria-label={t('preferenceGrade')} value={grade} onChange={e=>setGrade(Number(e.target.value))}>{[0,1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select><button type="button" disabled={!label.trim()} onClick={()=>{onChange({...ratings,[label.normalize('NFKC').trim().toLowerCase()]:grade});setLabel('');}} className="rounded border px-2">{t('add')}</button></div></div>;
 }
 function FitMatrix({matrix,fit}){const t=useText();
   const [expanded,setExpanded]=useState(false);
@@ -508,11 +508,11 @@ function CriteriaPage({draft,setDraft,saved,onSave,onReset,saving}){const t=useT
   const invalidRetrieve=conflict||missingTarget||missingRole||tooManyRoleFamilies;
   return <div className="space-y-5">
     <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-      <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-base font-bold text-slate-900">Criterii Retrieve</h2><ScopeBadge scope="RETRIEVE"/></div>
-      <p className="mt-1 text-sm text-slate-600">Aceste criterii definesc urmatorul Retrieve bounded, fara a ascunde joburi deja colectate. Modul de lucru, contractul si compania se configureaza in FIT. Salvarea singura nu porneste Retrieve.</p>
+      <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-base font-bold text-slate-900">{t("retrieveCriteria")}</h2><ScopeBadge scope="RETRIEVE"/></div>
+      <p className="mt-1 text-sm text-slate-600">{t("retrieveCriteriaNote")}</p>
     </section>
     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-      <CriteriaCard title="Jobs Families" scope="RETRIEVE" note="Selecteaza familia de joburi si subfamiliile care definesc scope-ul de cautare.">
+      <CriteriaCard title={t("jobFamilies")} scope="RETRIEVE" note={t("jobFamiliesNote")}>
         {ROLE_FAMILIES.map(family=>{
           const familySelected=draft.roleFamilies.includes(family.code);
           const selectedSubs=new Set(draft.roleSubfamilies);
@@ -525,7 +525,7 @@ function CriteriaPage({draft,setDraft,saved,onSave,onReset,saving}){const t=useT
             <CheckRow checked={familySelected} onChange={toggleFamily}><span className="font-semibold text-slate-800">{family.label}</span></CheckRow>
             {familySelected&&<div className="ml-7 mt-2 space-y-2 border-l border-slate-200 pl-3">
               {family.subfamilies.map(sub=><CheckRow key={sub.code} checked={selectedSubs.has(sub.code)} onChange={checked=>toggleSubfamily(sub.code,checked)}>{sub.label}</CheckRow>)}
-              {!family.subfamilies.some(sub=>selectedSubs.has(sub.code))&&<div className="text-xs text-red-600">Selecteaza cel putin o subfamilie.</div>}
+              {!family.subfamilies.some(sub=>selectedSubs.has(sub.code))&&<div className="text-xs text-red-600">{t('selectSubfamily')}</div>}
             </div>}
           </div>;
         })}
@@ -533,39 +533,38 @@ function CriteriaPage({draft,setDraft,saved,onSave,onReset,saving}){const t=useT
         {!missingRole&&draft.roleFamilies.length>=2&&<div className="text-xs text-slate-500">Poti selecta maximum doua familii majore pentru un Retrieve USER.</div>}
         {tooManyRoleFamilies&&<div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Pastreaza maximum doua familii pentru Retrieve.</div>}
       </CriteriaCard>
-      <CriteriaCard title="Tara / regiune" scope="RETRIEVE">
-        <RegionSelector label="Regiuni incluse" values={draft.targetRegions} onChange={v=>update('targetRegions',v)}/>
-        <ChipsSelector label="Tari incluse" values={draft.targetCountries} onChange={v=>update('targetCountries',v)} options={COUNTRY_OPTIONS} placeholder="Adauga o tara"/>
-        {missingTarget&&<div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Selecteaza cel putin o tara sau regiune tinta.</div>}
-        {conflict&&<div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">Exista conflict intre includeri si excluderi.</div>}
+      <CriteriaCard title={t('countryRegion')} scope="RETRIEVE">
+        <RegionSelector label={t('includedRegions')} values={draft.targetRegions} onChange={v=>update('targetRegions',v)}/>
+        <ChipsSelector label={t('includedCountries')} values={draft.targetCountries} onChange={v=>update('targetCountries',v)} options={COUNTRY_OPTIONS} placeholder={t('addCountry')}/>
+        {missingTarget&&<div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{t('targetRequired')}</div>}
+        {conflict&&<div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{t('geographyConflict')}</div>}
       </CriteriaCard>
-      <CriteriaCard title="Vechime si repostari" scope="RETRIEVE">
-        <label className="block text-sm text-slate-700">Vechime maxima la Retrieve<select value={draft.freshness} onChange={e=>update('freshness',Number(e.target.value))} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3"><option value={24}>24 ore</option><option value={36}>36 ore</option><option value={48}>48 ore</option><option value={120}>5 zile</option><option value={720}>30 zile</option></select></label>
-        <CheckRow checked={draft.keepReposts} onChange={v=>update('keepReposts',v)}>Pastreaza repostarile</CheckRow>
+      <CriteriaCard title={t('ageReposts')} scope="RETRIEVE">
+        <label className="block text-sm text-slate-700">{t("maxAge")}<select value={draft.freshness} onChange={e=>update('freshness',Number(e.target.value))} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3"><option value={24}>24 ore</option><option value={36}>36 ore</option><option value={48}>48 ore</option><option value={120}>5 zile</option><option value={720}>30 zile</option></select></label>
+        <CheckRow checked={draft.keepReposts} onChange={v=>update('keepReposts',v)}>{t('keepReposts')}</CheckRow>
       </CriteriaCard>
-      <CriteriaCard title="Excluderi" scope="RETRIEVE">
-        <select defaultValue="" onChange={e=>{addExclusion(e.target.value);e.target.value='';}} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="">Adauga excludere</option>{EXCLUSION_SUGGESTIONS.map(x=><option key={x}>{x}</option>)}</select>
+      <CriteriaCard title={t('exclusions')} scope="RETRIEVE">
+        <select defaultValue="" onChange={e=>{addExclusion(e.target.value);e.target.value='';}} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"><option value="">{t('addExclusion')}</option>{EXCLUSION_SUGGESTIONS.map(x=><option key={x}>{x}</option>)}</select>
         <div className="flex flex-wrap gap-2">{draft.exclusions.map(x=><button key={x} onClick={()=>removeExclusion(x)} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">{x} ×</button>)}</div>
-        <RegionSelector label="Regiuni excluse" values={draft.excludedRegions} onChange={v=>update('excludedRegions',v)}/>
-        <ChipsSelector label="Tari excluse" values={draft.excludedCountries} onChange={v=>update('excludedCountries',v)} options={COUNTRY_OPTIONS} placeholder="Adauga tara exclusa"/>
+        <RegionSelector label={t('excludedRegions')} values={draft.excludedRegions} onChange={v=>update('excludedRegions',v)}/>
+        <ChipsSelector label={t('excludedCountries')} values={draft.excludedCountries} onChange={v=>update('excludedCountries',v)} options={COUNTRY_OPTIONS} placeholder={t('addExcludedCountry')}/>
       </CriteriaCard>
     </div>
     <FitProfileEditor value={draft.fitConfig} onChange={v=>update('fitConfig',v)}/>
-    {invalidFit&&<p role="alert" className="text-red-700">Completeaza ponderile si preferintele FIT sau dezactiveaza FIT.</p>}
+    {invalidFit&&<p role="alert" className="text-red-700">{t('invalidFit')}</p>}
     <section className="rounded-2xl border border-violet-200 bg-violet-50 p-4">
-      <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-base font-bold text-slate-900">Preferinte de afisare</h2><ScopeBadge scope="GUI"/></div>
-      <p className="mt-1 text-sm text-slate-600">Nu elimina joburi din dataset si nu apeleaza provideri. Pragul FIT reclasifica instant High FIT / De evaluat in interfata.</p>
-      <div className="mt-4 max-w-sm"><label className="block text-sm text-slate-700">Prag High FIT<input type="number" min="50" max="100" value={draft.fitThreshold} onChange={e=>update('fitThreshold',Number(e.target.value))} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3"/></label></div>
+      <div className="flex flex-wrap items-center gap-2"><h2 className="font-display text-base font-bold text-slate-900">{t('displayPreferences')}</h2><ScopeBadge scope="GUI"/></div>
+      <p className="mt-1 text-sm text-slate-600">{t("displayPreferencesNote")}</p>
+      <div className="mt-4 max-w-sm"><label className="block text-sm text-slate-700">{t("highThreshold")}<input type="number" min="50" max="100" value={draft.fitThreshold} onChange={e=>update('fitThreshold',Number(e.target.value))} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3"/></label></div>
     </section>
     <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
-      <strong className="text-slate-800">Controale scoase din Criterii:</strong> JobsPipe/providerii se administreaza in Administrare. Rate si Disponibilitate imediata nu sunt afisate ca filtre active deoarece motorul curent nu le aplica.
-    </section>
-    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between md:static md:bg-white md:px-5 md:py-4 md:shadow-sm"><span className={cx('text-sm font-medium',dirty?'text-amber-600':'text-slate-500')}>{dirty?'Modificari nesalvate':'Preferinte salvate'}</span><div className="flex gap-2"><button type="button" onClick={onReset} disabled={!dirty||saving} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-50 sm:flex-none">{t('reset')}</button><button onClick={onSave} disabled={!dirty||saving||invalidRetrieve||invalidFit} className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-50 sm:flex-none">{saving?'Se salveaza...':'Salveaza preferintele'}</button></div></div>
+      <strong className="text-slate-800">{t('removedControls')}</strong> {t("removedControlsNote")}</section>
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between md:static md:bg-white md:px-5 md:py-4 md:shadow-sm"><span className={cx('text-sm font-medium',dirty?'text-amber-600':'text-slate-500')}>{t(dirty?'unsaved':'saved')}</span><div className="flex gap-2"><button type="button" onClick={onReset} disabled={!dirty||saving} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-50 sm:flex-none">{t('reset')}</button><button onClick={onSave} disabled={!dirty||saving||invalidRetrieve||invalidFit} className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold disabled:opacity-50 sm:flex-none">{t(saving?'saving':'savePreferences')}</button></div></div>
   </div>;
 }
 
-function OnboardingPanel({onStart}) {
-  return <section className="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm"><div className="max-w-2xl"><span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">Configurare initiala</span><h2 className="mt-3 font-display text-xl font-bold text-slate-950">Defineste Search Profile-ul inainte de prima lista de joburi</h2><p className="mt-2 text-sm leading-6 text-slate-600">JSCC nu porneste automat un Retrieve pentru un profil nou. Alege familia de joburi, geografia, modul de lucru si tipul de contract; apoi sistemul va reutiliza mai intai corpusul partajat existent.</p><button type="button" onClick={onStart} className="mt-5 min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">Configureaza criteriile</button></div></section>;
+function OnboardingPanel({onStart}) {const t=useText();
+  return <section className="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm"><div className="max-w-2xl"><span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">{t('initialSetup')}</span><h2 className="mt-3 font-display text-xl font-bold text-slate-950">{t("defineProfile")}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{t("onboardingNote")}</p><button type="button" onClick={onStart} className="mt-5 min-h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">{t('configureCriteria')}</button></div></section>;
 }
 
 function App(){
