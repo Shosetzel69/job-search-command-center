@@ -125,7 +125,7 @@ function DevPurgePanel({token,running,notify,onPurged}) {
       const result=await api('/admin/db-purge',token,{method:'POST',body:JSON.stringify({confirmation})});
       if(result?.status!=='completed'||result.lock_released!==true)throw new Error('Resetarea nu a fost confirmata.');
       setOpen(false);setConfirmation('');
-      notify('DB Purge DEV finalizat.','success');
+      notify({key:'adminPurgeDone'},'success');
       await onPurged?.();
     }catch(e){notify(e.message,'error');}
     finally{guard.current.finish();setBusy(false);}
@@ -196,9 +196,9 @@ function SourceDialog({ source, categories, saving, onClose, onSave, onCreateCat
   };
 
   return <>
-    <button type="button" aria-label="Inchide dialogul" className="fixed inset-0 z-50 bg-slate-950/30" onClick={onClose} disabled={locked}/>
+    <button type="button" aria-label={t('closeDialog')} className="fixed inset-0 z-50 bg-slate-950/30" onClick={onClose} disabled={locked}/>
     <section role="dialog" aria-modal="true" aria-labelledby="source-dialog-title" className="safe-top safe-bottom fixed inset-0 z-[70] overflow-y-auto bg-white p-4 shadow-2xl md:left-1/2 md:top-1/2 md:inset-auto md:w-[calc(100%-2rem)] md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border md:border-slate-200 md:p-5">
-      <div className="flex items-center justify-between"><h2 id="source-dialog-title" className="font-display text-lg font-bold text-slate-900">{source ? 'Editeaza sursa' : 'Adauga sursa'}</h2><button type="button" onClick={onClose} disabled={locked} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50">×</button></div>
+      <div className="flex items-center justify-between"><h2 id="source-dialog-title" className="font-display text-lg font-bold text-slate-900">{t(source?'adminEditSource':'adminAddSource')}</h2><button type="button" onClick={onClose} disabled={locked} className="grid min-h-11 min-w-11 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50">×</button></div>
       <div className="mt-4 space-y-4">
         <label className="block text-sm text-slate-700">{t('adminName')}<input value={form.name} onChange={event => setForm(value => ({...value,name:event.target.value}))} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3" disabled={locked}/></label>
         <label className="block text-sm text-slate-700">URL<input value={form.url} onChange={event => setForm(value => ({...value,url:event.target.value}))} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3" disabled={locked}/></label>
@@ -216,14 +216,14 @@ function SourceDialog({ source, categories, saving, onClose, onSave, onCreateCat
           >
             <option value="">{t('adminSelectCategory')}</option>
             {ordered.map(category => <option key={category.id} value={category.label}>{category.label}</option>)}
-            <option value="__new__">+ Categorie noua</option>
+            <option value="__new__">+ {t('adminNewCategory')}</option>
           </select>
         </label>
         {submitted && categoryMissing && <div id="source-category-error" role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{t('adminCategoryRequired')}</div>}
         {creatingCategory && <label className="block text-sm text-slate-700">{t('adminNewCategory')}<input value={newCategory} onChange={event => setNewCategory(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3" disabled={locked}/>{newCategory && categoryDuplicate(categories,newCategory) && <span role="alert" className="mt-1 block text-xs text-red-600">{t('adminCategoryExists')}</span>}</label>}
         {!source && <div className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">{t('adminSourceLifecycle')}</div>}
       </div>
-      <div className="mt-6 flex gap-2 md:justify-end"><button type="button" onClick={onClose} disabled={locked} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 disabled:opacity-50 md:flex-none">Renunta</button><button type="button" disabled={locked || !form.name.trim() || !form.url.trim() || newCategoryInvalid} onClick={submit} className="min-h-11 flex-1 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50 md:flex-none">{locked ? 'Se salveaza...' : 'Salveaza'}</button></div>
+      <div className="mt-6 flex gap-2 md:justify-end"><button type="button" onClick={onClose} disabled={locked} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 disabled:opacity-50 md:flex-none">{t('cancel')}</button><button type="button" disabled={locked || !form.name.trim() || !form.url.trim() || newCategoryInvalid} onClick={submit} className="min-h-11 flex-1 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50 md:flex-none">{t(locked?'saving':'save')}</button></div>
     </section>
   </>;
 }
@@ -242,10 +242,10 @@ function Registry({ sources, categories, token, notify, setSources, setCategorie
       const payload = await api('/source-categories', token, { method:'POST', body:JSON.stringify({ label }) });
       const categoriesNext = payload.catalog?.categories || [];
       setCategories(categoriesNext);
-      notify('Categoria a fost creata.','success');
+      notify({key:'adminCategoryCreated'},'success');
       return categoriesNext.find(category => category.label === label) || { label };
     } catch (error) {
-      notify(`Categoria nu a putut fi creata: ${error.message}`,'error');
+      notify({key:'adminCategoryCreateFailed',detail:error.message},'error');
       return null;
     }
   };
@@ -256,19 +256,19 @@ function Registry({ sources, categories, token, notify, setSources, setCategorie
       applyCatalog(payload);
       notify(editing ? 'Sursa a fost actualizata.' : 'Sursa a fost adaugata in fluxul de aprobare.','success');
       setOpen(false); setEditing(null);
-    } catch (error) { notify(`Sursa nu a putut fi salvata: ${error.message}`,'error'); }
+    } catch (error) { notify({key:'adminSourceSaveFailed',detail:error.message},'error'); }
     finally { setSaving(false); }
   };
   const remove = async source => {
     try {
       const payload = await api(`/sources/${encodeURIComponent(source.id)}`, token, { method:'DELETE' });
-      applyCatalog(payload); notify('Sursa a fost eliminata.','success');
-    } catch (error) { notify(`Sursa nu a putut fi eliminata: ${error.message}`,'error'); }
+      applyCatalog(payload); notify({key:'adminSourceRemoved'},'success');
+    } catch (error) { notify({key:'adminSourceRemoveFailed',detail:error.message},'error'); }
     finally { setDeleteTarget(null); }
   };
   return <div className="space-y-4">
     <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row"><input value={query} onChange={event => setQuery(event.target.value)} placeholder={t('adminSearchSource')} className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"/><button onClick={() => { setEditing(null); setOpen(true); }} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">{t('adminAddSource')}</button></div>
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="hidden grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>Sursa</span><span>{t('adminCategory')}</span><span>{t('adminValidation')}</span><span>{t('adminApproval')}</span><span>Actiuni</span></div><div className="divide-y divide-slate-100">{rows.map(source => <div key={source.id} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] md:items-center"><div className="min-w-0"><a href={source.url} target="_blank" rel="noreferrer" className="truncate font-semibold text-slate-800 hover:text-blue-700">{source.name}</a><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400"><span>{source.collectionMethod || 'fara metoda'}</span>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}</div></div><div className="text-xs text-slate-600">{source.category}</div><div><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus)}</Pill></div><div><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus)}</Pill></div><div className="flex gap-2"><button onClick={() => { setEditing(source); setOpen(true); }} className="text-xs font-semibold text-slate-600 hover:text-slate-900">{t('adminEdit')}</button><button onClick={() => setDeleteTarget(source)} className="text-xs font-semibold text-red-600">{t('adminRemove')}</button></div></div>)}</div></div>
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="hidden grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>{t('adminSource')}</span><span>{t('adminCategory')}</span><span>{t('adminValidation')}</span><span>{t('adminApproval')}</span><span>{t('adminActions')}</span></div><div className="divide-y divide-slate-100">{rows.map(source => <div key={source.id} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] md:items-center"><div className="min-w-0"><a href={source.url} target="_blank" rel="noreferrer" className="truncate font-semibold text-slate-800 hover:text-blue-700">{source.name}</a><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400"><span>{source.collectionMethod || 'fara metoda'}</span>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}</div></div><div className="text-xs text-slate-600">{source.category}</div><div><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus)}</Pill></div><div><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus)}</Pill></div><div className="flex gap-2"><button onClick={() => { setEditing(source); setOpen(true); }} className="text-xs font-semibold text-slate-600 hover:text-slate-900">{t('adminEdit')}</button><button onClick={() => setDeleteTarget(source)} className="text-xs font-semibold text-red-600">{t('adminRemove')}</button></div></div>)}</div></div>
     {!rows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{t('adminNoSources')}</div>}
     {open && <SourceDialog source={editing} categories={categories} saving={saving} onClose={() => { setOpen(false); setEditing(null); }} onSave={save} onCreateCategory={createCategory}/>}
     {deleteTarget && <ActionDialog title={t('adminRemoveSource')} description={`Elimini definitiv sursa "${deleteTarget.name}"?`} confirmLabel={t('adminRemove')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
@@ -287,8 +287,8 @@ function Approval({ sources, token, notify, setSources }) {
     try {
       const body = reason ? { action:actionName, reason } : { action:actionName };
       const payload = await api(`/sources/${encodeURIComponent(source.id)}/actions`, token, { method:'POST', body:JSON.stringify(body) });
-      apply(payload); notify(`Actiune aplicata: ${actionName}.`,'success');
-    } catch (error) { notify(`Actiunea nu a putut fi aplicata: ${error.message}`,'error'); }
+      apply(payload); notify({key:'adminActionApplied',detail:actionName+'.'},'success');
+    } catch (error) { notify({key:'adminActionFailed',detail:error.message},'error'); }
   };
   const requestReason = (source, actionName, title) => setReasonDialog({ source, actionName, title, reason:'' });
   return <div className="space-y-3">
@@ -307,8 +307,8 @@ function Approval({ sources, token, notify, setSources }) {
     {!rows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{t('adminEmptyRegistry')}</div>}
     {reasonDialog && <ActionDialog
       title={reasonDialog.title}
-      description="Motivul este optional."
-      fields={[{name:'reason',label:'Motiv (optional)',autoFocus:true}]}
+      description={t('adminReasonNote')}
+      fields={[{name:'reason',label:t('adminReasonOptional'),autoFocus:true}]}
       values={{reason:reasonDialog.reason}}
       onChange={(_,value) => setReasonDialog(current => ({...current,reason:value}))}
       onCancel={() => setReasonDialog(null)}
@@ -328,31 +328,31 @@ function Categories({ categories, sources, token, notify, setCategories, setSour
   const create = async () => {
     const label = newLabel.trim().replace(/\s+/g,' ');
     if (!label || categoryDuplicate(categories,label)) return;
-    try { const payload = await api('/source-categories', token, { method:'POST', body:JSON.stringify({ label }) }); apply(payload); setNewLabel(''); notify('Categoria a fost creata.','success'); }
-    catch (error) { notify(`Categoria nu a putut fi creata: ${error.message}`,'error'); }
+    try { const payload = await api('/source-categories', token, { method:'POST', body:JSON.stringify({ label }) }); apply(payload); setNewLabel(''); notify({key:'adminCategoryCreated'},'success'); }
+    catch (error) { notify({key:'adminCategoryCreateFailed',detail:error.message},'error'); }
   };
   const rename = async category => {
     const label = renameValue.trim().replace(/\s+/g,' ');
     if (!label || label === category.label || categoryDuplicate(categories,label,category.id)) return;
-    try { const payload = await api(`/source-categories/${encodeURIComponent(category.id)}`, token, { method:'PUT', body:JSON.stringify({ label }) }); apply(payload); setSources(current => current.map(source => source.category === category.label ? {...source,category:label} : source)); notify('Categoria a fost redenumita.','success'); }
-    catch (error) { notify(`Categoria nu a putut fi redenumita: ${error.message}`,'error'); }
+    try { const payload = await api(`/source-categories/${encodeURIComponent(category.id)}`, token, { method:'PUT', body:JSON.stringify({ label }) }); apply(payload); setSources(current => current.map(source => source.category === category.label ? {...source,category:label} : source)); notify({key:'adminCategoryRenamed'},'success'); }
+    catch (error) { notify({key:'adminCategoryRenameFailed',detail:error.message},'error'); }
     finally { setRenameTarget(null); setRenameValue(''); }
   };
   const toggle = async category => {
-    try { const payload = await api(`/source-categories/${encodeURIComponent(category.id)}`, token, { method:'PUT', body:JSON.stringify({ active:!category.active }) }); apply(payload); notify('Starea categoriei a fost actualizata.','success'); }
-    catch (error) { notify(`Categoria nu a putut fi actualizata: ${error.message}`,'error'); }
+    try { const payload = await api(`/source-categories/${encodeURIComponent(category.id)}`, token, { method:'PUT', body:JSON.stringify({ active:!category.active }) }); apply(payload); notify({key:'adminCategoryUpdated'},'success'); }
+    catch (error) { notify({key:'adminCategoryUpdateFailed',detail:error.message},'error'); }
   };
   const remove = async category => {
-    try { const payload = await api(`/source-categories/${encodeURIComponent(category.id)}`, token, { method:'DELETE' }); apply(payload); notify('Categoria a fost stearsa.','success'); }
-    catch (error) { notify(`Categoria nu a putut fi stearsa: ${error.message}`,'error'); }
+    try { const payload = await api(`/source-categories/${encodeURIComponent(category.id)}`, token, { method:'DELETE' }); apply(payload); notify({key:'adminCategoryDeleted'},'success'); }
+    catch (error) { notify({key:'adminCategoryDeleteFailed',detail:error.message},'error'); }
     finally { setDeleteTarget(null); }
   };
   const requestDelete = category => {
-    if (sources.some(source => source.category === category.label)) { notify('Muta mai intai sursele din aceasta categorie.','error'); return; }
+    if (sources.some(source => source.category === category.label)) { notify({key:'adminMoveSources'},'error'); return; }
     setDeleteTarget(category);
   };
   return <div className="space-y-4">
-    <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><input value={newLabel} onChange={event => setNewLabel(event.target.value)} placeholder={t('adminNewCategory')} className="h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm"/><button disabled={!newLabel.trim() || categoryDuplicate(categories,newLabel)} onClick={create} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Adauga</button></div>
+    <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><input value={newLabel} onChange={event => setNewLabel(event.target.value)} placeholder={t('adminNewCategory')} className="h-10 flex-1 rounded-xl border border-slate-200 px-3 text-sm"/><button disabled={!newLabel.trim() || categoryDuplicate(categories,newLabel)} onClick={create} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{t('adminAdd')}</button></div>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="divide-y divide-slate-100">{ordered.map(category => <div key={category.id} className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center"><div className="flex-1"><div className="font-semibold text-slate-800">{category.label}</div><div className="text-xs text-slate-400">ID: {category.id} · ordine {category.order} · {sources.filter(source => source.category === category.label).length} surse</div></div><Pill tone={category.active ? 'green' : 'slate'}>{category.active ? 'Activa' : 'Inactiva'}</Pill><button onClick={() => { setRenameTarget(category); setRenameValue(category.label); }} className="text-xs font-semibold text-slate-600">{t('adminRename')}</button><button onClick={() => toggle(category)} className="text-xs font-semibold text-slate-600">{category.active ? 'Dezactiveaza' : 'Activeaza'}</button><button onClick={() => requestDelete(category)} className="text-xs font-semibold text-red-600">{t('adminDelete')}</button></div>)}</div></div>
     {renameTarget && <ActionDialog title={t('adminRenameCategory')} fields={[{name:'label',label:'Nume categorie',autoFocus:true}]} values={{label:renameValue}} onChange={(_,value) => setRenameValue(value)} onCancel={() => { setRenameTarget(null); setRenameValue(''); }} onConfirm={() => rename(renameTarget)} confirmDisabled={!renameValue.trim() || renameValue.trim() === renameTarget.label || categoryDuplicate(categories,renameValue,renameTarget.id)}/>}
     {deleteTarget && <ActionDialog title={t('adminDeleteCategory')} description={`Stergi categoria "${deleteTarget.label}"?`} confirmLabel={t('adminDelete')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
@@ -466,7 +466,7 @@ function Logs({ runs }) {
           </div>
           <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white md:block">
             <div className="grid grid-cols-[minmax(180px,1fr)_180px_80px_minmax(220px,1fr)] gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[10px]">
-              <SortHeader field="source">Sursa</SortHeader><SortHeader field="status">{t('adminStatus')}</SortHeader><SortHeader field="jobs">Joburi</SortHeader><SortHeader field="detail">{t('adminDetail')}</SortHeader>
+              <SortHeader field="source">{t('adminSource')}</SortHeader><SortHeader field="status">{t('adminStatus')}</SortHeader><SortHeader field="jobs">{t('jobs')}</SortHeader><SortHeader field="detail">{t('adminDetail')}</SortHeader>
             </div>
             <div className="divide-y divide-slate-100">{sourceRows.map((item,index) => {
               const detail=sourceResultDetail(item);
@@ -493,7 +493,7 @@ function CoverageAdmin({ token, notify }) {
     setLoading(true);
     api('/admin/coverage', token)
       .then(payload => { if(active)setSnapshot(payload); })
-      .catch(error => { if(active)notify(`Coverage nu a putut fi incarcat: ${error.message}`,'error'); })
+      .catch(error => { if(active)notify({key:'adminCoverageFailed',detail:error.message},'error'); })
       .finally(() => { if(active)setLoading(false); });
     return () => { active=false; };
   }, [token, notify]);
@@ -509,7 +509,7 @@ function CoverageAdmin({ token, notify }) {
         <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-2 text-2xl font-bold text-slate-950">{value}</div></div>
       )}
     </div>
-    <Panel title="Collection Policy" note={t('adminPolicyNote')}>
+    <Panel title={t('adminCollectionPolicy')} note={t('adminPolicyNote')}>
       <div className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
         <div><span className="text-slate-400">Coverage freshness:</span> {policy.collection_freshness_hours ?? '—'}h</div>
       <div><span className="text-slate-400">Posting max age:</span> {policy.posting_max_age_hours ?? 24}h</div>
@@ -520,7 +520,7 @@ function CoverageAdmin({ token, notify }) {
     </Panel>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:grid">
-        <span>Jobs Family</span><span>{t('adminStatus')}</span><span>{t('adminVolume')}</span><span>{t('adminSources')}</span><span>Ultimul usable</span><span>Scope</span>
+        <span>Jobs Family</span><span>{t('adminStatus')}</span><span>{t('adminVolume')}</span><span>{t('adminSources')}</span><span>{t('adminLastUsable')}</span><span>Scope</span>
       </div>
       <div className="divide-y divide-slate-100">
         {scopes.map(item => <div key={item.scope_key} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] lg:items-center">
@@ -558,7 +558,7 @@ function UsersAdmin({ token, notify }) {
     setLoading(true);
     api('/admin/accounts', token)
       .then(payload => { if (active) setAccounts(Array.isArray(payload?.accounts) ? payload.accounts : []); })
-      .catch(error => { if (active) notify(`Lista de utilizatori nu a putut fi incarcata: ${error.message}`,'error'); })
+      .catch(error => { if (active) notify({key:'adminUsersFailed',detail:error.message},'error'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [token, notify]);
@@ -569,9 +569,9 @@ function UsersAdmin({ token, notify }) {
     try {
       await api(`/admin/accounts/${encodeURIComponent(account.user_id)}/${action}`, token, { method:'POST' });
       await reload();
-      notify(account.status === 'ACTIVE' ? 'Contul a fost dezactivat; sesiunile active au fost revocate.' : 'Contul a fost reactivat; este necesara o autentificare noua.','success');
+      notify({key:account.status === 'ACTIVE'?'adminAccountDeactivated':'adminAccountReactivated'},'success');
     } catch (error) {
-      notify(`Starea contului nu a putut fi modificata: ${error.message}`,'error');
+      notify({key:'adminAccountStatusFailed',detail:error.message},'error');
     } finally {
       setBusyUserId(null);
     }
@@ -582,7 +582,7 @@ function UsersAdmin({ token, notify }) {
     try {
       await api(`/admin/accounts/${encodeURIComponent(account.user_id)}`, token, { method:'DELETE' });
       await reload();
-      notify('Contul si datele personale asociate au fost sterse definitiv.','success');
+      notify({key:'adminAccountDeleted'},'success');
     } catch (error) {
       notify(`Contul nu a putut fi sters: ${error.message}`,'error');
     } finally {
@@ -599,7 +599,7 @@ function UsersAdmin({ token, notify }) {
     </div>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:grid">
-        <span>{t('adminUser')}</span><span>Rol</span><span>{t('adminStatus')}</span><span>{t('adminCreated')}</span><span>{t('adminLastLogin')}</span><span>Actiuni</span>
+        <span>{t('adminUser')}</span><span>Rol</span><span>{t('adminStatus')}</span><span>{t('adminCreated')}</span><span>{t('adminLastLogin')}</span><span>{t('adminActions')}</span>
       </div>
       <div className="divide-y divide-slate-100">
         {accounts.map(account => <div key={account.user_id} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] lg:items-center">
