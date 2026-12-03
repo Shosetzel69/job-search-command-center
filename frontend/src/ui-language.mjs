@@ -3,6 +3,21 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ adminSourceUpdated:["Source updated.","Sursa a fost actualizata."],
+ adminSourceAdded:["Source added to the approval workflow.","Sursa a fost adaugata in fluxul de aprobare."],
+ adminRemoveSourcePrompt:["Permanently remove source","Elimini definitiv sursa"],
+ adminDeleteCategoryPrompt:["Delete category","Stergi categoria"],
+ adminCategoryName:["Category name","Nume categorie"],
+ adminAccountDeletePrefix:["Permanently deleting account","Stergerea contului"],
+ adminAccountDeleteSuffix:["is irreversible. Sessions and personal data will be removed; the shared corpus remains intact.","este ireversibila. Sesiunile si datele personale vor fi eliminate; corpusul partajat ramane intact."],
+ adminSchedulerLater:["Scheduler configuration is planned for 2B","Configurarea schedulerului intra in 2B"],
+ adminTrackingActive:["Active tracking","Urmarire activa"],
+ adminLast:["Last","Ultima"],
+ adminInRegistry:["in registry","in registru"],
+ adminWithIssues:["with issues","cu probleme"],
+ adminNoMethod:["No method","fara metoda"],
+ adminEmailUnavailable:["Email unavailable","Email indisponibil"],
+ unknownError:["Unknown error","Eroare necunoscuta"],
  displayFiltersNote:["Display filters do not start collection or call providers.","Filtrele de afisare nu pornesc Retrieve si nu apeleaza provideri."],
  workModeFilterNote:["Work mode: All includes N/A · display only","Mod lucru: Toate include si N/A · doar afisare"],
  loadDataFailed:["Data could not be loaded","Datele nu au putut fi incarcate"],
