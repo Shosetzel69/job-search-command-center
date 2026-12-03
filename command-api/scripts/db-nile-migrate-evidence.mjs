@@ -137,9 +137,20 @@ try {
     await client.query('ROLLBACK');
     console.log('EVALUATION016_NATIVE_TEMPORAL_PROOF=PASS');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
-  // Apply the new migration only on the already admitted disposable CI database.
-  const emailMigration=await migrate({db});
-  if(JSON.stringify(emailMigration.applied)!==JSON.stringify(items.slice(16).map(m=>m.name))||emailMigration.current!==items.at(-1).version)throw Error('EMAIL017_NATIVE_APPLY_MISMATCH');
+  // Certify the same bounded entrypoint used by the DEV release, on disposable CI only.
+  const {prepareOrApplyEmail017}=await import('./db-email-migrate-017.mjs');
+  const emailEnv={...evaluationEnv,EMAIL017_MODE:'inspect'};
+  const before017=await prepareOrApplyEmail017({env:emailEnv,buildIdentity,db,migrations:items});
+  if(before017.before!=='PENDING_017'||before017.applied)throw Error('EMAIL017_NATIVE_INSPECT_MISMATCH');
+  const apply017={...emailEnv,EMAIL017_MODE:'apply',EMAIL017_OWNER_GATE:'APPROVE_EMAIL_DEV_NILE_017_'+source};
+  const applied017=await prepareOrApplyEmail017({env:apply017,buildIdentity,db,migrations:items});
+  if(!applied017.applied||applied017.after!=='ALREADY_APPLIED')throw Error('EMAIL017_NATIVE_APPLY_MISMATCH');
+  const retry017=await prepareOrApplyEmail017({env:apply017,buildIdentity,db,migrations:items});
+  if(retry017.applied||retry017.after!=='ALREADY_APPLIED')throw Error('EMAIL017_NATIVE_RETRY_MISMATCH');
+  console.log('EMAIL017_NATIVE_ENTRYPOINT_INSPECT_APPLY_RETRY=PASS');
+  // Future migrations are executed generically only on this disposable CI instance.
+  const futureMigration=await migrate({db});
+  if(JSON.stringify(futureMigration.applied)!==JSON.stringify(items.slice(17).map(m=>m.name))||futureMigration.current!==items.at(-1).version)throw Error('W025_FUTURE_MIGRATION_MISMATCH');
   for(const name of ['email_password_credential','email_auth_challenge','email_auth_rate_limit']){
     const present=await db.query('SELECT to_regclass($1) IS NOT NULL AS present',['public.'+name]);
     if(present.rows[0]?.present!==true)throw Error('EMAIL017_NATIVE_SCHEMA_MISSING');
