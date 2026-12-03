@@ -8,9 +8,9 @@ const appStart = main.indexOf('\n\nfunction App(){', criteriaStart);
 const criteria = main.slice(criteriaStart, appStart);
 
 test('criteria UI marks Retrieve and GUI boundaries explicitly', () => {
-  assert.match(criteria, /Criterii Retrieve/);
+  assert.match(criteria, /t\("retrieveCriteria"\)/);
   assert.match(criteria, /scope="RETRIEVE"/);
-  assert.match(criteria, /Preferinte de afisare/);
+  assert.match(criteria, /t\('displayPreferences'\)/);
   assert.match(criteria, /scope="GUI"/);
 });
 
