@@ -24,5 +24,5 @@ test('real UI wires checked migrated families to the tested Criteria transition 
   assert.match(src,/checked=\{familySelected\}/);
   assert.match(src,/setDraft\(current=>selectRoleFamily\(current,family,checked\)\)/);
   assert.match(src,/tooManyRoleFamilies=\(draft\.roleFamilies\|\|\[\]\)\.length>2/);
-  assert.match(src,/Pastreaza maximum doua familii pentru Retrieve/);
+  assert.match(src,/t\('keepFamilies'\)/);
 });

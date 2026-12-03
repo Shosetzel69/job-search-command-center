@@ -6,10 +6,10 @@ const main = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
 
 test('ADMIN UI renders real run progress from the canonical model', () => {
   assert.match(main, /RunProgressPanel/);
-  assert.match(main, /Progres actualizare surse/);
+  assert.match(main, /t\('sourceProgress'\)/);
   assert.match(main, /GOOD \{progress\.good\}/);
   assert.match(main, /FAIL \{progress\.failed\}/);
-  assert.match(main, /\{progress\.processed\} din \{progress\.total\} surse planificate procesate/);
+  assert.match(main, /\{progress\.processed\} \{t\('of'\)\} \{progress\.total\} \{t\('sourcesProcessed'\)\}/);
 });
 
 test('ADMIN refresh polls even before the active run pointer becomes visible', () => {

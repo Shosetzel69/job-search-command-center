@@ -99,23 +99,27 @@ test('source geometry aligns with tested xl/2xl breakpoints and real DOM markers
   assert.match(table, /data-testid="job-actions"/);
   assert.match(table, /data-testid="job-card-actions"/);
   assert.match(table, /xl:hidden/); // under 1280 -> card, not zero-width desktop grid
-  for (const action of ['Detalii job', 'Aplica la job', 'Arhiveaza job']) {
-    assert.ok(table.includes(`title="${action}" aria-label="${action}"`));
+  for (const action of ['details', 'archive', 'restore']) {
+    assert.ok(table.includes(`title={t('${action}')} aria-label={t('${action}')}`));
   }
+  assert.ok(table.includes("aria-label={t(job.reviewRequired?'removeReview':'addReview')}"));
+  const drawer=main.slice(main.indexOf('function DetailDrawer('),main.indexOf('function ScopeBadge('));
+  assert.match(drawer,/onClick=\{\(\)=>onApply\?\.\(job\)\}/);
+  assert.match(drawer,/t\('openJob'\)/);
   assert.doesNotMatch(table, /title="Review job"/); // P4: one Details action; review must be explicit workflow
   assert.match(table, /hidden 2xl:inline/); // wide text, intermediate icon-only
 });
 
 test('D515-01/D515-03 use named, expandable and keyboard-operable controls', () => {
   const profile = main.slice(main.indexOf('function ProfileMenu('), main.indexOf('function EnvironmentMarker('));
-  assert.match(profile, /aria-label="Meniu cont" title="Meniu cont"/);
+  assert.match(profile, /aria-label=\{t\('account'\)\} title=\{t\('account'\)\}/);
   assert.match(profile, /aria-haspopup="dialog"/);
   assert.match(profile, /aria-expanded=\{open\}/);
   assert.match(profile, /event\.key==='Escape'/);
   const filters = main.slice(main.indexOf('function Filters('), main.indexOf('function FitBadge('));
   assert.match(filters, /aria-expanded=\{mobileOpen\}/);
   assert.match(filters, /id="jscc-mobile-filters"/);
-  assert.match(filters, /aria-label="Inchide filtrele" title="Inchide filtrele"/);
+  assert.match(filters, /aria-label=\{t\('closeFilters'\)\} title=\{t\('closeFilters'\)\}/);
 });
 
 

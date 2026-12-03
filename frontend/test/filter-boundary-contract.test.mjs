@@ -8,9 +8,9 @@ const appStart = main.indexOf('\n\nfunction App(){', criteriaStart);
 const criteria = main.slice(criteriaStart, appStart);
 
 test('criteria UI marks Retrieve and GUI boundaries explicitly', () => {
-  assert.match(criteria, /Criterii Retrieve/);
+  assert.match(criteria, /t\("retrieveCriteria"\)/);
   assert.match(criteria, /scope="RETRIEVE"/);
-  assert.match(criteria, /Preferinte de afisare/);
+  assert.match(criteria, /t\('displayPreferences'\)/);
   assert.match(criteria, /scope="GUI"/);
 });
 
@@ -29,7 +29,7 @@ test('retrieve validation guards are wired for roles, work modes and contracts',
 
 test('job filters are labelled GUI-only and explain All/N-A semantics', () => {
   assert.match(main, /scope="GUI ONLY"/);
-  assert.match(main, /Mod lucru: Toate include si N\/A/);
+  assert.match(main, /t\('workModeFilterNote'\)/);
 });
 
 

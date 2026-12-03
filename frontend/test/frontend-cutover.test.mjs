@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { translate } from '../src/ui-language.mjs';
+
 const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
 const admin = readFileSync(new URL('../src/admin-shell.jsx', import.meta.url), 'utf8');
 const staticFrontend = readFileSync(new URL('../../command-api/src/static-frontend.js', import.meta.url), 'utf8');
@@ -18,17 +20,18 @@ test('ATC-489-06 frontend uses canonical profile APIs instead of legacy job/run 
 test('profile jobs are bounded and paginated in the UI', () => {
   assert.match(main, /nextCursor/);
   assert.match(main, /loadMoreJobs/);
-  assert.match(main, /Navigare pagini joburi/);
-  assert.match(main, /aria-label="Pagina anterioara"/);
-  assert.match(main, /aria-label="Pagina urmatoare"/);
-  assert.match(main, /rezultate pe pagina/);
+  assert.match(main, /t\('pageNavigation'\)/);
+  for(const key of ['pageNavigation','previous','next','results','onPage']) for(const lang of ['en','ro']) assert.notEqual(translate(lang,key),'—');
+  assert.match(main, /aria-label=\{t\('previous'\)\}/);
+  assert.match(main, /aria-label=\{t\('next'\)\}/);
+  assert.match(main, /t\('results'\).*t\('onPage'\)/);
 });
 
 test('global result filters preserve next/previous pagination on empty matches', () => {
-  assert.match(main, /Filtrele se aplica tuturor rezultatelor/);
-  assert.match(main, /Nicio potrivire pe aceasta pagina/);
-  assert.match(main, /navigate?aza|navigheaza/);
-  assert.ok(main.includes('paginate&&controls("sus")'));
+  assert.match(main, /t\('globalFilters'\)/);
+  assert.match(main, /t\('emptyPage'\)/);
+  assert.match(main, /onClick=\{onNext\}/);
+  assert.ok(main.includes('paginate&&<div className="hidden md:block">{controls("sus")}'));
   assert.ok(main.includes("paginate&&controls('jos')"));
   assert.doesNotMatch(main, /Incarca mai multe/);
 });
@@ -39,13 +42,13 @@ test('N2/N4: stale cursor is announced once and page has one live region', () =>
   assert.equal((table.match(/aria-live="polite"/g)||[]).length,1);
   assert.ok(table.includes("{page}/{totalPages??'?'}"));
   assert.ok(table.includes('value={pageSize}'));
-  assert.equal((main.match(/notify\('Cursorul a expirat; lista a fost reluata de la pagina 1\.'\,'info'\)/g)||[]).length,2);
+  assert.equal((main.match(/notify\(\{key:'noticeCursorRestarted'\},'info'\)/g)||[]).length,2);
   assert.equal((main.match(/const transition=await navigateJobPage\(/g)||[]).length,2);
 });
 
 test('new profiles receive onboarding without forced Retrieve', () => {
   assert.match(main, /OnboardingPanel/);
-  assert.match(main, /nu porneste automat un Retrieve/);
+  assert.match(main, /t\("onboardingNote"\)/);
   assert.match(main, /isSearchProfileConfigured/);
 });
 
@@ -53,10 +56,10 @@ test('Mobile V1 keeps one responsive React product with compact navigation and f
   assert.match(main, /BottomNav/);
   assert.match(main, /md:hidden/);
   assert.match(main, /fixed inset-0 z-\[60\]/);
-  assert.match(main, /Detalii/);
-  assert.match(main, /De analizat/);
-  assert.match(main, /Aplica/);
-  assert.match(main, /Arhiveaza/);
+  assert.match(main, /t\('details'\)/);
+  assert.match(main, /t\('analysis'\)/);
+  assert.match(main, /t\('openJob'\)/);
+  assert.match(main, /t\('archive'\)/);
 });
 
 test('Admin compact logs use cards instead of horizontal scrolling as the primary compact interaction', () => {
