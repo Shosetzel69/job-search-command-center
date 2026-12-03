@@ -4,7 +4,8 @@ import { ROLE_FAMILIES } from '../../shared/role-taxonomy-runtime.mjs';
 import { selectRoleFamily } from './role-family-selection.mjs';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { readLanguage,saveLanguage,translate,triageGesture } from './ui-language.mjs';
+import { triageGesture } from './ui-language.mjs';
+import { LanguageContext,LanguageProvider,LanguageSelector,useText } from './ui-language-context.jsx';
 import AdminShell from './admin-shell.jsx';
 import LandingPage from './landing-page.jsx';
 import ActionDialog from './action-dialog.jsx';
@@ -22,15 +23,6 @@ import { environmentBadge, releaseVersionLabel } from './environment-marker.mjs'
 import { jobCountScopeLabel, jobViewCounts, jobViewPopulation } from './job-count-model.mjs';
 import { filterAndSortJobRows } from './job-row-filters.mjs';
 
-const LanguageContext=React.createContext({language:'en',setLanguage:()=>{}});
-function LanguageProvider({children}){
-  const [language,setCurrent]=useState(()=>{try{return readLanguage(window.localStorage);}catch{return 'en';}});
-  const setLanguage=useCallback(value=>{let next;try{next=saveLanguage(window.localStorage,value);}catch{next=value==='ro'?'ro':'en';}setCurrent(next);},[]);
-  useEffect(()=>{document.documentElement.lang=language;},[language]);
-  return <LanguageContext.Provider value={{language,setLanguage}}>{children}</LanguageContext.Provider>;
-}
-function useText(){const {language}=React.useContext(LanguageContext);return key=>translate(language,key);}
-function LanguageSelector(){const {language,setLanguage}=React.useContext(LanguageContext);const t=useText();return <label className="flex min-h-11 items-center gap-2 text-sm"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={e=>setLanguage(e.target.value)} className="rounded border border-slate-300 bg-white px-2 py-2 text-slate-800"><option value="en">English</option><option value="ro">Romana</option></select></label>;}
 const DATA_SCHEMA = '1.0';
 const APP_VERSION = releaseVersionLabel(__APP_VERSION__);
 const modeDisplayValue = code => code === 'hybrid' ? 'Hybrid' : code === 'remote' ? 'Remote' : code === 'onsite' ? 'Onsite' : code;
