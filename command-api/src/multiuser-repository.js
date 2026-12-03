@@ -2741,7 +2741,7 @@ export async function emailCredential(email,env=process.env,{db=getPool(env)}={}
   return result.rows?.[0]||null;
 }
 
-export async function createSession(authContext, env = process.env, { db = getPool(env), now = new Date() } = {}) {
+export async function createSession(authContext, env = process.env, { db = getPool(env), now = new Date(), credentialHash = null } = {}) {
   if (!authContext?.user_id) throw httpError('Authenticated user is required', 401);
   await verifyAccountReadyForSession(db, authContext.user_id);
 
@@ -2753,6 +2753,10 @@ export async function createSession(authContext, env = process.env, { db = getPo
     await lockAccountLifecycle(tx, authContext.user_id);
     const row = await accountStateForUser(tx, authContext.user_id);
     assertSharedAccountReady(row);
+    if(credentialHash!==null){
+      const credential=await tx.query("SELECT c.password_hash FROM email_password_credential c JOIN user_identity i ON i.identity_id=c.identity_id WHERE i.user_id=$1 AND i.provider='EMAIL'",[authContext.user_id]);
+      if(credential.rows?.[0]?.password_hash!==credentialHash)throw httpError('Invalid credentials',401);
+    }
     await tx.query('DELETE FROM user_session WHERE expires_at <= now() OR revoked_at IS NOT NULL AND revoked_at < now() - interval \'1 day\'');
     await tx.query(
       `INSERT INTO user_session(session_id_hash, user_id, created_at, expires_at)
