@@ -178,7 +178,7 @@ function preferencePatchFromCriteria(criteria){return{
 
 function loadGoogleIdentityScript(){if(window.google?.accounts?.id)return Promise.resolve();return new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-google-identity]');if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',reject,{once:true});return;}const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;script.dataset.googleIdentity='true';script.onload=resolve;script.onerror=()=>reject(new Error('Google Identity Services nu a putut fi incarcat.'));document.head.appendChild(script);});}
 function GoogleSignIn({clientId,loginHint,allowAutoRestore,onCredential,disabled}){const ref=useRef(null);useEffect(()=>{let active=true;if(!clientId||disabled)return undefined;loadGoogleIdentityScript().then(()=>{if(!active||!ref.current)return;const options=googleIdentityOptions({clientId,loginHint,allowAutoRestore,onCredential});window.google.accounts.id.initialize(options);ref.current.innerHTML='';window.google.accounts.id.renderButton(ref.current,{theme:'outline',size:'large',shape:'rectangular',text:'signin_with'});if(options.auto_select)window.google.accounts.id.prompt();}).catch(()=>{});return()=>{active=false;};},[clientId,loginHint,allowAutoRestore,disabled,onCredential]);return<div ref={ref} className={disabled?'pointer-events-none opacity-60':''}/>;}
-function Toast({toast}){if(!toast)return null;return<div className={cx('fixed bottom-5 right-5 z-[90] max-w-sm rounded-xl border bg-white px-4 py-3 text-sm text-slate-800 shadow-lg',toast.type==='success'?'border-emerald-200':toast.type==='error'?'border-red-200':'border-slate-200')} role="status"><div className="flex items-start gap-3"><span className={cx('mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full',toast.type==='success'?'bg-emerald-500':toast.type==='error'?'bg-red-500':'bg-slate-400')}/><span>{toast.message}</span></div></div>;}
+function Toast({toast}){const t=useText();if(!toast)return null;return<div className={cx('fixed bottom-5 right-5 z-[90] max-w-sm rounded-xl border bg-white px-4 py-3 text-sm text-slate-800 shadow-lg',toast.type==='success'?'border-emerald-200':toast.type==='error'?'border-red-200':'border-slate-200')} role="status"><div className="flex items-start gap-3"><span className={cx('mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full',toast.type==='success'?'bg-emerald-500':toast.type==='error'?'bg-red-500':'bg-slate-400')}/><span>{typeof toast.message==='object'&&toast.message?.key?t(toast.message.key)+(toast.message.detail??''):toast.message}</span></div></div>;}
 function SignedOutScreen({clientId,loginHint,allowAutoRestore,authError,authStatus,onCredential,environment}){
   const t=useText();
   const {language}=React.useContext(LanguageContext);
@@ -719,9 +719,9 @@ function App(){
       setAuth({status:'authenticated',token:COOKIE_SESSION_BEARER,email,role,error:null});
       try{
         await loadData(COOKIE_SESSION_BEARER,role,generation);
-        if(generation===sessionGenerationRef.current)notify('Autentificare Google reusita.','success');
+        if(generation===sessionGenerationRef.current)notify({key:'noticeGoogleOK'},'success');
       }catch(error){
-        if(generation===sessionGenerationRef.current)notify('Autentificarea a reusit, dar datele nu s-au incarcat: '+error.message,'error');
+        if(generation===sessionGenerationRef.current)notify({key:'noticeGoogleLoad',detail:error.message},'error');
       }
     }catch(error){
       if(generation!==sessionGenerationRef.current)return;
@@ -742,7 +742,7 @@ function App(){
     try{window.google?.accounts?.id?.disableAutoSelect();}catch{}
     setAuth({status:'signed-out',token:null,email:null,role:null,error:null});
     setRunning(false);
-    notify('Contul Google a fost deconectat.','info');
+    notify({key:'noticeLogout'},'info');
   },[clearData,notify]);
 
   const deleteCurrentAccount=useCallback(async()=>{
@@ -758,15 +758,15 @@ function App(){
       setAuth({status:'signed-out',token:null,email:null,role:null,error:null});
       setDataState({status:'idle',error:null});setRunning(false);
       setDeleteAccountOpen(false);setDeleteAccountConfirmation('');
-      notify('Contul si datele personale au fost sterse definitiv.','success');
+      notify({key:'noticeDeleted'},'success');
     }catch(error){
-      if(generation===sessionGenerationRef.current)notify('Contul nu a putut fi sters: '+error.message,'error');
+      if(generation===sessionGenerationRef.current)notify({key:'noticeDeleteFailed',detail:error.message},'error');
     }finally{
       setDeletingAccount(false);
     }
   },[auth.token,deletingAccount,deleteAccountConfirmation,clearData,notify]);
 
-  const retryData=useCallback(()=>{if(!auth.token)return;const generation=sessionGenerationRef.current;loadData(auth.token,auth.role,generation).then(()=>{if(generation===sessionGenerationRef.current)notify('Datele au fost reincarcate.','success');}).catch(error=>{if(generation===sessionGenerationRef.current)notify('Incarcarea a esuat: '+error.message,'error');});},[auth.token,auth.role,loadData,notify]);
+  const retryData=useCallback(()=>{if(!auth.token)return;const generation=sessionGenerationRef.current;loadData(auth.token,auth.role,generation).then(()=>{if(generation===sessionGenerationRef.current)notify({key:'noticeReloaded'},'success');}).catch(error=>{if(generation===sessionGenerationRef.current)notify({key:'noticeLoadFailed',detail:error.message},'error');});},[auth.token,auth.role,loadData,notify]);
 
   const profileConfigured=isSearchProfileConfigured(savedCriteria);
   useEffect(()=>{
@@ -778,7 +778,7 @@ function App(){
     if(!needsPageReload({page:pageNumber,loadedServerPath:serverQueryRef.current,nextServerPath:serverPath})){
       jobQueryRef.current=key;setJobPage(current=>({...current,scope:key}));return undefined;
     }
-    const timer=setTimeout(()=>loadJobsPage(auth.token,savedCriteria,filters).catch(error=>notify('Lista de joburi nu a putut fi actualizata: '+error.message,'error')),250);
+    const timer=setTimeout(()=>loadJobsPage(auth.token,savedCriteria,filters).catch(error=>notify({key:'noticeJobsFailed',detail:error.message},'error')),250);
     return()=>clearTimeout(timer);
   },[auth.status,auth.token,dataState.status,profileConfigured,view,filters.search,filters.freshness,filters.unknownFamily,filters.workModes.join('|'),(filters.roleSubfamilies||[]).join('|'),(filters.contractTypes||[]).join('|'),filters.roleSubfamiliesNone,filters.contractTypesNone,filters.minFit,filters.pageSize,filters.quick,filters.sort,kpiFilter,pageNumber,savedCriteria,loadJobsPage,notify]);
 
@@ -816,11 +816,11 @@ function App(){
         if(!isCurrent())return;
         if(page?.order_status==='GLOBAL'&&page.count_status==='EXACT'&&page.pending===0)return;
         if(page?.ignored)return;
-        notify('Evaluarea FIT nu progreseaza. Reincarca pagina pentru a relua evaluarea.','error');
+        notify({key:'noticeFitStalled'},'error');
         return;
       }
       timer=setTimeout(step,next.delay);
-    }catch(error){if(isCurrent())notify('Evaluarea FIT a fost intrerupta: '+error.message,'error');}};
+    }catch(error){if(isCurrent())notify({key:'noticeFitInterrupted',detail:error.message},'error');}};
     timer=setTimeout(step,150);return()=>{active=false;clearTimeout(timer);controller.abort();};
   },[auth.status,auth.token,dataState.status,jobPage.orderStatus,view,savedCriteria,loadJobsPage,notify]);
   // Model checkpoints survive page reload; only the authenticated tenant advances.
@@ -841,10 +841,10 @@ function App(){
         }
         if(result.status==='READY'&&worked){
           if(['jobs','analysis','archived'].includes(activeViewRef.current))await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});
-          if(current())notify('Modelul FIT este actualizat.','success');
+          if(current())notify({key:'noticeFitUpdated'},'success');
         }
       }catch(error){
-        if(current())notify('Actualizarea modelului FIT a fost intrerupta. Poate fi reluata la reincarcarea paginii.','error');
+        if(current())notify({key:'noticeFitModelInterrupted'},'error');
       }
     };
     timer=setTimeout(step,500);
@@ -864,14 +864,14 @@ function App(){
   const metrics=useMemo(()=>({jobs:canonicalCounts.new24h,high:canonicalCounts.high,reposts:canonicalCounts.reposts,remote:canonicalCounts.remote,threshold,scope:jobCountScopeLabel(filters.freshness)}),[canonicalCounts,threshold,filters.freshness]);
   const counts=useMemo(()=>({jobs:view==='jobs'?canonicalCounts.all:null,analysis:null,archived:null,applications:applications.length}),[canonicalCounts,applications,view]);
 
-  const archiveJob=useCallback(async job=>{const generation=sessionGenerationRef.current;try{await commandApi('/me/jobs/'+job.id+'/state',auth.token,{method:'PUT',body:JSON.stringify({archived:true})});if(generation!==sessionGenerationRef.current)return;setArchivedKeys(current=>[...new Set([...current,jobKey(job)])]);if(detailJob?.id===job.id)setDetailJob(null);setResultTotal(null);await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});if(generation!==sessionGenerationRef.current)return false;notify('Job arhivat pentru profilul curent.','success');return true;}catch(error){if(generation===sessionGenerationRef.current)notify('Arhivarea a esuat: '+error.message,'error');return false;}},[auth.token,detailJob,notify,loadJobsPage,savedCriteria]);
+  const archiveJob=useCallback(async job=>{const generation=sessionGenerationRef.current;try{await commandApi('/me/jobs/'+job.id+'/state',auth.token,{method:'PUT',body:JSON.stringify({archived:true})});if(generation!==sessionGenerationRef.current)return;setArchivedKeys(current=>[...new Set([...current,jobKey(job)])]);if(detailJob?.id===job.id)setDetailJob(null);setResultTotal(null);await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});if(generation!==sessionGenerationRef.current)return false;notify({key:'noticeArchived'},'success');return true;}catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticeArchiveFailed',detail:error.message},'error');return false;}},[auth.token,detailJob,notify,loadJobsPage,savedCriteria]);
 
-  const restoreJob=useCallback(async job=>{const generation=sessionGenerationRef.current;try{await commandApi('/me/jobs/'+job.id+'/state',auth.token,{method:'PUT',body:JSON.stringify({archived:false})});if(generation!==sessionGenerationRef.current)return;setArchivedKeys(current=>current.filter(key=>key!==jobKey(job)));if(detailJob?.id===job.id)setDetailJob(null);setResultTotal(null);await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});if(generation!==sessionGenerationRef.current)return false;notify('Job restaurat.','success');return true;}catch(error){if(generation===sessionGenerationRef.current)notify('Restaurarea a esuat: '+error.message,'error');return false;}},[auth.token,detailJob,notify,loadJobsPage,savedCriteria]);
-  const toggleAnalysis=useCallback(async job=>{const generation=sessionGenerationRef.current;try{await commandApi('/me/jobs/'+job.id+'/state',auth.token,{method:'PUT',body:JSON.stringify({review_required:!job.reviewRequired})});if(generation!==sessionGenerationRef.current)return;setDetailJob(current=>current?.id===job.id?{...current,reviewRequired:!job.reviewRequired}:current);setResultTotal(null);await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});if(generation!==sessionGenerationRef.current)return false;notify(job.reviewRequired?'Scos din De analizat.':'Adaugat la De analizat.','success');return true;}catch(error){if(generation===sessionGenerationRef.current)notify('Actualizarea listei De analizat a esuat: '+error.message,'error');return false;}},[auth.token,notify,loadJobsPage,savedCriteria]);
-  const confirmApplication=useCallback(async()=>{const job=confirmAppliedJob;if(!job)return;const generation=sessionGenerationRef.current;if(applications.some(item=>item.jobId===job.id)){setConfirmAppliedJob(null);notify('Aplicarea este deja inregistrata.','info');return;}try{const saved=await commandApi('/applications',auth.token,{method:'POST',body:JSON.stringify({company:job.company,title:job.title,location:job.location,countries:job.countries||[],job_id:job.id,status:'applied',applied_at:new Date().toISOString().slice(0,10),url:job.url})});if(generation!==sessionGenerationRef.current)return;setApplications(current=>[normalizeApplication(saved),...current]);setConfirmAppliedJob(null);notify('Aplicare inregistrata explicit.','success');}catch(error){if(generation===sessionGenerationRef.current)notify('Aplicarea nu a fost inregistrata: '+error.message,'error');}},[auth.token,applications,confirmAppliedJob,notify]);
+  const restoreJob=useCallback(async job=>{const generation=sessionGenerationRef.current;try{await commandApi('/me/jobs/'+job.id+'/state',auth.token,{method:'PUT',body:JSON.stringify({archived:false})});if(generation!==sessionGenerationRef.current)return;setArchivedKeys(current=>current.filter(key=>key!==jobKey(job)));if(detailJob?.id===job.id)setDetailJob(null);setResultTotal(null);await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});if(generation!==sessionGenerationRef.current)return false;notify({key:'noticeRestored'},'success');return true;}catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticeRestoreFailed',detail:error.message},'error');return false;}},[auth.token,detailJob,notify,loadJobsPage,savedCriteria]);
+  const toggleAnalysis=useCallback(async job=>{const generation=sessionGenerationRef.current;try{await commandApi('/me/jobs/'+job.id+'/state',auth.token,{method:'PUT',body:JSON.stringify({review_required:!job.reviewRequired})});if(generation!==sessionGenerationRef.current)return;setDetailJob(current=>current?.id===job.id?{...current,reviewRequired:!job.reviewRequired}:current);setResultTotal(null);await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation});if(generation!==sessionGenerationRef.current)return false;notify({key:job.reviewRequired?'noticeReviewRemoved':'noticeReviewAdded'},'success');return true;}catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticeReviewFailed',detail:error.message},'error');return false;}},[auth.token,notify,loadJobsPage,savedCriteria]);
+  const confirmApplication=useCallback(async()=>{const job=confirmAppliedJob;if(!job)return;const generation=sessionGenerationRef.current;if(applications.some(item=>item.jobId===job.id)){setConfirmAppliedJob(null);notify({key:'noticeAlreadyApplied'},'info');return;}try{const saved=await commandApi('/applications',auth.token,{method:'POST',body:JSON.stringify({company:job.company,title:job.title,location:job.location,countries:job.countries||[],job_id:job.id,status:'applied',applied_at:new Date().toISOString().slice(0,10),url:job.url})});if(generation!==sessionGenerationRef.current)return;setApplications(current=>[normalizeApplication(saved),...current]);setConfirmAppliedJob(null);notify({key:'noticeApplied'},'success');}catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticeApplyFailed',detail:error.message},'error');}},[auth.token,applications,confirmAppliedJob,notify]);
   const applyJob=useCallback(job=>{writeUiState({view,filters,selectedJobId:job?.id||null,scrollY:window.scrollY});},[view,filters]);
 
-  const pollRun=useCallback(async(previousRunId,previousCompletedAt,targetRunId=null)=>{const generation=++pollGenerationRef.current,sessionEpoch=sessionGenerationRef.current;const baseline={runId:previousRunId??null,completedAt:previousCompletedAt??null};const deadline=Date.now()+60*60*1000;for(let attempt=0;generation===pollGenerationRef.current&&Date.now()<deadline;attempt+=1){await new Promise(resolve=>setTimeout(resolve,pollingDelayMs(attempt)));if(generation!==pollGenerationRef.current)return null;try{const status=await fetchJson('/data/run-status.json?t='+Date.now(),auth.token);if(generation!==pollGenerationRef.current)return null;if(['idle','unavailable'].includes(status?.status)){setRunStatus(status);notify('Starea finala a rularii nu a putut fi confirmata.','info');return null;}if(targetRunId&&!statusForTrackedRun(status,targetRunId))continue;setRunStatus(status);if(!terminalForBaseline(status,baseline))continue;await loadData(auth.token,auth.role,sessionEpoch);if(generation!==pollGenerationRef.current||sessionEpoch!==sessionGenerationRef.current)return null;const notice=completionNotice(status);notify(notice.message,notice.type);return status;}catch(error){if(error?.status===401||error?.status===403){if(generation===pollGenerationRef.current)setRunStatus({status:'unavailable'});notify('Urmarirea rularii s-a oprit deoarece sesiunea nu mai este autorizata.','error');return null;}}}if(generation===pollGenerationRef.current){setRunStatus({status:'unavailable'});notify('Starea finala a rularii nu a putut fi confirmata.','error');}return null;},[auth.token,auth.role,loadData,notify]);
+  const pollRun=useCallback(async(previousRunId,previousCompletedAt,targetRunId=null)=>{const generation=++pollGenerationRef.current,sessionEpoch=sessionGenerationRef.current;const baseline={runId:previousRunId??null,completedAt:previousCompletedAt??null};const deadline=Date.now()+60*60*1000;for(let attempt=0;generation===pollGenerationRef.current&&Date.now()<deadline;attempt+=1){await new Promise(resolve=>setTimeout(resolve,pollingDelayMs(attempt)));if(generation!==pollGenerationRef.current)return null;try{const status=await fetchJson('/data/run-status.json?t='+Date.now(),auth.token);if(generation!==pollGenerationRef.current)return null;if(['idle','unavailable'].includes(status?.status)){setRunStatus(status);notify({key:'noticeRunUnconfirmed'},'info');return null;}if(targetRunId&&!statusForTrackedRun(status,targetRunId))continue;setRunStatus(status);if(!terminalForBaseline(status,baseline))continue;await loadData(auth.token,auth.role,sessionEpoch);if(generation!==pollGenerationRef.current||sessionEpoch!==sessionGenerationRef.current)return null;const notice=completionNotice(status);notify(notice.message,notice.type);return status;}catch(error){if(error?.status===401||error?.status===403){if(generation===pollGenerationRef.current)setRunStatus({status:'unavailable'});notify({key:'noticeRunUnauthorized'},'error');return null;}}}if(generation===pollGenerationRef.current){setRunStatus({status:'unavailable'});notify({key:'noticeRunUnconfirmed'},'error');}return null;},[auth.token,auth.role,loadData,notify]);
   useEffect(()=>{if(auth.status!=='authenticated'||auth.role!=='ADMIN'||!auth.token||dataState.status!=='ready'||running||!isActiveRunStatus(runStatus?.status))return undefined;const sessionEpoch=sessionGenerationRef.current;setRunning(true);pollRun(runStatus?.run_id??null,runStatus?.completed_at??null,runStatus?.run_id??null).finally(()=>{if(sessionEpoch===sessionGenerationRef.current)setRunning(false);});return undefined;},[auth.status,auth.role,auth.token,dataState.status,runStatus?.status,runStatus?.run_id,runStatus?.completed_at,running,pollRun]);
 
   const pollOwnRefresh=useCallback(async(id)=>{
@@ -887,20 +887,20 @@ function App(){
         if(status.status==='completed'||status.status==='completed_with_errors'){
           await loadJobsPage(auth.token,savedCriteria,filtersRef.current,{generation:sessionEpoch});
           if(generation!==pollGenerationRef.current||sessionEpoch!==sessionGenerationRef.current)return;
-          notify(status.status==='completed'?'Actualizare finalizata.':'Actualizare finalizata cu erori partiale.',status.status==='completed'?'success':'info');
-        }else notify('Actualizarea nu a putut fi confirmata ca finalizata.','error');
+          notify({key:status.status==='completed'?'noticeRefreshDone':'noticeRefreshPartial'},status.status==='completed'?'success':'info');
+        }else notify({key:'noticeRefreshUnconfirmed'},'error');
         return;
       }catch(error){
-        if([401,403,404].includes(error?.status)){notify('Urmarirea solicitarii nu mai este disponibila.','error');return;}
+        if([401,403,404].includes(error?.status)){notify({key:'noticeTrackingUnavailable'},'error');return;}
       }
     }
-    if(generation===pollGenerationRef.current)notify('Statusul final al solicitarii nu a fost confirmat.','info');
+    if(generation===pollGenerationRef.current)notify({key:'noticeRequestUnconfirmed'},'info');
   },[auth.token,savedCriteria,loadJobsPage,notify]);
 
   const runSearch=useCallback(async()=>{
     if(!auth.token||running||runStatus?.status==='maintenance')return;
     const sessionEpoch=sessionGenerationRef.current;
-    if(!isSearchProfileConfigured(savedCriteria)){setView('criteria');notify('Configureaza familia, subfamilia si restul Search Profile-ului inainte de actualizare.','error');return;}
+    if(!isSearchProfileConfigured(savedCriteria)){setView('criteria');notify({key:'noticeConfigureProfile'},'error');return;}
     setRunning(true);
     const previousRunId=runStatus?.run_id||null,previousCompletedAt=runStatus?.completed_at||null;
     try{
@@ -911,16 +911,16 @@ function App(){
       else if(auth.role==='ADMIN'&&['STARTED_RUN','JOINED_EXISTING_RUN'].includes(result.outcome)){
         const target=result.run_id;
         if(target)setRunStatus(initialTrackedRun(target));
-        try{const currentStatus=await fetchJson('/data/run-status.json?t='+Date.now(),auth.token);if(sessionEpoch!==sessionGenerationRef.current)return;if(target?statusForTrackedRun(currentStatus,target):isActiveRunStatus(currentStatus?.status))setRunStatus(currentStatus);}catch(statusError){notify('Actualizarea a fost acceptata; astept statusul live al executiei.','info');}
+        try{const currentStatus=await fetchJson('/data/run-status.json?t='+Date.now(),auth.token);if(sessionEpoch!==sessionGenerationRef.current)return;if(target?statusForTrackedRun(currentStatus,target):isActiveRunStatus(currentStatus?.status))setRunStatus(currentStatus);}catch(statusError){notify({key:'noticeRefreshAccepted'},'info');}
         await pollRun(previousRunId,previousCompletedAt,target||null);
       }else if(auth.role==='USER'&&result.request_id&&['STARTED_RUN','JOINED_EXISTING_RUN'].includes(result.outcome)){
         await pollOwnRefresh(result.request_id);
       }
-    }catch(error){if(sessionEpoch===sessionGenerationRef.current)notify('Nu am putut actualiza joburile: '+error.message,'error');}
+    }catch(error){if(sessionEpoch===sessionGenerationRef.current)notify({key:'noticeRefreshFailed',detail:error.message},'error');}
     finally{if(sessionEpoch===sessionGenerationRef.current)setRunning(false);}
   },[auth.token,auth.role,running,savedCriteria,runStatus,notify,loadJobsPage,pollRun,pollOwnRefresh]);
 
-  const saveCriteria=useCallback(async()=>{if(!auth.token||saving)return;if(geographyConflicts(draftCriteria)){notify('Rezolva conflictul dintre includerile si excluderile teritoriale.','error');return;}if(!hasTargetGeography(draftCriteria)){notify('Selecteaza cel putin o tara sau regiune tinta.','error');return;}if(!hasSelectedRole(draftCriteria)){notify('Selecteaza cel putin o familie si o subfamilie pentru Retrieve.','error');return;}if(!hasSelectedWorkMode(draftCriteria)){notify('Selecteaza cel putin un mod de lucru pentru Retrieve.','error');return;}if(!hasSelectedContractType(draftCriteria)){notify('Selecteaza cel putin un tip de contract pentru Retrieve.','error');return;}const generation=sessionGenerationRef.current;setSaving(true);try{const result=await commandApi('/me/preferences',auth.token,{method:'PUT',body:JSON.stringify(preferencePatchFromCriteria(draftCriteria))});if(generation!==sessionGenerationRef.current)return;setSavedCriteria(draftCriteria);setCanonicalConfig(result?.preferences||canonicalConfig);const nextFilters={...filtersRef.current,freshness:filtersRef.current.freshness??draftCriteria.freshness};filtersRef.current=nextFilters;setFilters(nextFilters);await loadJobsPage(auth.token,draftCriteria,nextFilters,{generation});if(generation!==sessionGenerationRef.current)return;notify('Preferintele au fost salvate. Nu a fost pornit niciun Retrieve.','success');}catch(error){if(generation===sessionGenerationRef.current)notify('Preferintele nu au putut fi salvate: '+error.message,'error');}finally{if(generation===sessionGenerationRef.current)setSaving(false);}},[auth.token,saving,draftCriteria,notify,loadJobsPage,canonicalConfig]);
+  const saveCriteria=useCallback(async()=>{if(!auth.token||saving)return;if(geographyConflicts(draftCriteria)){notify({key:'noticeGeoConflict'},'error');return;}if(!hasTargetGeography(draftCriteria)){notify('Selecteaza cel putin o tara sau regiune tinta.','error');return;}if(!hasSelectedRole(draftCriteria)){notify('Selecteaza cel putin o familie si o subfamilie pentru Retrieve.','error');return;}if(!hasSelectedWorkMode(draftCriteria)){notify({key:'noticeWorkModeRequired'},'error');return;}if(!hasSelectedContractType(draftCriteria)){notify({key:'noticeContractRequired'},'error');return;}const generation=sessionGenerationRef.current;setSaving(true);try{const result=await commandApi('/me/preferences',auth.token,{method:'PUT',body:JSON.stringify(preferencePatchFromCriteria(draftCriteria))});if(generation!==sessionGenerationRef.current)return;setSavedCriteria(draftCriteria);setCanonicalConfig(result?.preferences||canonicalConfig);const nextFilters={...filtersRef.current,freshness:filtersRef.current.freshness??draftCriteria.freshness};filtersRef.current=nextFilters;setFilters(nextFilters);await loadJobsPage(auth.token,draftCriteria,nextFilters,{generation});if(generation!==sessionGenerationRef.current)return;notify({key:'noticePreferencesSaved'},'success');}catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticePreferencesFailed',detail:error.message},'error');}finally{if(generation===sessionGenerationRef.current)setSaving(false);}},[auth.token,saving,draftCriteria,notify,loadJobsPage,canonicalConfig]);
 
   const loadMoreJobs=useCallback(async()=>{
     if(!auth.token||!listingScopeMatches||!jobPage.nextCursor||jobPage.loading||jobPage.loadingMore||pageNavigationPendingRef.current)return;
@@ -932,12 +932,12 @@ function App(){
         load:cursor=>loadJobsPage(auth.token,savedCriteria,filtersRef.current,{cursor,append:true,generation}),
       });
       if(generation!==sessionGenerationRef.current)return;
-      if(transition.outcome==='restarted'){notify('Cursorul a expirat; lista a fost reluata de la pagina 1.','info');return;}
+      if(transition.outcome==='restarted'){notify({key:'noticeCursorRestarted'},'info');return;}
       if(transition.outcome!=='loaded')return;
       pageCursorHistory.current=transition.history;
       setPageNumber(transition.page);
       document.querySelector('[data-testid="job-table"]')?.scrollIntoView({block:'start',behavior:'auto'});
-    }catch(error){if(generation===sessionGenerationRef.current)notify('Pagina urmatoare nu a putut fi incarcata: '+error.message,'error');}
+    }catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticeNextFailed',detail:error.message},'error');}
     finally{if(generation===sessionGenerationRef.current)pageNavigationPendingRef.current=false;}
   },[auth.token,listingScopeMatches,jobPage.nextCursor,jobPage.loading,jobPage.loadingMore,pageNumber,savedCriteria,loadJobsPage,notify]);
   const previousJobsPage=useCallback(async()=>{
@@ -950,12 +950,12 @@ function App(){
         load:cursor=>loadJobsPage(auth.token,savedCriteria,filtersRef.current,{cursor,append:true,generation}),
       });
       if(generation!==sessionGenerationRef.current)return;
-      if(transition.outcome==='restarted'){notify('Cursorul a expirat; lista a fost reluata de la pagina 1.','info');return;}
+      if(transition.outcome==='restarted'){notify({key:'noticeCursorRestarted'},'info');return;}
       if(transition.outcome!=='loaded')return;
       pageCursorHistory.current=transition.history;
       setPageNumber(transition.page);
       document.querySelector('[data-testid="job-table"]')?.scrollIntoView({block:'start',behavior:'auto'});
-    }catch(error){if(generation===sessionGenerationRef.current)notify('Pagina anterioara nu a putut fi incarcata: '+error.message,'error');}
+    }catch(error){if(generation===sessionGenerationRef.current)notify({key:'noticePreviousFailed',detail:error.message},'error');}
     finally{if(generation===sessionGenerationRef.current)pageNavigationPendingRef.current=false;}
   },[auth.token,listingScopeMatches,jobPage.loading,jobPage.loadingMore,pageNumber,savedCriteria,loadJobsPage,notify]);
   const changeView=useCallback(next=>{setView(next);if(next!=='jobs')setKpiFilter('all');},[]);
