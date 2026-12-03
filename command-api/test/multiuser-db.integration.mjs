@@ -213,6 +213,14 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
         };
         await parity(user);
         await parity(ownerA);
+        const {verifyPublishedModelEvaluationTx}=await import('../src/multiuser-repository.js');
+        for(const account of [ownerA,user]){
+          const proof=await tenant(account,tx=>verifyPublishedModelEvaluationTx(tx,catalog));
+          assert.equal(proof.status,'PASS');
+          assert.equal(proof.method,'INDEPENDENT_RECOMPUTATION');
+          assert.equal(proof.legacy_parity,'NOT_ASSERTED');
+          assert.ok(proof.checked>=2);
+        }
         // Verify a count token issued to one authenticated tenant cannot be
         // replayed in the other tenant, even for an identical public query.
         const countSpec={sort:'fit',dir:'desc',limit:20,result_view:'jobs',q:'P659NATIVE'};
