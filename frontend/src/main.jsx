@@ -429,16 +429,11 @@ function FitMatrix({matrix,fit}){
   const [expanded,setExpanded]=useState(false);
   if(!Array.isArray(matrix)||matrix.length===0)return <p className="text-xs text-slate-600">FIT necalculat.</p>;
   const rows=FIT_CRITERIA.map(key=>matrix.find(row=>row.criterion===key)).filter(Boolean);
-  const shortLabels={compensation:'Comp',work_mode:'Mod',contract_type:'Contract',industry:'Ind',career:'Cariera',company:'Companie'};
   const reasonLabel={MISSING_DATA:'Date lipsa',NO_MATCH:'Nu corespunde',MATCH:'Preferinta confirmata',DISABLED:'Criteriu dezactivat'};
-  return <section className="min-w-0 text-xs" aria-label="Matrice FIT">
-    <div className="max-w-full overflow-x-auto whitespace-nowrap py-1 tabular-nums" tabIndex={0} role="region" aria-label="Rezumat numeric FIT">
-      <strong>{fit==null?'FIT necalculat':'FIT '+fit+'%'}</strong>{rows.map(row=><React.Fragment key={row.criterion}>{' · '}<span title={FIT_LABELS[row.criterion]||row.criterion}>{shortLabels[row.criterion]||row.criterion} {row.grade}</span></React.Fragment>)}{' · '}<button type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)} className="text-blue-700 underline">{expanded?'Ascunde detalii':'Detalii FIT'}</button>
-    </div>
-    {expanded&&<div className="space-y-1 py-1 text-slate-600">
-      {rows.map(row=><p key={row.criterion}><strong>{FIT_LABELS[row.criterion]||row.criterion}</strong>{' · Pondere '}{row.weight}%{' · Nota '}{row.grade}/5{' · Puncte '}{row.points}{' · '}{reasonLabel[row.reason]||row.reason}</p>)}
-      <p>Total ponderi: {rows.reduce((sum,row)=>sum+(Number(row.weight)||0),0)}% · Stare evaluare: {fit==null?'Necalculat':'Calculat'}</p>
-    </div>}
+  return <section className="min-w-0 space-y-3 rounded-xl border border-slate-200 p-3 text-xs" aria-label="Matrice FIT">
+    <div className="flex items-center justify-between"><strong className="text-2xl tabular-nums">{fit==null?'FIT —':'FIT '+fit+'%'}</strong><button type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)} className="min-h-11 text-blue-700 underline">{expanded?'Ascunde detalii':'Detalii FIT'}</button></div>
+    {rows.map(row=><div key={row.criterion}><div className="flex justify-between gap-2"><span>{FIT_LABELS[row.criterion]||row.criterion}</span><span className="tabular-nums">{row.grade}/5</span></div><div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden="true"><div className="h-full rounded-full bg-blue-600" style={{width:Math.max(0,Math.min(100,Number(row.grade)*20||0))+'%'}}/></div></div>)}
+    {expanded&&<div className="space-y-1 py-1 text-slate-600">{rows.map(row=><p key={row.criterion}><strong>{FIT_LABELS[row.criterion]||row.criterion}</strong>{' · Pondere '}{row.weight}%{' · Nota '}{row.grade}/5{' · Puncte '}{row.points}{' · '}{reasonLabel[row.reason]||row.reason}</p>)}<p>Total ponderi: {rows.reduce((sum,row)=>sum+(Number(row.weight)||0),0)}% · Stare evaluare: {fit==null?'Necalculat':'Calculat'}</p></div>}
   </section>;
 }
 
