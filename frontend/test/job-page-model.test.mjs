@@ -194,6 +194,11 @@ test('bounded exact count never publishes stale, partial or looping scans',async
   assert.equal(url.searchParams.get('result_view'),'review');
   assert.equal(url.searchParams.get('quick'),'b2b');
   assert.equal(url.searchParams.get('count_only'),'true');
+  assert.equal(url.searchParams.get('sort'),'fit');
+  assert.equal(url.searchParams.get('dir'),'desc');
+  const sorted=new URL(buildJobsPath({filters:{pageSize:20,sort:'title-asc'},view:'jobs',countOnly:true,asOf:anchor,countBasis:basis}),'https://example.test');
+  assert.equal(sorted.searchParams.get('sort'),'title');
+  assert.equal(sorted.searchParams.get('dir'),'asc');
 });
 
 
