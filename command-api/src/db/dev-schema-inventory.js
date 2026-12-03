@@ -5,7 +5,7 @@ import {loadMigrations} from './migrations.js';
 import {PERSONAL_TABLES} from './personal-table-registry.js';
 
 export const DEV_SCHEMA_TABLES=Object.freeze([...new Set([
- 'schema_migrations','tenants','app_user','user_identity','profile','user_session',
+ 'schema_migrations','tenants','app_user','user_identity','email_password_credential','email_auth_challenge','email_auth_rate_limit','profile','user_session',
  'collection_policy','system_bootstrap','account_capacity_policy','account_deletion_audit',
  'canonical_jobs','source_postings','search_runs','source_run_results','scheduler_config',
  'scheduler_state','coverage_scope_state',...PERSONAL_TABLES,
