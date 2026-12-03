@@ -10,12 +10,13 @@ const FILE_RE = /^(\d{3,})_([a-z0-9][a-z0-9_-]*)\.sql$/;
 export function migrationChecksum(sql) { return createHash('sha256').update(sql, 'utf8').digest('hex'); }
 
 export async function loadMigrations(dir = DEFAULT_DIR) {
-  const names = (await readdir(dir)).filter(name => FILE_RE.test(name)).sort();
+  const names = (await readdir(dir)).filter(name => FILE_RE.test(name)).sort((a,b)=>{const x=BigInt(a.match(FILE_RE)[1]),y=BigInt(b.match(FILE_RE)[1]);return x<y?-1:x>y?1:0;});
   if (!names.length) throw new Error('No database migrations found');
   const seen = new Set();
   const migrations = [];
   for (const name of names) {
     const [,version] = name.match(FILE_RE);
+    if (version !== String(migrations.length + 1).padStart(3, '0')) throw new Error('Migration sequence gap or noncanonical version: '+name);
     if (seen.has(version)) throw new Error(`Duplicate migration version ${version}`);
     seen.add(version);
     const sql = await readFile(resolve(dir, name), 'utf8');
@@ -27,8 +28,8 @@ export async function loadMigrations(dir = DEFAULT_DIR) {
 async function appliedMigrations(db) {
   const exists = await db.query(`SELECT to_regclass('public.schema_migrations') AS table_name`);
   if (!exists.rows?.[0]?.table_name) return new Map();
-  const result = await db.query('SELECT version, checksum FROM schema_migrations ORDER BY version');
-  return new Map(result.rows.map(row => [String(row.version), String(row.checksum)]));
+  const result = await db.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
+  return new Map(result.rows.map(row => [String(row.version), {name:String(row.name),checksum:String(row.checksum)}]));
 }
 
 export async function migrate({ env = process.env, db = getMigrationPool(env), dir = DEFAULT_DIR } = {}) {
@@ -40,10 +41,12 @@ export async function migrate({ env = process.env, db = getMigrationPool(env), d
     await client.query('BEGIN');
     await client.query(`SELECT pg_advisory_xact_lock(hashtext('jscc-schema-migrate'))`);
     const applied = await appliedMigrations(client);
+    const prefix=migrations.slice(0,applied.size);
+    if(prefix.length!==applied.size||prefix.some(m=>!applied.has(m.version))) throw new Error('Migration ledger is not a known contiguous prefix');
     for (const migration of migrations) {
       const existing = applied.get(migration.version);
       if (existing) {
-        if (existing !== migration.checksum) throw new Error(`Migration checksum mismatch for ${migration.name}`);
+        if (existing.name !== migration.name || existing.checksum !== migration.checksum) throw new Error(`Migration checksum mismatch for ${migration.name}`);
         continue;
       }
       await client.query(migration.sql);
