@@ -147,3 +147,12 @@
 /* Compact text actions; preserve 44px touch targets on phones. */
 .auth-secondary-link{min-height:24px}
 @media(max-width:767px){.auth-secondary-link{min-height:44px}}
+
+/* Audit mobile target dimensions and dialog containment. */
+@media(max-width:767px){
+ .jscc-version-b button,.jscc-version-b a[role=button],.jscc-version-b select{min-width:44px;min-height:44px}
+ .jscc-version-b .b-filter-dialog{max-height:92svh;overflow-y:auto;overflow-x:hidden}
+ .jscc-version-b .b-filter-dialog select{max-width:100%}
+ .jscc-version-b .b-detail-actions{gap:4px;padding:8px}
+ .jscc-version-b .b-detail-actions button,.jscc-version-b .b-detail-actions a{font-size:11px;padding-inline:8px}
+}
