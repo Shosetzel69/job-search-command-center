@@ -36,7 +36,18 @@ def render(config, sha):
     common = {"APP_ENV": "dev", "GCP_PROJECT_ID": c["project"], "GCP_REGION": c["region"], "GCP_RUNTIME_BUCKET": c["bucket"], "JSCC_DEV_INSTALLATION": binding, "SOURCE_SHA": sha}
     images = [c["registry"] + "/" + role + ":" + sha for role in ("jscc", "jscc-service")]
     steps = [{"name": "gcr.io/cloud-builders/docker", "args": ["build", "--pull", "--file", dockerfile, "--build-arg", "GIT_SHA=" + sha, "--tag", image, "."]} for dockerfile, image in zip(("Dockerfile", "Dockerfile.service"), images)]
-    build = {"steps": steps, "images": images, "serviceAccount": "projects/" + c["build_project"] + "/serviceAccounts/" + c["build_service_account"], "options": {"logging": "CLOUD_LOGGING_ONLY"}, "timeout": "1800s"}
+    # Verify the registry policy and refuse existing SHA tags or ambiguous lookup errors.
+    # This is a build-only config; source checkout identity must be verified by the caller.
+    guard = {"name": "gcr.io/cloud-builders/gcloud", "entrypoint": "bash", "args": ["-ceu", """immutable="$(gcloud artifacts repositories describe "$1" --project="$2" --location="$3" --format='value(dockerConfig.immutableTags)')"
+[[ "$immutable" == True || "$immutable" == true ]]
+for image in "$4" "$5"; do
+  if gcloud artifacts docker images describe "$image" --project="$2" --format='value(image_summary.digest)' >/tmp/jscc-image.out 2>/tmp/jscc-image.err; then
+    echo 'Existing exact SHA image; refusing overwrite' >&2; exit 5
+  fi
+  grep -Eq 'NOT_FOUND|not found|does not exist' /tmp/jscc-image.err || { cat /tmp/jscc-image.err >&2; exit 6; }
+done
+""", "--", c["registry"].split("/")[-1], c["build_project"], c["build_region"], *images]}
+    build = {"steps": [guard, *steps], "images": images, "serviceAccount": "projects/" + c["build_project"] + "/serviceAccounts/" + c["build_service_account"], "options": {"logging": "CLOUD_LOGGING_ONLY"}, "timeout": "1800s"}
     return {"service_env": {**common, "JSCC_RUNTIME_BACKEND": "gcp", "GCP_SEARCH_JOB": c["job"], "SEARCH_MODE": "disabled", "RUNTIME_DATA_SHA": sha}, "job_env": {**common, "CLOUD_RUN_JOB": c["job"]}, "build": build}
 
 def main():
