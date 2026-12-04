@@ -7,8 +7,8 @@ const main = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
 test('ADMIN UI renders real run progress from the canonical model', () => {
   assert.match(main, /RunProgressPanel/);
   assert.match(main, /t\('sourceProgress'\)/);
-  assert.match(main, /GOOD \{progress\.good\}/);
-  assert.match(main, /FAIL \{progress\.failed\}/);
+  assert.match(main, /\{t\('runGood'\)\} \{progress\.good\}/);
+  assert.match(main, /\{t\('runFailed'\)\} \{progress\.failed\}/);
   assert.match(main, /\{progress\.processed\} \{t\('of'\)\} \{progress\.total\} \{t\('sourcesProcessed'\)\}/);
 });
 
