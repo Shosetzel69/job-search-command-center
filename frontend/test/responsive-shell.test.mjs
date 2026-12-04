@@ -82,8 +82,8 @@ test('pagination arrows have localized names, desktop top and shared bottom cont
   assert.match(next, /disabled=\{loading\|\|loadingMore\|\|!hasMore\}/);
   assert.match(next, /onClick=\{onNext\}/);
 
-  assert.match(block, /paginate&&<div className="hidden md:block">\{controls\("sus"\)\}/);
-  assert.match(block, /paginate&&controls\('jos'\)/);
+  assert.match(block, /paginate&&<div className="hidden md:block">\{controls\(t\("pageTop"\)\)\}/);
+  assert.match(block, /paginate&&controls\(t\('pageBottom'\)\)/);
   assert.doesNotMatch(block, />Anterioara<\/button>|>Urmatoarea<\/button>/);
 });
 
@@ -107,7 +107,8 @@ test('L1.11 FIT visual summary preserves scores and explanations on demand',()=>
   assert.match(summary,/aria-hidden="true"/);
   assert.match(summary,/aria-expanded=\{expanded\}/);
   assert.match(summary,/setExpanded\(value=>!value\)/);
-  assert.doesNotMatch(summary,/row\.weight|row\.points|row\.reason/);
+  assert.match(summary,/row\.weight/);
+  assert.doesNotMatch(summary,/row\.points|row\.reason/);
   assert.match(details,/\{expanded&&/);
   assert.match(details,/row\.weight/);
   assert.match(details,/row\.grade/);
