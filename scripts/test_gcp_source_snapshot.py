@@ -1,6 +1,8 @@
 """SA-B02 contract tests: no GCS network access or provider requests."""
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+import json
+import os
 import gcp_source_snapshot as snap
 
 
@@ -80,3 +82,20 @@ class SourceSnapshotTests(unittest.TestCase):
             snap.validate_catalog(catalog(HR, HR))
         with self.assertRaisesRegex(ValueError, "DEV GCS runtime bucket"):
             snap.cloud_reader("jscc-prod-runtime-123")
+
+    def test_explicit_installation_accepts_alternate_bucket_and_rejects_mismatch(self):
+        expected = {"project": "new-jscc-dev", "bucket": "new-jscc-runtime",
+                    "job": "new-jscc-search", "region": "europe-west4"}
+        env = {"APP_ENV": "dev", "GCP_PROJECT_ID": expected["project"],
+               "GCP_RUNTIME_BUCKET": expected["bucket"], "CLOUD_RUN_JOB": expected["job"],
+               "GCP_REGION": expected["region"], "JSCC_DEV_INSTALLATION": json.dumps(expected)}
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read = Mock(return_value=b'{"access_token":"fake-token"}')
+        with patch.dict(os.environ, env, clear=True), patch.object(snap.urllib.request, "urlopen", return_value=response) as request:
+            metadata, media = snap.cloud_reader(expected["bucket"])
+            self.assertTrue(callable(metadata) and callable(media))
+            with self.assertRaisesRegex(ValueError, "installation mismatch"):
+                snap.cloud_reader("another-bucket")
+            self.assertEqual(request.call_count, 1)
