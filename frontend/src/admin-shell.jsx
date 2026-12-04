@@ -60,7 +60,7 @@ function formatTime(value) {
   if (!value) return '—';
   try {
     return new Intl.DateTimeFormat('ro-RO', {
-      day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Bucharest',
+      day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Bucharest',
     }).format(new Date(value));
   } catch { return value; }
 }
@@ -86,7 +86,7 @@ function Panel({ title, note, children, className='' }) {
 
 function Tabs({ value, onChange, items }) {
   return <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-    {items.map(([key,label]) => <button key={key} onClick={() => onChange(key)} className={cx(
+    {items.map(([key,label]) => <button key={key} aria-pressed={value===key} onClick={() => onChange(key)} className={cx(
       'rounded-xl px-3 py-2 text-sm font-semibold transition',
       value === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
     )}>{label}</button>)}
@@ -105,11 +105,6 @@ function Overview({ sources, runStatus, onNavigate }) {
   ];
   return <div className="space-y-5">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label,value,note]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-2 text-2xl font-bold text-slate-950">{value}</div><div className="mt-1 text-xs text-slate-500">{note}</div></div>)}</div>
-    <Panel title={t('adminQuickAccess')} note={t('adminSeparate')}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[['update',t('adminUpdate')],['sources',t('adminSources')],['nomenclatures',t('adminNomenclatures')],['coverage',t('adminCoverage')],['users',t('adminUsers')],['logs',t('adminLogs')]].map(([key,label]) => <button key={key} onClick={() => onNavigate(key)} className="rounded-xl border border-slate-200 p-4 text-left text-sm font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50">{label}<div className="mt-1 text-xs font-normal text-slate-400">{t('adminOpenSection')}</div></button>)}
-      </div>
-    </Panel>
   </div>;
 }
 
@@ -360,16 +355,17 @@ function Categories({ categories, sources, token, notify, setCategories, setSour
 }
 
 function SourcesAdmin(props) {
+  const t=useText();
   const [section,setSection] = useState('registry');
   const [quickFilter,setQuickFilter] = useState('total');
   const summary = adminSourceSummary(props.sources);
   const counters = [
     ['total','Total',summary.total],
-    ['active','Active',summary.active],
-    ['inactive','Inactive',summary.inactive],
-    ['pendingApproval','Asteapta aprobare',summary.pendingApproval],
-    ['validated','Validate',summary.validated],
-    ['problems','Probleme',summary.problems],
+    ['active',t('adminActive'),summary.active],
+    ['inactive',t('adminInactive'),summary.inactive],
+    ['pendingApproval',t('sourcePending'),summary.pendingApproval],
+    ['validated',t('sourceValidated'),summary.validated],
+    ['problems',t('sourceProblems'),summary.problems],
   ];
   const selectQuickFilter = key => {
     setSection('registry');
@@ -377,7 +373,7 @@ function SourcesAdmin(props) {
   };
   return <div className="space-y-4">
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">{counters.map(([key,label,value]) => <button type="button" key={key} aria-pressed={quickFilter===key} onClick={()=>selectQuickFilter(key)} className={cx('min-h-20 rounded-xl border bg-white px-3 py-3 text-left shadow-sm transition',quickFilter===key?'border-blue-400 ring-2 ring-blue-50':'border-slate-200 hover:border-slate-300')}><div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-1 text-xl font-bold text-slate-900">{value}</div></button>)}</div>
-    <Tabs value={section} onChange={setSection} items={SOURCE_SECTIONS.map(key => [key, ({registry:'Surse',approval:'Aprobare surse',categories:'Categorii surse'})[key]])}/>
+    <Tabs value={section} onChange={setSection} items={SOURCE_SECTIONS.map(key => [key, t(({registry:'adminSources',approval:'sourceApprovalTab',categories:'sourceCategoriesTab'})[key])])}/>
     {section === 'registry' && <Registry {...props} quickFilter={quickFilter}/>} 
     {section === 'approval' && <Approval {...props}/>} 
     {section === 'categories' && <Categories {...props}/>} 
@@ -503,10 +499,12 @@ function CoverageAdmin({ token, notify }) {
   const counts=snapshot?.state_counts||{};
   const policy=snapshot?.policy||{};
   const tone=state=>state==='SUFFICIENT'?'green':state==='STALE'?'amber':'red';
+  const stateLabel=state=>t(({SUFFICIENT:'coverageSufficient',STALE:'coverageStale',INSUFFICIENT:'coverageInsufficient'})[state]||'unknown');
+  const scopeLabel=item=>[(item.scope?.target_regions||[]).length?t('coverageRegions')+': '+item.scope.target_regions.join(', '):'',(item.scope?.target_country_codes||[]).length?t('coverageCountries')+': '+item.scope.target_country_codes.join(', '):''].filter(Boolean).join(' · ')||t('coverageGlobal');
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-3">
       {[['SUFFICIENT',counts.SUFFICIENT||0],['STALE',counts.STALE||0],['INSUFFICIENT',counts.INSUFFICIENT||0]].map(([label,value])=>
-        <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-2 text-2xl font-bold text-slate-950">{value}</div></div>
+        <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{stateLabel(label)}</div><div className="mt-2 text-2xl font-bold text-slate-950">{value}</div></div>
       )}
     </div>
     <Panel title={t('adminCollectionPolicy')} note={t('adminPolicyNote')}>
@@ -524,13 +522,13 @@ function CoverageAdmin({ token, notify }) {
       </div>
       <div className="divide-y divide-slate-100">
         {scopes.map(item => <div key={item.scope_key} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] lg:items-center">
-          <div className="font-semibold text-slate-800">{item.scope?.role_family || '—'}</div>
-          <div><Pill tone={tone(item.state)}>{item.state}</Pill></div>
+          <div className="font-semibold text-slate-800">{item.scope?.role_family || '—'}<div className="mt-1 text-xs font-normal text-slate-500">{scopeLabel(item)}</div></div>
+          <div><Pill tone={tone(item.state)}>{stateLabel(item.state)}</Pill></div>
           <div className="tabular-nums text-slate-700">{item.corpus_volume ?? 0}</div>
           <div className="tabular-nums text-slate-700">{item.source_diversity ?? 0}</div>
           <div className="text-xs text-slate-600">{formatTime(item.last_usable_at)}</div>
           <div className="text-xs leading-5 text-slate-500">
-            {(item.scope?.target_regions||[]).join(', ') || (item.scope?.target_country_codes||[]).join(', ') || 'global'} · {(item.scope?.work_modes||[]).join('/')}
+            {scopeLabel(item)} · {(item.scope?.work_modes||[]).join('/')}
           </div>
         </div>)}
       </div>
@@ -540,7 +538,7 @@ function CoverageAdmin({ token, notify }) {
 }
 
 
-function UsersAdmin({ token, notify }) {
+function UsersAdmin({ token, notify, currentEmail }) {
   const t=useText();
   const [accounts,setAccounts] = useState([]);
   const [loading,setLoading] = useState(true);
@@ -563,7 +561,9 @@ function UsersAdmin({ token, notify }) {
     return () => { active = false; };
   }, [token, notify]);
 
+  const isSelf = account => Boolean(currentEmail && account.email && currentEmail.toLowerCase()===account.email.toLowerCase());
   const changeStatus = async account => {
+    if(isSelf(account))return;
     const action = account.status === 'ACTIVE' ? 'deactivate' : 'reactivate';
     setBusyUserId(account.user_id);
     try {
@@ -578,6 +578,7 @@ function UsersAdmin({ token, notify }) {
   };
 
   const remove = async account => {
+    if(isSelf(account))return;
     setBusyUserId(account.user_id);
     try {
       await api(`/admin/accounts/${encodeURIComponent(account.user_id)}`, token, { method:'DELETE' });
@@ -599,18 +600,18 @@ function UsersAdmin({ token, notify }) {
     </div>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:grid">
-        <span>{t('adminUser')}</span><span>Rol</span><span>{t('adminStatus')}</span><span>{t('adminCreated')}</span><span>{t('adminLastLogin')}</span><span>{t('adminActions')}</span>
+        <span>{t('adminUser')}</span><span>{t('adminRole')}</span><span>{t('adminStatus')}</span><span>{t('adminCreated')}</span><span>{t('adminLastLogin')}</span><span>{t('adminActions')}</span>
       </div>
       <div className="divide-y divide-slate-100">
         {accounts.map(account => <div key={account.user_id} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] lg:items-center">
-          <div className="min-w-0"><div className="truncate font-semibold text-slate-800">{account.email || t('adminEmailUnavailable')}</div><div className="mt-1 truncate text-xs text-slate-400">{account.user_id}</div></div>
+          <div className="min-w-0"><div className="truncate font-semibold text-slate-800">{account.email || t('adminEmailUnavailable')}</div></div>
           <div><Pill tone={account.role === 'ADMIN' ? 'blue' : 'slate'}>{account.role}</Pill></div>
-          <div><Pill tone={account.status === 'ACTIVE' ? 'green' : 'amber'}>{account.status}</Pill></div>
-          <div className="text-xs text-slate-600">{formatTime(account.created_at)}</div>
-          <div className="text-xs text-slate-600">{account.last_login_at ? formatTime(account.last_login_at) : '—'}</div>
+          <div><Pill tone={account.status === 'ACTIVE' ? 'green' : 'amber'}>{t(account.status==='ACTIVE'?'accountActive':'accountInactive')}</Pill></div>
+          <div className="text-xs text-slate-600"><span className="lg:hidden">{t('adminCreated')}: </span>{formatTime(account.created_at)}</div>
+          <div className="text-xs text-slate-600"><span className="lg:hidden">{t('adminLastLogin')}: </span>{account.last_login_at ? formatTime(account.last_login_at) : '—'}</div>
           <div className="flex flex-wrap gap-2">
-            <button disabled={busyUserId===account.user_id} onClick={() => changeStatus(account)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">{t(account.status === 'ACTIVE'?'adminDeactivate':'adminReactivate')}</button>
-            <button disabled={busyUserId===account.user_id} onClick={() => setDeleteTarget(account)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 disabled:opacity-50">{t('adminDelete')}</button>
+            <button disabled={isSelf(account)||busyUserId===account.user_id} onClick={() => changeStatus(account)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">{t(account.status === 'ACTIVE'?'adminDeactivate':'adminReactivate')}</button>
+            <button disabled={isSelf(account)||busyUserId===account.user_id} onClick={() => setDeleteTarget(account)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 disabled:opacity-50">{t('adminDelete')}</button>
           </div>
         </div>)}
       </div>
@@ -641,6 +642,7 @@ export default function AdminShell({
   token,
   environment,
   onPurged,
+  currentEmail,
 }) {
   const t=useText();
   const [section,setSection] = useState('overview');
@@ -653,7 +655,7 @@ export default function AdminShell({
     {section === 'sources' && <SourcesAdmin {...props}/>} 
     {section === 'nomenclatures' && <NomenclaturesAdmin token={token} notify={notify}/>} 
     {section === 'coverage' && <CoverageAdmin token={token} notify={notify}/>} 
-    {section === 'users' && <UsersAdmin token={token} notify={notify}/>} 
+    {section === 'users' && <UsersAdmin token={token} notify={notify} currentEmail={currentEmail}/>} 
     {section === 'logs' && <Logs runs={runHistory}/>} 
   </div>;
 }

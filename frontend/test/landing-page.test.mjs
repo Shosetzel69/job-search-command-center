@@ -12,8 +12,9 @@ test('#696: public landing preserves signed-out boundary and Google credential w
   const block = main.slice(main.indexOf('function SignedOutScreen('), main.indexOf('function SidebarBadge('));
   assert.ok(block.includes('<GoogleSignIn clientId={clientId} loginHint={loginHint} allowAutoRestore={allowAutoRestore} onCredential={onCredential}'));
   assert.ok(block.includes("disabled={authStatus==='authenticating'}"));
-  assert.ok(block.includes('<LandingPage signIn={<>{signIn}'));
-  assert.match(block, /emailEnabled&&<EmailSignIn/);
+  assert.match(block, /<LandingPage signIn=\{<div[^>]*>\s*<div[^>]*>\{signIn\}/);
+  assert.match(block, /t\('authOr'\)/);
+  assert.match(block, /emailEnabled&&<>[\s\S]*?<EmailSignIn/);
   assert.ok(block.includes('onAuthenticated={()=>onCredential(COOKIE_SESSION_BEARER,true)}'));
   assert.ok(block.includes('<EnvironmentMarker environment={environment}/>'));
   assert.ok(main.includes('onCredential={handleCredential} environment={environment}'));

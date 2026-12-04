@@ -16,7 +16,7 @@ test('P4 W2 mobile navigation exposes Jobs, manual analysis, applications, archi
   const start = main.indexOf('function BottomNav(');
   const end = main.indexOf('function ProfileMenu', start);
   const block = main.slice(start, end);
-  assert.match(block, /\['jobs',t\('jobs'\)/);
+  assert.match(block, /\['jobs',t\('triage'\)/);
   assert.match(block, /\['analysis',t\('analysis'\)/);
   assert.match(block, /\['archived',t\('archived'\)/);
   assert.match(block, /\['applications',t\('applications'\)/);
@@ -32,7 +32,8 @@ test('mobile filter surface uses sticky search and a bottom sheet', () => {
   assert.match(block, /sticky top-14/);
   assert.match(block, /aria-label=\{t\('displayFilters'\)\}/);
   assert.match(block, /role="dialog"/);
-  assert.match(block, /ScopeBadge scope="GUI ONLY"/);
+  assert.match(block, /t\('displayFiltersNote'\)/);
+  assert.match(block, /t\('workModeFilterNote'\)/);
   assert.match(block, /mobileOpen&&/);
 });
 
@@ -81,8 +82,8 @@ test('pagination arrows have localized names, desktop top and shared bottom cont
   assert.match(next, /disabled=\{loading\|\|loadingMore\|\|!hasMore\}/);
   assert.match(next, /onClick=\{onNext\}/);
 
-  assert.match(block, /paginate&&<div className="hidden md:block">\{controls\("sus"\)\}/);
-  assert.match(block, /paginate&&controls\('jos'\)/);
+  assert.match(block, /paginate&&<div className="hidden md:block">\{controls\(t\("pageTop"\)\)\}/);
+  assert.match(block, /paginate&&controls\(t\('pageBottom'\)\)/);
   assert.doesNotMatch(block, />Anterioara<\/button>|>Urmatoarea<\/button>/);
 });
 
@@ -106,7 +107,8 @@ test('L1.11 FIT visual summary preserves scores and explanations on demand',()=>
   assert.match(summary,/aria-hidden="true"/);
   assert.match(summary,/aria-expanded=\{expanded\}/);
   assert.match(summary,/setExpanded\(value=>!value\)/);
-  assert.doesNotMatch(summary,/row\.weight|row\.points|row\.reason/);
+  assert.match(summary,/row\.weight/);
+  assert.doesNotMatch(summary,/row\.points|row\.reason/);
   assert.match(details,/\{expanded&&/);
   assert.match(details,/row\.weight/);
   assert.match(details,/row\.grade/);
