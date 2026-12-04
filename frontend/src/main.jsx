@@ -237,7 +237,7 @@ function Header({view,running,onRun,refreshDisabled=false,metrics}) {
   const summary=view==='jobs'&&metrics?`${metrics.jobs??"—"} ${t('newInPeriod')} · ${metrics.high??"—"} ${t('highFit')}`:'';
   return <header className="flex items-center justify-between gap-3">
     <div className="min-w-0"><div className="hidden text-xs font-semibold tracking-[0.16em] text-slate-400 sm:block">{date}</div><h1 className="truncate font-display text-xl font-bold tracking-tight text-slate-950 sm:mt-1 sm:text-2xl">{titles[view]}</h1>{summary&&<div className="mt-0.5 truncate text-xs font-medium text-slate-500 md:hidden">{summary}</div>}</div>
-    {(view==='jobs'||view==='review'||view==='admin')&&<button onClick={onRun} disabled={running||refreshDisabled} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:px-4 sm:text-sm"><Icon name="refresh" className={cx('h-4 w-4',running&&'animate-spin')}/><span className="hidden sm:inline" >{t(running?'refreshing':'refreshJobs')}</span><span className="sm:hidden">{running?'...':t('refresh')}</span></button>}
+    {(view==='jobs'||view==='review'||view==='admin')&&<button onClick={onRun} disabled={running||refreshDisabled} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-11 sm:px-4 sm:text-sm"><Icon name="refresh" className={cx('h-4 w-4',running&&'animate-spin')}/><span className="hidden sm:inline" >{t(running?'refreshing':'refreshJobs')}</span><span className="sm:hidden">{running?'...':t('refresh')}</span></button>}
   </header>;
 }
 
@@ -256,22 +256,22 @@ function RunProgressPanel({status}) {const t=useText();
     </div>
     <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600 transition-[width] duration-500" style={{width:`${progress.percent}%`}}/></div>
     <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">GOOD {progress.good}</span>
-      <span className="rounded-full bg-red-50 px-2.5 py-1 text-red-700">FAIL {progress.failed}</span>
-      {progress.skipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">SKIP {progress.skipped}</span>}
-      {progress.preflightSkipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">SKIP CONFIG {progress.preflightSkipped}</span>}
-      {progress.blocked>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">BLOCKED {progress.blocked}</span>}
-      {progress.noExtractable>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">FARA EXTRACTIE {progress.noExtractable}</span>}
-      {progress.partial>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">PARTIAL {progress.partial}</span>}
-      {progress.terminal&&<span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">JOBURI {progress.jobsPublished}</span>}
+      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{t('runGood')} {progress.good}</span>
+      <span className="rounded-full bg-red-50 px-2.5 py-1 text-red-700">{t('runFailed')} {progress.failed}</span>
+      {progress.skipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runSkipped')} {progress.skipped}</span>}
+      {progress.preflightSkipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runPreflight')} {progress.preflightSkipped}</span>}
+      {progress.blocked>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">{t('runBlocked')} {progress.blocked}</span>}
+      {progress.noExtractable>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runNoExtract')} {progress.noExtractable}</span>}
+      {progress.partial>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">{t('runPartial')} {progress.partial}</span>}
+      {progress.terminal&&<span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">{t('runPublished')} {progress.jobsPublished}</span>}
     </div>
   </section>;
 }
 
 function MetricCard({value,label,note,icon,tone='blue',active,onClick}){const tones={blue:'bg-blue-50 text-blue-600',amber:'bg-amber-50 text-amber-600',violet:'bg-violet-50 text-violet-600',slate:'bg-slate-100 text-slate-600'};return<button onClick={onClick} className={cx('w-full rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md',active?'border-blue-400 ring-4 ring-blue-50':'border-slate-200')}><div className="flex items-start gap-3"><span className={cx('grid h-9 w-9 place-items-center rounded-xl',tones[tone])}><Icon name={icon}/></span><div><div className="text-2xl font-bold leading-none text-slate-950">{value??"—"}</div><div className="mt-1 text-sm text-slate-600">{label}</div><div className="mt-1 text-xs text-slate-400">{note}</div></div></div></button>;}
-function MobileKpiChip({value,label,active,onClick}){return<button type="button" onClick={onClick} className={cx('min-w-[7rem] rounded-xl border px-3 py-2 text-left shadow-sm',active?'border-blue-300 bg-blue-50':'border-slate-200 bg-white')}><span className="block text-lg font-bold leading-none text-slate-950">{value??"—"}</span><span className="mt-1 block text-[11px] font-medium text-slate-500">{label}</span></button>;}
+function MobileKpiChip({value,label,active,onClick}){return<button type="button" onClick={onClick} className={cx('min-w-0 rounded-xl border px-3 py-2 text-left shadow-sm',active?'border-blue-300 bg-blue-50':'border-slate-200 bg-white')}><span className="block text-lg font-bold leading-none text-slate-950">{value??"—"}</span><span className="mt-1 block text-[11px] font-medium text-slate-500">{label}</span></button>;}
 function KPIGrid({metrics,selected,onSelect}){const t=useText();const toggle=key=>onSelect(selected===key?'all':key);return<>
-  <section aria-label={t('jobSummary')} className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 md:hidden">
+  <section aria-label={t('jobSummary')} className="grid grid-cols-2 gap-2 pb-1 md:hidden">
     <MobileKpiChip value={metrics.jobs} label={t('newJobs')} active={selected==='new'} onClick={()=>toggle('new')}/>
     <MobileKpiChip value={metrics.high} label={t('highFit')} active={selected==='high'} onClick={()=>toggle('high')}/>
     <MobileKpiChip value={metrics.remote} label={t('remote')} active={selected==='remote'} onClick={()=>toggle('remote')}/>
