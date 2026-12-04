@@ -105,11 +105,6 @@ function Overview({ sources, runStatus, onNavigate }) {
   ];
   return <div className="space-y-5">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label,value,note]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-2 text-2xl font-bold text-slate-950">{value}</div><div className="mt-1 text-xs text-slate-500">{note}</div></div>)}</div>
-    <Panel title={t('adminQuickAccess')} note={t('adminSeparate')}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[['update',t('adminUpdate')],['sources',t('adminSources')],['nomenclatures',t('adminNomenclatures')],['coverage',t('adminCoverage')],['users',t('adminUsers')],['logs',t('adminLogs')]].map(([key,label]) => <button key={key} onClick={() => onNavigate(key)} className="rounded-xl border border-slate-200 p-4 text-left text-sm font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50">{label}<div className="mt-1 text-xs font-normal text-slate-400">{t('adminOpenSection')}</div></button>)}
-      </div>
-    </Panel>
   </div>;
 }
 
