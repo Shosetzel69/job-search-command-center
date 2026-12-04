@@ -103,3 +103,15 @@
   .jscc-version-b main > div { padding:10px 12px; }
   .b-card { min-height:350px; }
 }
+
+/* Match the B action order and encode the actual score, not a decorative full ring. */
+.jscc-version-b .b-deck-actions button:nth-child(1){order:0;border:2px solid #94a3b8;color:#b5c2d4;width:48px;height:48px;}
+.jscc-version-b .b-deck-actions button:nth-child(2){order:1;border:2px solid #fb7185;color:#fb7185;background:#151e30;}
+.jscc-version-b .b-deck-actions button:nth-child(3){order:3;border:2px solid #4ade80;color:#4ade80;}
+.jscc-version-b .b-deck-actions button:nth-child(4){order:2;border:2px solid #38bdf8;color:#38bdf8;}
+.jscc-version-b .b-deck-actions button:disabled{opacity:.4;}
+.jscc-version-b .b-fit-ring{position:relative;isolation:isolate;border:0;background:conic-gradient(var(--fit-color) var(--fit-progress,0%),#26334a 0);}
+.jscc-version-b .b-fit-ring:before{content:'';position:absolute;inset:5px;border-radius:50%;background:#151e30;z-index:-1;}
+.b-detail-link{display:flex;align-items:center;justify-content:center;}
+.b-card-fit{margin-top:16px;}
+@media(min-width:1200px){.b-card-fit{display:none;}}
