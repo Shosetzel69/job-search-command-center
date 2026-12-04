@@ -261,12 +261,16 @@ function RunProgressPanel({status}) {const t=useText();
       <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">{t('runGood')} {progress.good}</span>
       <span className="rounded-full bg-red-50 px-2.5 py-1 text-red-700">{t('runFailed')} {progress.failed}</span>
       {progress.skipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runSkipped')} {progress.skipped}</span>}
-      {progress.preflightSkipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runPreflight')} {progress.preflightSkipped}</span>}
       {progress.blocked>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">{t('runBlocked')} {progress.blocked}</span>}
-      {progress.noExtractable>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runNoExtract')} {progress.noExtractable}</span>}
-      {progress.partial>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">{t('runPartial')} {progress.partial}</span>}
       {progress.terminal&&<span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">{t('runPublished')} {progress.jobsPublished}</span>}
     </div>
+    {(progress.partial>0||progress.noExtractable>0)&&<div className="mt-3 border-t border-slate-200 pt-2 text-xs"><strong>{t('runOutcomeDetails')}</strong><div className="mt-1 flex flex-wrap gap-2">
+      {progress.partial>0&&<span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">{t('runPartial')} {progress.partial}</span>}
+      {progress.noExtractable>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runNoExtract')} {progress.noExtractable}</span>}
+    </div></div>}
+    {progress.preflightSkipped>0&&<div className="mt-3 border-t border-slate-200 pt-2 text-xs"><strong>{t('runOutsidePlan')}</strong><div className="mt-1">
+      {progress.preflightSkipped>0&&<span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{t('runPreflight')} {progress.preflightSkipped}</span>}
+    </div></div>}
   </section>;
 }
 
