@@ -115,3 +115,31 @@
 .b-detail-link{display:flex;align-items:center;justify-content:center;}
 .b-card-fit{margin-top:16px;}
 @media(min-width:1200px){.b-card-fit{display:none;}}
+
+/* Selected B: criteria steps on phone and search/FIT columns on browser. */
+.b-criteria-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.b-criteria-steps{display:none}
+.b-criteria-step-actions{display:none}
+.b-criteria .bg-slate-50\/60{background:#1b273d}
+.b-criteria input[type=range]{accent-color:#38bdf8}
+.b-criteria-fit{min-width:0}
+.b-account-panel{min-width:min(320px,90vw);border-radius:20px;padding:14px}
+.b-detail-actions{border-radius:18px 18px 0 0;background:#151e30}
+.jscc-version-b [data-view=analysis] [data-testid=job-row],.jscc-version-b [data-view=applications] [data-testid=job-row],.jscc-version-b [data-view=archived] [data-testid=job-row]{border-color:#303d54;background:#151e30}
+.jscc-version-b [data-view=archived] [data-testid=job-card-actions] button{color:#59c9f8}
+@media(min-width:1024px){.b-criteria-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:767px){
+ .b-criteria-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .b-criteria-steps button{border-bottom:3px solid #29364b;font-size:10px;padding:4px;overflow-wrap:anywhere}
+ .b-criteria-steps button[aria-current=step]{border-color:#38bdf8;color:#59c9f8}
+ .b-criteria-step-actions{display:flex;justify-content:space-between;gap:12px}
+ .b-criteria-step-actions button{flex:1;background:#202d43;border-radius:12px}
+ .b-criteria-step-actions button:disabled{opacity:.4}
+ .b-criteria-grid[data-step="0"] .b-criteria-search>section:not(:nth-child(1)),
+ .b-criteria-grid[data-step="1"] .b-criteria-search>section:not(:nth-child(2)),
+ .b-criteria-grid[data-step="2"] .b-criteria-search>section:nth-child(-n+2),
+ .b-criteria-grid:not([data-step="3"]) .b-criteria-fit,
+ .b-criteria-grid[data-step="3"] .b-criteria-search{display:none}
+ .b-detail-actions{position:sticky;bottom:0}
+ .jscc-version-b [data-view=analysis] [data-testid=job-row],.jscc-version-b [data-view=applications] [data-testid=job-row],.jscc-version-b [data-view=archived] [data-testid=job-row]{margin:8px;border:1px solid #303d54;border-radius:16px}
+}
