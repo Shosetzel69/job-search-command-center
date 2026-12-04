@@ -3,6 +3,22 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ adminRole:["Role","Rol"],
+ sourcePending:["Awaiting approval","Asteapta aprobare"],
+ sourceValidated:["Validated","Validate"],
+ sourceProblems:["Issues","Probleme"],
+ sourceApprovalTab:["Source approval","Aprobare surse"],
+ sourceCategoriesTab:["Source categories","Categorii surse"],
+ coverageSufficient:["Sufficient","Suficient"],
+ coverageStale:["Stale","Neactualizat"],
+ coverageInsufficient:["Insufficient","Insuficient"],
+ coverageGlobal:["Global","Global"],
+ coverageRegions:["Regions","Regiuni"],
+ coverageCountries:["Countries","Tari"],
+ accountActive:["Active","Activ"],
+ accountInactive:["Inactive","Inactiv"],
+ scopeCurrent:["Current filter","Filtrul curent"],
+ scopeWorkMode:["work mode","mod lucru"],
  alreadyInReview:['Already in review','Deja in analiza'],
  cardProgress:['Card','Cardul'],
  pageTop:['top','sus'],
