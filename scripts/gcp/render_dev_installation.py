@@ -50,12 +50,41 @@ done
     build = {"steps": [guard, *steps], "images": images, "serviceAccount": "projects/" + c["build_project"] + "/serviceAccounts/" + c["build_service_account"], "options": {"logging": "CLOUD_LOGGING_ONLY"}, "timeout": "1800s"}
     return {"service_env": {**common, "JSCC_RUNTIME_BACKEND": "gcp", "GCP_SEARCH_JOB": c["job"], "SEARCH_MODE": "disabled", "RUNTIME_DATA_SHA": sha}, "job_env": {**common, "CLOUD_RUN_JOB": c["job"]}, "build": build}
 
+def deployment_plan(config, sha, service_digest, job_digest):
+    """Render native update arguments for an already provisioned DEV installation.
+    Caller must independently verify project ownership, DB isolation, image
+    provenance, idle Retrieve, maintenance lock and baseline before execution.
+    No traffic cutover or job execution is emitted.
+    """
+    c = validate(config)
+    result = render(c, sha)
+    for digest in (service_digest, job_digest):
+        if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
+            raise ValueError("Immutable image digest required")
+    # gcloud's alternate delimiter preserves commas in installation JSON.
+    def env_arg(values):
+        return "^|^" + "|".join(k + "=" + v for k, v in values.items())
+    scope = ["--project", c["project"], "--region", c["region"]]
+    return {
+        "mode": "PLAN_ONLY",
+        "preconditions": ["verified DEV project and runtime identities", "isolated DEV database", "exact source SHA and image digest provenance", "owned maintenance lock and idle Retrieve", "capture service traffic and job baseline for rollback"],
+        "stage_service": ["gcloud", "run", "services", "update", c["service"], *scope, "--image", c["registry"] + "/jscc-service@" + service_digest, "--update-env-vars", env_arg(result["service_env"]), "--no-traffic", "--tag", "hl" + sha[:10]],
+        "update_job": ["gcloud", "run", "jobs", "update", c["job"], *scope, "--image", c["registry"] + "/jscc@" + job_digest, "--update-env-vars", env_arg(result["job_env"])],
+        "postconditions": ["stage service and verify health and database identity", "update and verify job without executing it", "independently authorize traffic cutover after pair readback", "verify serving health or restore captured baseline"],
+    }
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("sha")
+    parser.add_argument("--service-digest")
+    parser.add_argument("--job-digest")
     args = parser.parse_args()
-    print(json.dumps(render(json.loads(args.manifest.read_text()), args.sha), indent=2))
+    config = json.loads(args.manifest.read_text())
+    if bool(args.service_digest) != bool(args.job_digest):
+        parser.error("Both digests are required for deployment planning")
+    result = deployment_plan(config, args.sha, args.service_digest, args.job_digest) if args.service_digest else render(config, args.sha)
+    print(json.dumps(result, indent=2))
 
 if __name__ == "__main__":
     main()
