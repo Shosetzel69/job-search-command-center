@@ -75,7 +75,6 @@ COPY command-api/package.json ./command-api/package.json
 COPY command-api/src/ ./command-api/src/
 COPY command-api/scripts/db-evaluation-migrate-013.mjs command-api/scripts/refresh-optimized-nile.mjs ./command-api/scripts/
 COPY shared/ ./shared/
-COPY config/ ./config/
 COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
 
 RUN python3 -m py_compile \
