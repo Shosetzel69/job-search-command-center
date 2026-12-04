@@ -16,7 +16,7 @@ test('P4 W2 mobile navigation exposes Jobs, manual analysis, applications, archi
   const start = main.indexOf('function BottomNav(');
   const end = main.indexOf('function ProfileMenu', start);
   const block = main.slice(start, end);
-  assert.match(block, /\['jobs',t\('jobs'\)/);
+  assert.match(block, /\['jobs',t\('triage'\)/);
   assert.match(block, /\['analysis',t\('analysis'\)/);
   assert.match(block, /\['archived',t\('archived'\)/);
   assert.match(block, /\['applications',t\('applications'\)/);
@@ -32,7 +32,8 @@ test('mobile filter surface uses sticky search and a bottom sheet', () => {
   assert.match(block, /sticky top-14/);
   assert.match(block, /aria-label=\{t\('displayFilters'\)\}/);
   assert.match(block, /role="dialog"/);
-  assert.match(block, /ScopeBadge scope="GUI ONLY"/);
+  assert.match(block, /t\('displayFiltersNote'\)/);
+  assert.match(block, /t\('workModeFilterNote'\)/);
   assert.match(block, /mobileOpen&&/);
 });
 
