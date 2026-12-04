@@ -3,6 +3,7 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ authOr:['or','sau'],
  upNext:['Up next','Urmeaza in teanc'],
  quickDetails:['Quick details','Detalii rapide'],
  emailSignIn:["Email login","Autentificare email"],
