@@ -135,9 +135,9 @@
  .b-criteria-step-actions{display:flex;justify-content:space-between;gap:12px}
  .b-criteria-step-actions button{flex:1;background:#202d43;border-radius:12px}
  .b-criteria-step-actions button:disabled{opacity:.4}
- .b-criteria-grid[data-step="0"] .b-criteria-search>section:not(:nth-child(1)),
- .b-criteria-grid[data-step="1"] .b-criteria-search>section:not(:nth-child(2)),
- .b-criteria-grid[data-step="2"] .b-criteria-search>section:nth-child(-n+2),
+ .b-criteria-grid[data-step="0"] .b-criteria-search>details:not(:nth-child(1)),
+ .b-criteria-grid[data-step="1"] .b-criteria-search>details:not(:nth-child(2)),
+ .b-criteria-grid[data-step="2"] .b-criteria-search>details:nth-child(-n+2),
  .b-criteria-grid:not([data-step="3"]) .b-criteria-fit,
  .b-criteria-grid[data-step="3"] .b-criteria-search{display:none}
  .b-detail-actions{position:sticky;bottom:0}
