@@ -143,3 +143,7 @@
  .b-detail-actions{position:sticky;bottom:0}
  .jscc-version-b [data-view=analysis] [data-testid=job-row],.jscc-version-b [data-view=applications] [data-testid=job-row],.jscc-version-b [data-view=archived] [data-testid=job-row]{margin:8px;border:1px solid #303d54;border-radius:16px}
 }
+
+/* Compact text actions; preserve 44px touch targets on phones. */
+.auth-secondary-link{min-height:24px}
+@media(max-width:767px){.auth-secondary-link{min-height:44px}}
