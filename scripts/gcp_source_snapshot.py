@@ -62,7 +62,10 @@ def source_snapshot(expected: str | None, metadata, media, fallback, scope=None)
 
 
 def cloud_reader(bucket: str):
-    from dev_installation import dev_product_runtime
+    try:
+        from .dev_installation import dev_product_runtime
+    except ImportError:
+        from dev_installation import dev_product_runtime
     if "JSCC_DEV_INSTALLATION" in os.environ:
         if not dev_product_runtime(os.environ) or bucket != os.environ.get("GCP_RUNTIME_BUCKET"):
             raise ValueError("DEV source snapshot installation mismatch")
