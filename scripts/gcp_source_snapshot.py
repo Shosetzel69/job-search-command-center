@@ -62,7 +62,14 @@ def source_snapshot(expected: str | None, metadata, media, fallback, scope=None)
 
 
 def cloud_reader(bucket: str):
-    if not re.fullmatch(r"jscc-dev-[a-z0-9-]{1,60}", bucket):
+    try:
+        from .dev_installation import dev_product_runtime
+    except ImportError:
+        from dev_installation import dev_product_runtime
+    if "JSCC_DEV_INSTALLATION" in os.environ:
+        if not dev_product_runtime(os.environ) or bucket != os.environ.get("GCP_RUNTIME_BUCKET"):
+            raise ValueError("DEV source snapshot installation mismatch")
+    elif not re.fullmatch(r"jscc-dev-[a-z0-9-]{1,60}", bucket):
         raise ValueError("DEV GCS runtime bucket must be jscc-dev owned")
     with urllib.request.urlopen(urllib.request.Request(
             METADATA_TOKEN, headers={"Metadata-Flavor": "Google"}), timeout=15) as response:
