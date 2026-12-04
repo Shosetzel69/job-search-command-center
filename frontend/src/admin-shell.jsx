@@ -86,7 +86,7 @@ function Panel({ title, note, children, className='' }) {
 
 function Tabs({ value, onChange, items }) {
   return <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-    {items.map(([key,label]) => <button key={key} onClick={() => onChange(key)} className={cx(
+    {items.map(([key,label]) => <button key={key} aria-pressed={value===key} onClick={() => onChange(key)} className={cx(
       'rounded-xl px-3 py-2 text-sm font-semibold transition',
       value === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
     )}>{label}</button>)}
@@ -535,7 +535,7 @@ function CoverageAdmin({ token, notify }) {
 }
 
 
-function UsersAdmin({ token, notify }) {
+function UsersAdmin({ token, notify, currentEmail }) {
   const t=useText();
   const [accounts,setAccounts] = useState([]);
   const [loading,setLoading] = useState(true);
@@ -558,7 +558,9 @@ function UsersAdmin({ token, notify }) {
     return () => { active = false; };
   }, [token, notify]);
 
+  const isSelf = account => Boolean(currentEmail && account.email && currentEmail.toLowerCase()===account.email.toLowerCase());
   const changeStatus = async account => {
+    if(isSelf(account))return;
     const action = account.status === 'ACTIVE' ? 'deactivate' : 'reactivate';
     setBusyUserId(account.user_id);
     try {
@@ -573,6 +575,7 @@ function UsersAdmin({ token, notify }) {
   };
 
   const remove = async account => {
+    if(isSelf(account))return;
     setBusyUserId(account.user_id);
     try {
       await api(`/admin/accounts/${encodeURIComponent(account.user_id)}`, token, { method:'DELETE' });
@@ -594,18 +597,18 @@ function UsersAdmin({ token, notify }) {
     </div>
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="hidden grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:grid">
-        <span>{t('adminUser')}</span><span>Rol</span><span>{t('adminStatus')}</span><span>{t('adminCreated')}</span><span>{t('adminLastLogin')}</span><span>{t('adminActions')}</span>
+        <span>{t('adminUser')}</span><span>{t('adminRole')}</span><span>{t('adminStatus')}</span><span>{t('adminCreated')}</span><span>{t('adminLastLogin')}</span><span>{t('adminActions')}</span>
       </div>
       <div className="divide-y divide-slate-100">
         {accounts.map(account => <div key={account.user_id} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(220px,1.4fr)_100px_120px_150px_150px_minmax(220px,1fr)] lg:items-center">
-          <div className="min-w-0"><div className="truncate font-semibold text-slate-800">{account.email || t('adminEmailUnavailable')}</div><div className="mt-1 truncate text-xs text-slate-400">{account.user_id}</div></div>
+          <div className="min-w-0"><div className="truncate font-semibold text-slate-800">{account.email || t('adminEmailUnavailable')}</div></div>
           <div><Pill tone={account.role === 'ADMIN' ? 'blue' : 'slate'}>{account.role}</Pill></div>
           <div><Pill tone={account.status === 'ACTIVE' ? 'green' : 'amber'}>{account.status}</Pill></div>
-          <div className="text-xs text-slate-600">{formatTime(account.created_at)}</div>
-          <div className="text-xs text-slate-600">{account.last_login_at ? formatTime(account.last_login_at) : '—'}</div>
+          <div className="text-xs text-slate-600"><span className="lg:hidden">{t('adminCreated')}: </span>{formatTime(account.created_at)}</div>
+          <div className="text-xs text-slate-600"><span className="lg:hidden">{t('adminLastLogin')}: </span>{account.last_login_at ? formatTime(account.last_login_at) : '—'}</div>
           <div className="flex flex-wrap gap-2">
-            <button disabled={busyUserId===account.user_id} onClick={() => changeStatus(account)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">{t(account.status === 'ACTIVE'?'adminDeactivate':'adminReactivate')}</button>
-            <button disabled={busyUserId===account.user_id} onClick={() => setDeleteTarget(account)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 disabled:opacity-50">{t('adminDelete')}</button>
+            <button disabled={isSelf(account)||busyUserId===account.user_id} onClick={() => changeStatus(account)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">{t(account.status === 'ACTIVE'?'adminDeactivate':'adminReactivate')}</button>
+            <button disabled={isSelf(account)||busyUserId===account.user_id} onClick={() => setDeleteTarget(account)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700 disabled:opacity-50">{t('adminDelete')}</button>
           </div>
         </div>)}
       </div>
@@ -636,6 +639,7 @@ export default function AdminShell({
   token,
   environment,
   onPurged,
+  currentEmail,
 }) {
   const t=useText();
   const [section,setSection] = useState('overview');
@@ -648,7 +652,7 @@ export default function AdminShell({
     {section === 'sources' && <SourcesAdmin {...props}/>} 
     {section === 'nomenclatures' && <NomenclaturesAdmin token={token} notify={notify}/>} 
     {section === 'coverage' && <CoverageAdmin token={token} notify={notify}/>} 
-    {section === 'users' && <UsersAdmin token={token} notify={notify}/>} 
+    {section === 'users' && <UsersAdmin token={token} notify={notify} currentEmail={currentEmail}/>} 
     {section === 'logs' && <Logs runs={runHistory}/>} 
   </div>;
 }
