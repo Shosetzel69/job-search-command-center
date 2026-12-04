@@ -1,6 +1,6 @@
 import json
 import unittest
-from gcp.render_dev_installation import render
+from gcp.render_dev_installation import render, deployment_plan
 
 class PortableInstallationTests(unittest.TestCase):
     def setUp(self):
@@ -23,3 +23,23 @@ class PortableInstallationTests(unittest.TestCase):
                 render({**self.c, **change}, self.sha)
         with self.assertRaises(ValueError):
             render(self.c, "main")
+
+    def test_native_deployment_plan_is_staged_and_digest_pinned(self):
+        sd, jd = "sha256:" + "b" * 64, "sha256:" + "c" * 64
+        result = deployment_plan(self.c, self.sha, sd, jd)
+        self.assertEqual(result["mode"], "PLAN_ONLY")
+        service, job = result["stage_service"], result["update_job"]
+        self.assertEqual(service[:5], ["gcloud", "run", "services", "update", self.c["service"]])
+        self.assertEqual(job[:5], ["gcloud", "run", "jobs", "update", self.c["job"]])
+        self.assertIn("--no-traffic", service)
+        self.assertIn(self.c["registry"] + "/jscc-service@" + sd, service)
+        self.assertIn(self.c["registry"] + "/jscc@" + jd, job)
+        self.assertIn(self.c["project"], service)
+        self.assertIn(self.c["project"], job)
+        self.assertNotIn("execute", job)
+        for args in (service, job):
+            env = args[args.index("--update-env-vars") + 1]
+            self.assertTrue(env.startswith("^|^"))
+            self.assertIn("JSCC_DEV_INSTALLATION=", env)
+        with self.assertRaises(ValueError):
+            deployment_plan(self.c, self.sha, "latest", jd)
