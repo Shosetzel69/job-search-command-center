@@ -8,7 +8,7 @@ export const messages=Object.freeze({
  quickDetails:['Quick details','Detalii rapide'],
  emailSignIn:["Email login","Autentificare email"],
  emailRegister:["Create account","Creeaza cont"],
- emailForgot:["Forgot password","Am uitat parola"],
+ emailForgot:["Forgot password?","Ai uitat parola?"],
  emailAddress:["Email address","Adresa de email"],
  emailCode:["Verification code","Cod de verificare"],
  emailPassword:["Password","Parola"],
