@@ -31,8 +31,8 @@ test('global result filters preserve next/previous pagination on empty matches',
   assert.match(main, /t\('globalFilters'\)/);
   assert.match(main, /t\('emptyPage'\)/);
   assert.match(main, /onClick=\{onNext\}/);
-  assert.ok(main.includes('paginate&&<div className="hidden md:block">{controls("sus")}'));
-  assert.ok(main.includes("paginate&&controls('jos')"));
+  assert.ok(main.includes('paginate&&<div className="hidden md:block">{controls(t("pageTop"))}'));
+  assert.ok(main.includes("paginate&&controls(t('pageBottom'))"));
   assert.doesNotMatch(main, /Incarca mai multe/);
 });
 
