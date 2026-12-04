@@ -28,7 +28,7 @@ test('retrieve validation guards are wired for roles, work modes and contracts',
 });
 
 test('job filters are labelled GUI-only and explain All/N-A semantics', () => {
-  assert.match(main, /scope="GUI ONLY"/);
+  assert.match(main, /t\('displayFiltersNote'\)/);
   assert.match(main, /t\('workModeFilterNote'\)/);
 });
 
