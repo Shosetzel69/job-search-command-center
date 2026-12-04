@@ -8,6 +8,7 @@ import { triageGesture } from './ui-language.mjs';
 import { LanguageContext,LanguageProvider,LanguageSelector,useText } from './ui-language-context.jsx';
 import AdminShell from './admin-shell.jsx';
 import LandingPage from './landing-page.jsx';
+import {EmailSignIn} from './email-sign-in.jsx';
 import ActionDialog from './action-dialog.jsx';
 import { PromotionStatusPanel } from './promotion-status.jsx';
 import { CONTRACT_TYPE_OPTIONS, COUNTRY_NAMES, COUNTRY_OPTIONS, REGION_COUNTRIES, REGION_OPTIONS, WORK_MODE_OPTIONS, normalizedCountryNames } from './nomenclature-runtime.mjs';
@@ -171,11 +172,11 @@ function preferencePatchFromCriteria(criteria){return{
 function loadGoogleIdentityScript(){if(window.google?.accounts?.id)return Promise.resolve();return new Promise((resolve,reject)=>{const existing=document.querySelector('script[data-google-identity]');if(existing){existing.addEventListener('load',resolve,{once:true});existing.addEventListener('error',reject,{once:true});return;}const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.defer=true;script.dataset.googleIdentity='true';script.onload=resolve;script.onerror=()=>reject(new Error('Google Identity Services nu a putut fi incarcat.'));document.head.appendChild(script);});}
 function GoogleSignIn({clientId,loginHint,allowAutoRestore,onCredential,disabled}){const ref=useRef(null);useEffect(()=>{let active=true;if(!clientId||disabled)return undefined;loadGoogleIdentityScript().then(()=>{if(!active||!ref.current)return;const options=googleIdentityOptions({clientId,loginHint,allowAutoRestore,onCredential});window.google.accounts.id.initialize(options);ref.current.innerHTML='';window.google.accounts.id.renderButton(ref.current,{theme:'outline',size:'large',shape:'rectangular',text:'signin_with'});if(options.auto_select)window.google.accounts.id.prompt();}).catch(()=>{});return()=>{active=false;};},[clientId,loginHint,allowAutoRestore,disabled,onCredential]);return<div ref={ref} className={disabled?'pointer-events-none opacity-60':''}/>;}
 function Toast({toast}){const t=useText();if(!toast)return null;return<div className={cx('fixed bottom-5 right-5 z-[90] max-w-sm rounded-xl border bg-white px-4 py-3 text-sm text-slate-800 shadow-lg',toast.type==='success'?'border-emerald-200':toast.type==='error'?'border-red-200':'border-slate-200')} role="status"><div className="flex items-start gap-3"><span className={cx('mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full',toast.type==='success'?'bg-emerald-500':toast.type==='error'?'bg-red-500':'bg-slate-400')}/><span>{typeof toast.message==='object'&&toast.message?.key?t(toast.message.key)+(toast.message.detail??''):toast.message}</span></div></div>;}
-function SignedOutScreen({clientId,loginHint,allowAutoRestore,authError,authStatus,onCredential,environment}){
+function SignedOutScreen({clientId,loginHint,allowAutoRestore,authError,authStatus,onCredential,environment,emailEnabled}){
   const t=useText();
   const {language}=React.useContext(LanguageContext);
   const signIn=clientId?<GoogleSignIn clientId={clientId} loginHint={loginHint} allowAutoRestore={allowAutoRestore} onCredential={onCredential} disabled={authStatus==='authenticating'}/>:authError?null:<div role="status" className="text-sm text-slate-600">{t('loadingAuth')}</div>;
-  return <LandingPage signIn={signIn} language={language} languageSelector={<LanguageSelector/>} environmentMarker={<EnvironmentMarker environment={environment}/>} authError={authError} authStatus={authStatus}/>;
+  return <LandingPage signIn={<>{signIn}{emailEnabled&&<EmailSignIn disabled={authStatus==='authenticating'} onAuthenticated={()=>onCredential(COOKIE_SESSION_BEARER,true)}/>}</>} language={language} languageSelector={<LanguageSelector/>} environmentMarker={<EnvironmentMarker environment={environment}/>} authError={authError} authStatus={authStatus}/>;
 }
 
 function SidebarBadge({value,active}){return<span className={cx('ml-auto min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-semibold text-white',active?'bg-blue-500':'bg-slate-700')}>{value}</span>;}
@@ -559,6 +560,8 @@ function OnboardingPanel({onStart}) {const t=useText();
 }
 
 function App(){
+  const t=useText();
+  const [emailEnabled,setEmailEnabled]=useState(false);
   const initialUiRef=useRef(readUiState()),initialUi=initialUiRef.current;
   const[clientId,setClientId]=useState(null),[environment,setEnvironment]=useState(null),[auth,setAuth]=useState({status:'signed-out',token:null,email:null,role:null,error:null}),[dataState,setDataState]=useState({status:'idle',error:null});
   const[loginHint,setLoginHint]=useState(()=>readGoogleLoginHint()),[allowAutoRestore,setAllowAutoRestore]=useState(true);
@@ -576,7 +579,7 @@ function App(){
 
   useLayoutEffect(()=>{filtersRef.current=filters;activeViewRef.current=view;activeKpiRef.current=kpiFilter;},[filters,view,kpiFilter]);
   useEffect(()=>{registerPwa().catch(error=>{console.warn('[JSCC PWA] Service Worker registration failed:', error);});},[]);
-  useEffect(()=>{Promise.all([commandApi('/auth/config',null),commandApi('/health',null)]).then(([config,health])=>{if(!config?.configured||!config?.client_id)throw new Error('Autentificarea Google nu este configurata complet.');setClientId(config.client_id);setEnvironment(health?.environment||null);}).catch(error=>setAuth(current=>({...current,error:error.message})));},[]);
+  useEffect(()=>{Promise.all([commandApi('/auth/config',null),commandApi('/health',null)]).then(([config,health])=>{if(!config?.configured||!config?.client_id)throw new Error('Autentificarea Google nu este configurata complet.');setEmailEnabled(config.email_enabled===true);setClientId(config.client_id);setEnvironment(health?.environment||null);}).catch(error=>setAuth(current=>({...current,error:error.message})));},[]);
   useEffect(()=>()=>{pollGenerationRef.current+=1;},[]);
 
   useEffect(()=>{
@@ -696,7 +699,7 @@ function App(){
     }
   },[loadJobsPage]);
 
-  const handleCredential=useCallback(async credential=>{
+  const handleCredential=useCallback(async (credential,emailLogin=false)=>{
     const generation=++sessionGenerationRef.current;
     pollGenerationRef.current+=1;
     setAuth({status:'authenticating',token:null,email:null,role:null,error:null});
@@ -704,7 +707,8 @@ function App(){
       const session=await commandApi('/auth/session',credential,{method:'POST'});
       if(generation!==sessionGenerationRef.current)return;
       const email=session?.email||null,role=session?.role||'USER';
-      if(email){const remembered=rememberGoogleLoginHint(email);if(remembered)setLoginHint(remembered);}
+      if(email&&!emailLogin){const remembered=rememberGoogleLoginHint(email);if(remembered)setLoginHint(remembered);}
+      if(emailLogin){try{localStorage.removeItem('jobSearchGoogleAutoRestoreDisabled');localStorage.removeItem('jobSearchGoogleLoginHint');}catch{}setLoginHint(null);}
       setAllowAutoRestore(true);
       setAuth({status:'authenticated',token:COOKIE_SESSION_BEARER,email,role,error:null});
       try{
@@ -952,7 +956,7 @@ function App(){
   const openDetails=useCallback(job=>{detailScrollRef.current=window.scrollY;setDetailJob(job);},[]);
   const closeDetails=useCallback(()=>{setDetailJob(null);requestAnimationFrame(()=>window.scrollTo({top:detailScrollRef.current,behavior:'auto'}));},[]);
 
-  if(auth.status!=='authenticated')return<><SignedOutScreen clientId={clientId} loginHint={loginHint} allowAutoRestore={allowAutoRestore} authError={auth.error} authStatus={auth.status} onCredential={handleCredential} environment={environment}/><Toast toast={toast}/></>;
+  if(auth.status!=='authenticated')return<><SignedOutScreen clientId={clientId} loginHint={loginHint} allowAutoRestore={allowAutoRestore} authError={auth.error} authStatus={auth.status} onCredential={handleCredential} environment={environment} emailEnabled={emailEnabled}/><Toast toast={toast}/></>;
   const onboarding=!profileConfigured&&['jobs','analysis','archived'].includes(view);
   const countMatches=resultTotal?.scope===pageRequestKey({filters,view,kpiFilter})&&resultTotal?.basis===jobPage.countBasis&&resultTotal?.anchor===jobPage.generatedAt;
   const exactTotal=jobPage.scope===pageRequestKey({filters,view,kpiFilter})?jobPage.totals?.all:null;

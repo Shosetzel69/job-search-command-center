@@ -674,7 +674,46 @@ export async function resolveOrProvisionGoogleIdentity(payload, env = process.en
   }
 }
 
-export async function createSession(authContext, env = process.env, { db = getPool(env), now = new Date() } = {}) {
+// EMAIL accounts are independent of Google claims. No implicit account linking.
+export async function provisionVerifiedEmailIdentity(email,passwordHash,env=process.env,{db=getPool(env)}={}){
+  if(String(env.APP_ENV||'').toLowerCase()!=='dev'||env.EMAIL_AUTH_ENABLED!=='1')throw httpError('Email authentication disabled',503);
+  if(typeof email!=='string'||email!==email.trim().toLowerCase()||typeof passwordHash!=='string'||!passwordHash.startsWith('$argon2id$'))throw httpError('Invalid credentials',400);
+  const row=await withTransaction(async tx=>{
+    await lockSharedAccountProvisioning(tx);
+    const existing=await tx.query("SELECT identity_id FROM user_identity WHERE lower(email)=$1 OR (provider='EMAIL' AND provider_subject=$1)",[email]);
+    if(existing.rows.length)throw httpError('Registration unavailable',409);
+    await assertAdmissionAllowed(tx,env);
+    const userId=randomUUID(),profileId=randomUUID(),identityId=randomUUID();
+    await tx.query("INSERT INTO app_user(user_id,role,status) VALUES ($1,'USER','ACTIVE')",[userId]);
+    await tx.query("INSERT INTO user_identity(identity_id,user_id,provider,provider_subject,email,email_verified) VALUES ($1,$2,'EMAIL',$3,$3,true)",[identityId,userId,email]);
+    await tx.query('INSERT INTO email_password_credential(identity_id,password_hash) VALUES ($1,$2)',[identityId,passwordHash]);
+    await tx.query('INSERT INTO profile(profile_id,user_id,provisioned_at) VALUES ($1,$2,NULL)',[profileId,userId]);
+    return {user_id:userId,profile_id:profileId,role:'USER',status:'ACTIVE',email,email_verified:true};
+  },{env,db});
+  return completeEmailProvisioning(row,env,{db});
+}
+export async function completeEmailProvisioning(row,env=process.env,{db=getPool(env)}={}){
+  if(!row||row.status!=='ACTIVE'||row.deletion_started_at||row.role!=='USER'||!row.email_verified)throw httpError('Account unavailable',403);
+  if(!row.provisioned_at){
+    await ensureTenant(String(row.profile_id),{env,db});
+    await initializePersonalDomain(row,false,null,env,db);
+    await verifyTenantMapping(String(row.profile_id),{env,db});
+    await finalizeSharedProvisioning(row,false,null,env,db);
+  }
+  await verifyAccountReadyForSession(db,row.user_id);
+  return accountContext(row);
+}
+export async function emailCredential(email,env=process.env,{db=getPool(env)}={}){
+  const result=await db.query(`SELECT a.user_id,a.role,a.status,a.deletion_started_at,
+    p.profile_id,p.provisioned_at,i.email,i.email_verified,c.password_hash
+    FROM user_identity i JOIN app_user a ON a.user_id=i.user_id
+    JOIN email_password_credential c ON c.identity_id=i.identity_id
+    JOIN profile p ON p.user_id=a.user_id
+    WHERE i.provider='EMAIL' AND i.provider_subject=$1`,[email]);
+  return result.rows?.[0]||null;
+}
+
+export async function createSession(authContext, env = process.env, { db = getPool(env), now = new Date(), credentialHash = null } = {}) {
   if (!authContext?.user_id) throw httpError('Authenticated user is required', 401);
   await verifyAccountReadyForSession(db, authContext.user_id);
 
@@ -686,6 +725,10 @@ export async function createSession(authContext, env = process.env, { db = getPo
     await lockAccountLifecycle(tx, authContext.user_id);
     const row = await accountStateForUser(tx, authContext.user_id);
     assertSharedAccountReady(row);
+    if(credentialHash!==null){
+      const credential=await tx.query("SELECT c.password_hash FROM email_password_credential c JOIN user_identity i ON i.identity_id=c.identity_id WHERE i.user_id=$1 AND i.provider='EMAIL'",[authContext.user_id]);
+      if(credential.rows?.[0]?.password_hash!==credentialHash)throw httpError('Invalid credentials',401);
+    }
     await tx.query('DELETE FROM user_session WHERE expires_at <= now() OR revoked_at IS NOT NULL AND revoked_at < now() - interval \'1 day\'');
     await tx.query(
       `INSERT INTO user_session(session_id_hash, user_id, created_at, expires_at)
@@ -710,7 +753,7 @@ export async function resolveSession(rawToken, env = process.env, options = {}) 
        FROM user_session s
        JOIN app_user a ON a.user_id = s.user_id
        LEFT JOIN profile p ON p.user_id = a.user_id
-       LEFT JOIN user_identity i ON i.user_id = a.user_id AND i.provider = 'GOOGLE'
+       LEFT JOIN user_identity i ON i.user_id = a.user_id AND i.provider IN ('GOOGLE','EMAIL')
       WHERE s.session_id_hash = $1
         AND s.revoked_at IS NULL
         AND s.expires_at > $2`,
@@ -1552,7 +1595,7 @@ export async function listAccounts(authContext, env = process.env, { db = getPoo
             i.email, i.email_verified,
             (SELECT max(s.created_at) FROM user_session s WHERE s.user_id = a.user_id) AS last_login_at
        FROM app_user a
-       LEFT JOIN user_identity i ON i.user_id = a.user_id AND i.provider = 'GOOGLE'
+       LEFT JOIN user_identity i ON i.user_id = a.user_id AND i.provider IN ('GOOGLE','EMAIL')
       ORDER BY a.created_at ASC, a.user_id ASC`,
   );
   return result.rows || [];

@@ -47,6 +47,8 @@ import { devPurgeActive } from './runtime-gcp.js';
 import { advanceProfileEvaluation } from './evaluation-advance.js';
 import { listGlobalProfileJobs } from './global-job-listing.js';
 
+import {emailAuthReady,executeEmailAuth} from './email-auth-service.js';
+
 const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 const COOKIE_SENTINEL = '__JSCC_COOKIE_SESSION__';
 const SYSTEM_PATCH_KEYS = new Set([
@@ -144,9 +146,30 @@ export async function handleAuthRoute(request, env) {
 
   if (request.method === 'GET' && url.pathname === '/auth/config') {
     return json(
-      { client_id:env.GOOGLE_CLIENT_ID || null, configured:authConfigured(env) },
+      { client_id:env.GOOGLE_CLIENT_ID || null, configured:authConfigured(env), email_enabled:emailAuthReady(env) },
       authConfigured(env) ? 200 : 503,
     );
+  }
+
+  const emailAction=url.pathname.match(/^\/auth\/email\/(register-code|reset-code|register|login|reset)$/)?.[1];
+  if(request.method==='POST'&&emailAction){
+    requireSameOrigin(request,env);
+    try{
+      if(!emailAuthReady(env))return json({error:'Email authentication unavailable'},503);
+      if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return json({error:'Invalid request'},400);
+      const reader=request.body?.getReader();
+      if(!reader)return json({error:'Invalid request'},400);
+      let bytes=0;const chunks=[];
+      for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>8192){await reader.cancel();return json({error:'Invalid request'},413);}chunks.push(value);}
+      let input;try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return json({error:'Invalid request'},400);}
+      const result=await executeEmailAuth(emailAction,input,env);
+      if(!result.context)return json(result);
+      const created=await createSession(result.context,env,{credentialHash:result.credentialHash});
+      return withCookie(json(summary(result.context)),sessionCookie(created.rawToken));
+    }catch(error){
+      const status=[400,401,403,429,503].includes(error?.status)?error.status:503;
+      return json({error:status===429?'Try again later':status===400?'Invalid request':status===503?'Email authentication unavailable':'Invalid email or credentials'},status);
+    }
   }
 
   if (request.method === 'POST' && url.pathname === '/auth/session') {

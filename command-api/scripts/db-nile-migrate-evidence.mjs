@@ -13,8 +13,8 @@ const db=new pg.Pool({connectionString:url,max:2,connectionTimeoutMillis:10000,i
 try {
   await attestNativeDatabase(db);
   const items=await loadMigrations();
-  const expected=Array.from({length:16},(_,i)=>String(i+1).padStart(3,'0'));
-  if(items.length!==16||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
+  const expected=Array.from({length:items.length},(_,i)=>String(i+1).padStart(3,'0'));
+  if(items.length<17||items[16].name!=='017_email_auth.sql'||items.some((m,i)=>m.version!==expected[i]))throw new Error('W025_M01 invalid migration inventory');
   // Exercise the real 011 -> 012 DEV release path on the attested disposable
   // native Nile instance, not against managed DEV. Retain the complete
   // ledger, cardinality, schema and idempotence oracles below.
@@ -83,13 +83,13 @@ try {
   // Exercise the exact DEV release entrypoint on the admitted disposable native DB.
   const {prepareOrApply659}=await import('./db-evaluation-migrate-014-016.mjs');
   const p659Env={...evaluationEnv,P659_MIGRATION_MODE:'inspect'};
-  const before659=await prepareOrApply659({env:p659Env,buildIdentity,db,migrations:items});
+  const before659=await prepareOrApply659({env:p659Env,buildIdentity,db,migrations:items.slice(0,16)});
   if(before659.before!=='PENDING_014_016'||before659.applied.length)throw Error('P659_MIGRATION_NATIVE_INSPECT');
   const env659={...p659Env,P659_MIGRATION_MODE:'apply',P659_MIGRATION_OWNER_GATE:'APPROVE_659_DEV_NILE_014_016_'+source};
-  const next=await prepareOrApply659({env:env659,buildIdentity,db,migrations:items});
+  const next=await prepareOrApply659({env:env659,buildIdentity,db,migrations:items.slice(0,16)});
   if(next.after!=='ALREADY_APPLIED'||next.applied.length!==3||next.applied[0]!=='014_shared_evaluation_basis.sql'||next.applied[1]!=='015_profile_job_read_model.sql'||next.applied[2]!=='016_shared_basis_temporal_validity.sql')
     throw Error('W025_M01 014 apply mismatch');
-  const retry659=await prepareOrApply659({env:env659,buildIdentity,db,migrations:items});
+  const retry659=await prepareOrApply659({env:env659,buildIdentity,db,migrations:items.slice(0,16)});
   if(retry659.before!=='ALREADY_APPLIED'||retry659.applied.length)throw Error('P659_MIGRATION_NATIVE_RETRY');
   console.log('P659_MIGRATION_NATIVE_INSPECT_APPLY_RETRY=PASS');
   const initial=await db.query('SELECT generation,journal_complete FROM job_evaluation_generation WHERE singleton=true');
@@ -137,8 +137,27 @@ try {
     await client.query('ROLLBACK');
     console.log('EVALUATION016_NATIVE_TEMPORAL_PROOF=PASS');
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+  // Certify the same bounded entrypoint used by the DEV release, on disposable CI only.
+  const {prepareOrApplyEmail017}=await import('./db-email-migrate-017.mjs');
+  const emailEnv={...evaluationEnv,EMAIL017_MODE:'inspect'};
+  const before017=await prepareOrApplyEmail017({env:emailEnv,buildIdentity,db,migrations:items});
+  if(before017.before!=='PENDING_017'||before017.applied)throw Error('EMAIL017_NATIVE_INSPECT_MISMATCH');
+  const apply017={...emailEnv,EMAIL017_MODE:'apply',EMAIL017_OWNER_GATE:'APPROVE_EMAIL_DEV_NILE_017_'+source};
+  const applied017=await prepareOrApplyEmail017({env:apply017,buildIdentity,db,migrations:items});
+  if(!applied017.applied||applied017.after!=='ALREADY_APPLIED')throw Error('EMAIL017_NATIVE_APPLY_MISMATCH');
+  const retry017=await prepareOrApplyEmail017({env:apply017,buildIdentity,db,migrations:items});
+  if(retry017.applied||retry017.after!=='ALREADY_APPLIED')throw Error('EMAIL017_NATIVE_RETRY_MISMATCH');
+  console.log('EMAIL017_NATIVE_ENTRYPOINT_INSPECT_APPLY_RETRY=PASS');
+  // Future migrations are executed generically only on this disposable CI instance.
+  const futureMigration=await migrate({db});
+  if(JSON.stringify(futureMigration.applied)!==JSON.stringify(items.slice(17).map(m=>m.name))||futureMigration.current!==items.at(-1).version)throw Error('W025_FUTURE_MIGRATION_MISMATCH');
+  for(const name of ['email_password_credential','email_auth_challenge','email_auth_rate_limit']){
+    const present=await db.query('SELECT to_regclass($1) IS NOT NULL AS present',['public.'+name]);
+    if(present.rows[0]?.present!==true)throw Error('EMAIL017_NATIVE_SCHEMA_MISSING');
+  }
+  console.log('EMAIL017_NATIVE_APPLY=PASS');
   const stored=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
-  if(stored.rows.length!==16||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
+  if(stored.rows.length!==items.length||stored.rows.some((r,i)=>r.version!==items[i].version||r.checksum!==items[i].checksum))
     throw new Error('W025_M01 checksum mismatch');
   const schema=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='coverage_scope_state' AND column_name='role_subfamilies'");
   if(schema.rowCount!==1)throw new Error('W025_M01 role family schema absent');
@@ -146,7 +165,7 @@ try {
   if(requestTable.rowCount!==1)throw new Error('Retrieve request tenant schema absent');
   console.log('W025_MIGRATIONS_FIRST=PASS');
   const second=await migrate({db});
-  if(second.applied.length!==0||second.current!=='016')throw new Error('W025_M02 not idempotent');
+  if(second.applied.length!==0||second.current!==items.at(-1).version)throw new Error('W025_M02 not idempotent');
   const again=await db.query('SELECT version,checksum FROM schema_migrations ORDER BY version');
   if(JSON.stringify(stored.rows)!==JSON.stringify(again.rows))throw new Error('W025_M02 migration ledger changed');
   console.log('W025_MIGRATIONS_IDEMPOTENCE=PASS');

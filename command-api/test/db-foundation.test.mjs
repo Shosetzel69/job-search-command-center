@@ -98,9 +98,9 @@ test('migration runner applies once, is advisory-locked and then idempotent', as
       if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') return { rows:[] };
       if (text.includes("pg_advisory_xact_lock(hashtext('jscc-schema-migrate'))")) return { rows:[{}] };
       if (text.includes("to_regclass('public.schema_migrations')")) return { rows:[{ table_name:tableExists ? 'schema_migrations' : null }] };
-      if (text.startsWith('SELECT version, checksum')) return { rows:[...applied].map(([version,checksum]) => ({version,checksum})) };
+      if (text.startsWith('SELECT version, name, checksum')) return { rows:[...applied].map(([version,entry]) => ({version,...entry})) };
       if (text.includes('CREATE TABLE schema_migrations')) { tableExists = true; return { rows:[] }; }
-      if (text.startsWith('INSERT INTO schema_migrations')) { applied.set(params[0], params[2]); return { rows:[] }; }
+      if (text.startsWith('INSERT INTO schema_migrations')) { applied.set(params[0], {name:params[1],checksum:params[2]}); return { rows:[] }; }
       return { rows:[] };
     },
     release:() => {},
@@ -123,7 +123,7 @@ test('migration runner rejects checksum drift under the migration lock', async (
       if (text === 'BEGIN' || text === 'ROLLBACK') return { rows:[] };
       if (text.includes("pg_advisory_xact_lock(hashtext('jscc-schema-migrate'))")) return { rows:[{}] };
       if (text.includes("to_regclass('public.schema_migrations')")) return { rows:[{ table_name:'schema_migrations' }] };
-      if (text.startsWith('SELECT version, checksum')) return { rows:[{ version:'001', checksum:'different' }] };
+      if (text.startsWith('SELECT version, name, checksum')) return { rows:[{ version:'001', name:'001_foundation.sql', checksum:'different' }] };
       throw new Error(`unexpected query: ${text}`);
     },
     release:() => {},

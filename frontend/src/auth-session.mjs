@@ -57,7 +57,7 @@ export function isProtectedAuthFailure(input, response, target = globalThis.wind
   const url = requestUrl(input, target);
   if (!url) return false;
   if (target?.location?.origin && url.origin !== target.location.origin) return false;
-  return !['/auth/session','/auth/config','/auth/logout','/health'].includes(url.pathname);
+  return !url.pathname.startsWith('/auth/email/') && !['/auth/session','/auth/config','/auth/logout','/health'].includes(url.pathname);
 }
 
 export function installAuthFailureReload(target = globalThis.window) {

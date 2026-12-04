@@ -3,6 +3,22 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ emailSignIn:["Email login","Autentificare email"],
+ emailRegister:["Create account","Creeaza cont"],
+ emailForgot:["Forgot password","Am uitat parola"],
+ emailAddress:["Email address","Adresa de email"],
+ emailCode:["Verification code","Cod de verificare"],
+ emailPassword:["Password","Parola"],
+ emailPasswordRule:["At least 15 characters","Minimum 15 caractere"],
+ emailCodeSent:["If eligible, you will receive a code. Check your inbox and spam.","Daca solicitarea este eligibila, vei primi un cod. Verifica inbox si spam."],
+ emailResetDone:["Password changed. Sign in again.","Parola a fost schimbata. Autentifica-te din nou."],
+ emailRateLimit:["Too many requests. Try again later.","Prea multe solicitari. Incearca mai tarziu."],
+ emailUnavailable:["Email authentication temporarily unavailable.","Autentificarea prin email este temporar indisponibila."],
+ emailInvalid:["Invalid email, code or password.","Adresa, codul sau parola sunt invalide."],
+ emailProcessing:["Processing...","Se proceseaza..."],
+ emailSendCode:["Send verification code","Trimite cod"],
+ emailReset:["Reset password","Reseteaza parola"],
+ emailRestart:["Restart or request another code","Reia sau solicita alt cod"],
  adminSourceUpdated:["Source updated.","Sursa a fost actualizata."],
  adminSourceAdded:["Source added to the approval workflow.","Sursa a fost adaugata in fluxul de aprobare."],
  adminRemoveSourcePrompt:["Permanently remove source","Elimini definitiv sursa"],
