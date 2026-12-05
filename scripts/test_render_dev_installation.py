@@ -12,7 +12,8 @@ class PortableInstallationTests(unittest.TestCase):
         api, job = result["service_env"], result["job_env"]
         self.assertEqual(api["JSCC_DEV_INSTALLATION"], job["JSCC_DEV_INSTALLATION"])
         self.assertEqual(json.loads(api["JSCC_DEV_INSTALLATION"])["bucket"], self.c["bucket"])
-        self.assertEqual(job["CLOUD_RUN_JOB"], api["GCP_SEARCH_JOB"])
+        self.assertNotIn("CLOUD_RUN_JOB", job)
+        self.assertEqual(json.loads(job["JSCC_DEV_INSTALLATION"])["job"], api["GCP_SEARCH_JOB"])
         self.assertEqual(len(result["build"]["images"]), 2)
         self.assertIn("$$1", result["build"]["steps"][0]["args"][1])
         self.assertNotIn("jscc-shared", json.dumps(result))
