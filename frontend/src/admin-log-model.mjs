@@ -129,22 +129,24 @@ export function sourceResultRows(run) {
   });
 }
 
-export function sourceAccountingLabel(item) {
+export function sourceAccountingLabel(item,language='ro') {
   if (!item || !item.scopeMode) return null;
   const fmt = value => Number.isInteger(value) ? String(value) : '—';
+  if(normalizeLanguage(language)==='en')return `${item.scopeMode} · raw ${fmt(item.rawRecords)} · scope excluded ${fmt(item.scopeExcluded)} · quality excluded ${fmt(item.qualityExcluded)} · canonical ${fmt(item.canonicalPublished)}`;
   return `${item.scopeMode} · brut ${fmt(item.rawRecords)} · scope ${fmt(item.scopeExcluded)} excluse · calitate ${fmt(item.qualityExcluded)} excluse · ${fmt(item.canonicalPublished)} canonice`;
 }
 
-export function sourceResultDetail(item) {
+export function sourceResultDetail(item,language='ro') {
+  const en=normalizeLanguage(language)==='en';
   if (!item) return '—';
   if (item.outcome === 'failed') {
     return [item.errorCode, item.failureStage, item.httpStatus ? `HTTP ${item.httpStatus}` : null]
-      .filter(Boolean).join(' · ') || item.message || 'Eroare clasificata';
+      .filter(Boolean).join(' · ') || item.message || (en?'Classified error':'Eroare clasificata');
   }
   if (['partial','blocked','no_extractable_jobs'].includes(item.outcome)) {
-    return item.message || [item.httpStatus ? `HTTP ${item.httpStatus}` : null].filter(Boolean).join(' · ') || 'Diagnostic disponibil';
+    return item.message || [item.httpStatus ? `HTTP ${item.httpStatus}` : null].filter(Boolean).join(' · ') || (en?'Diagnostic available':'Diagnostic disponibil');
   }
-  if (item.outcomeMeta?.kind === 'expected') return item.message || 'Neexecutata conform starii/politicii curente';
+  if (item.outcomeMeta?.kind === 'expected') return item.message || (en?'Not executed under current status/policy':'Neexecutata conform starii/politicii curente');
   return item.message || '—';
 }
 
@@ -177,3 +179,8 @@ export function runSummaryLabel(run, language='ro') {
   const jobs = Number(run?.jobs_published ?? 0);
   return en?`${sources} sources evaluated · ${jobs} jobs published`:`${sources} surse evaluate · ${jobs} joburi publicate`;
 }
+
+const OUTCOME_EN=Object.freeze({success:'Successful',success_empty:'Successful, no results',partial:'Partial',blocked:'Blocked',no_extractable_jobs:'No extractable jobs',failed:'Failed',deferred_provider:'Deferred provider',blocked_credentials:'Credentials required',validation_pending:'Validation pending',disabled_config:'Disabled by configuration',excluded_policy:'Excluded by policy',skipped:'Skipped',unknown:'Unknown'});
+const EXCLUSION_EN=Object.freeze({duplicate:'Duplicate',date:'Publication date',role:'Role',company:'Company',work_mode:'Work mode',contract:'Contract type',geo:'Geography',repost:'Repost',freshness:'Freshness',other:'Other'});
+export function outcomeLabel(outcome,language){return normalizeLanguage(language)==='en'?(OUTCOME_EN[outcome]||OUTCOME_EN.unknown):sourceOutcomeMeta(outcome).label;}
+export function exclusionLabel(key,language){return normalizeLanguage(language)==='en'?(EXCLUSION_EN[key]||key):(EXCLUSION_CATEGORY_LABELS[key]||key);}

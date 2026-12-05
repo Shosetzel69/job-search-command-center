@@ -193,3 +193,10 @@ test('canonical accounting is distinct from legacy snapshot and unknown is not z
 test('run summary English does not expose Romanian static labels',()=>{
  assert.equal(runSummaryLabel({sources_processed:2,jobs_published:3},'en'),'2 sources evaluated · 3 jobs published');
 });
+
+test('English source detail labels retain machine error codes',async()=>{
+ const {outcomeLabel,exclusionLabel,sourceResultDetail}=await import('../src/admin-log-model.mjs');
+ assert.equal(outcomeLabel('partial','en'),'Partial');
+ assert.equal(exclusionLabel('geo','en'),'Geography');
+ assert.equal(sourceResultDetail({outcome:'failed',errorCode:'HTTP_ERROR'},'en'),'HTTP_ERROR');
+});
