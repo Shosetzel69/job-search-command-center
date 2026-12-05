@@ -4,7 +4,9 @@ WORKDIR /app
 
 COPY frontend/package.json ./frontend/package.json
 RUN cd frontend && npm install --ignore-scripts --no-audit --no-fund
-COPY frontend/ ./frontend/
+COPY frontend/index.html frontend/postcss.config.js frontend/tailwind.config.js frontend/vite.config.js ./frontend/
+COPY frontend/src/ ./frontend/src/
+COPY frontend/public/ ./frontend/public/
 COPY shared/ ./shared/
 COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
 RUN npm --prefix frontend run build

@@ -507,7 +507,7 @@ jobs:
 
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
-    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile')
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile' || github.event.pull_request.head.ref == 'lot2/premigration-package-b')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -519,13 +519,43 @@ jobs:
       - name: Build and verify both local images
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_BRANCH: ${{ github.event.pull_request.head.ref }}
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           python3 scripts/validate_container_packaging.py Dockerfile
-          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-search:local -f Dockerfile .
-          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-service:local -f Dockerfile.service .
+          context=.
+          if [[ "$CANDIDATE_BRANCH" == "lot2/premigration-package-b" ]]; then
+            export STANDALONE_OUT="$RUNNER_TEMP/jscc-standalone-smoke"
+            python3 -B - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from gcp.standalone_product_installer import prepare
+          cfg=dict(project="portable-ci-123",project_number="123456789012",region="europe-west1",
+              bucket="portable-ci-123-runtime-123456789012",registry_name="product",service="api-dev",
+              job="search-dev",migration_job="migrate-dev",build_sa="product-build",runtime_sa="product-runtime",
+              migration_sa="product-migration",frontend_origin="https://dev.example.invalid",
+              database_host="db.example.invalid",email_enabled=True,secrets={k:k+":1" for k in (
+                "NILE_DATABASE_URL","NILE_MIGRATION_DATABASE_URL","GOOGLE_CLIENT_ID","ALLOWED_GOOGLE_SUB",
+                "EMAIL_SMTP_USER","EMAIL_SMTP_PASSWORD","EMAIL_AUTH_HMAC_KEY")})
+          out=Path(os.environ["STANDALONE_OUT"])
+          prepare(Path.cwd(),os.environ["EXPECTED_SHA"],cfg,{"schema_version":"1.0"},out)
+          import hashlib
+          m=json.loads((out/"source-manifest.json").read_text())
+          product=out/"product"
+          actual={str(p.relative_to(product)):hashlib.sha256(p.read_bytes()).hexdigest() for p in product.rglob("*") if p.is_file()}
+          assert actual==m["file_sha256"]
+          assert not any((product/p).exists() for p in ("ops","config",".github","ai-github-bridge","frontend/test","command-api/scripts/standalone-data-transfer.mjs"))
+          assert set(p.name for p in (product/"data").iterdir())=={"sources.json","source-categories.json","nomenclatures.json"}
+          assert len(list((out/"seed").glob("*.json")))==7
+          print("STANDALONE_CONTEXT_INTEGRITY=PASS files="+str(len(actual)))
+          PY
+            context="$STANDALONE_OUT/product"
+          fi
+          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-search:local -f "$context/Dockerfile" "$context"
+          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-service:local -f "$context/Dockerfile.service" "$context"
           for image in lot1-search:local lot1-service:local; do
             test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$EXPECTED_SHA"
             docker image inspect --format 'IMAGE={{.Id}} BYTES={{.Size}}' "$image"
