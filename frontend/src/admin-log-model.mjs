@@ -1,3 +1,4 @@
+import {normalizeLanguage} from './ui-language.mjs';
 export const EXCLUSION_CATEGORY_LABELS = Object.freeze({
   duplicate:'Duplicate',
   date:'Data publicarii',
@@ -166,12 +167,13 @@ export function sortSourceResultRows(rows = [], key = 'source', direction = 'asc
 }
 
 
-export function runSummaryLabel(run) {
+export function runSummaryLabel(run, language='ro') {
   const sources = Number(run?.sources_attempted ?? run?.sources_processed ?? 0);
   const canonical = run?.canonical_publication;
+  const en=normalizeLanguage(language)==='en';
   if (canonical?.measured === true && Number.isInteger(canonical.canonical_jobs_published_this_run)) {
-    return `${sources} surse evaluate · ${canonical.canonical_jobs_published_this_run} joburi canonice colectate/actualizate`;
+    return en?`${sources} sources evaluated · ${canonical.canonical_jobs_published_this_run} canonical jobs collected/updated`:`${sources} surse evaluate · ${canonical.canonical_jobs_published_this_run} joburi canonice colectate/actualizate`;
   }
   const jobs = Number(run?.jobs_published ?? 0);
-  return `${sources} surse evaluate · ${jobs} joburi publicate`;
+  return en?`${sources} sources evaluated · ${jobs} jobs published`:`${sources} surse evaluate · ${jobs} joburi publicate`;
 }

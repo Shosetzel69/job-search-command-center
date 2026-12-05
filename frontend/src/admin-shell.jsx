@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {useText} from './ui-language-context.jsx';
+import {useText,LanguageContext} from './ui-language-context.jsx';
+import {runStatusKey,sourcePage} from './ui-language.mjs';
 import { sourceCollectionMethod } from '../../shared/source-connectors.mjs';
 import NomenclaturesAdmin from './nomenclatures-admin.jsx';
 import ActionDialog from './action-dialog.jsx';
@@ -85,9 +86,9 @@ function Panel({ title, note, children, className='' }) {
 }
 
 function Tabs({ value, onChange, items }) {
-  return <div className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+  return <div className="flex flex-nowrap gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
     {items.map(([key,label]) => <button key={key} aria-pressed={value===key} onClick={() => onChange(key)} className={cx(
-      'rounded-xl px-3 py-2 text-sm font-semibold transition',
+      'shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition',
       value === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
     )}>{label}</button>)}
   </div>;
@@ -99,7 +100,7 @@ function Overview({ sources, runStatus, onNavigate }) {
   const activeRun = ['queued','pending','running','in_progress'].includes(runStatus?.status);
   const cards = [
     [t('adminAutomation'),'OFF',t('adminSchedulerLater')],
-    [t('adminCurrentRun'),activeRun ? t('promotionActive') : (runStatus?.status || '—'),activeRun ? t('adminTrackingActive') : `${t('adminLast')}: ${formatTime(runStatus?.completed_at || runStatus?.started_at)}`],
+    [t('adminCurrentRun'),activeRun ? t('promotionActive') : (runStatus?.status ? t(runStatusKey(runStatus.status)) : '—'),activeRun ? t('adminTrackingActive') : `${t('adminLast')}: ${formatTime(runStatus?.completed_at || runStatus?.started_at)}`],
     [t('adminActiveSources'),String(summary.active),`${sources.length} ${t('adminInRegistry')}`],
     [t('adminValidating'),String(summary.validating),`${summary.problems} ${t('adminWithIssues')}`],
   ];
@@ -136,7 +137,7 @@ function UpdateData({ runStatus, running, onRun, environment, token, notify, onP
   return <div className="grid gap-5 lg:grid-cols-2">
     <Panel title={t('adminManualRun')} note={t('adminManualRunNote')}>
       <div className="space-y-3 text-sm text-slate-600">
-        <div><span className="text-slate-400">{t('adminStatus')}:</span> {runStatus?.status || '—'}</div>
+        <div><span className="text-slate-400">{t('adminStatus')}:</span> {runStatus?.status ? t(runStatusKey(runStatus.status)) : '—'}</div>
         <div><span className="text-slate-400">{t('adminLastRun')}:</span> {formatTime(runStatus?.completed_at || runStatus?.started_at)}</div>
         <div><span className="text-slate-400">{t('adminSourcesProcessed')}:</span> {runStatus?.sources_processed ?? 0}</div>
         <button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button>
@@ -225,12 +226,16 @@ function SourceDialog({ source, categories, saving, onClose, onSave, onCreateCat
 
 function Registry({ sources, categories, token, notify, setSources, setCategories, quickFilter='total' }) {
   const t=useText();
+  const {language}=React.useContext(LanguageContext);
+  const [page,setPage]=useState(1);
   const [query,setQuery] = useState('');
   const [editing,setEditing] = useState(null);
   const [open,setOpen] = useState(false);
   const [saving,setSaving] = useState(false);
   const [deleteTarget,setDeleteTarget] = useState(null);
   const rows = useMemo(() => sourceQuickFilterRows(sources,{filter:quickFilter,query}), [sources,quickFilter,query]);
+  const visible=sourcePage(rows,page);
+  useEffect(()=>setPage(1),[quickFilter,query]);
   const applyCatalog = payload => setSources((payload?.catalog?.sources || []).map(normalizeSource));
   const createCategory = async label => {
     try {
@@ -263,7 +268,8 @@ function Registry({ sources, categories, token, notify, setSources, setCategorie
   };
   return <div className="space-y-4">
     <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row"><input value={query} onChange={event => setQuery(event.target.value)} placeholder={t('adminSearchSource')} className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"/><button onClick={() => { setEditing(null); setOpen(true); }} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white">{t('adminAddSource')}</button></div>
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="hidden grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>{t('adminSource')}</span><span>{t('adminCategory')}</span><span>{t('adminValidation')}</span><span>{t('adminApproval')}</span><span>{t('adminActions')}</span></div><div className="divide-y divide-slate-100">{rows.map(source => <div key={source.id} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] md:items-center"><div className="min-w-0"><a href={source.url} target="_blank" rel="noreferrer" className="truncate font-semibold text-slate-800 hover:text-blue-700">{source.name}</a><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400"><span>{source.collectionMethod || t('adminNoMethod')}</span>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}</div></div><div className="text-xs text-slate-600">{source.category}</div><div><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus)}</Pill></div><div><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus)}</Pill></div><div className="flex gap-2"><button onClick={() => { setEditing(source); setOpen(true); }} className="text-xs font-semibold text-slate-600 hover:text-slate-900">{t('adminEdit')}</button><button onClick={() => setDeleteTarget(source)} className="text-xs font-semibold text-red-600">{t('adminRemove')}</button></div></div>)}</div></div>
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="hidden grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>{t('adminSource')}</span><span>{t('adminCategory')}</span><span>{t('adminValidation')}</span><span>{t('adminApproval')}</span><span>{t('adminActions')}</span></div><div className="divide-y divide-slate-100">{visible.rows.map(source => <div key={source.id} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[minmax(0,1fr)_170px_120px_120px_105px] md:items-center"><div className="min-w-0"><a href={source.url} target="_blank" rel="noreferrer" className="truncate font-semibold text-slate-800 hover:text-blue-700">{source.name}</a><div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400"><span>{source.collectionMethod || t('adminNoMethod')}</span>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}</div></div><div className="text-xs text-slate-600">{source.category}</div><div><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus,language)}</Pill></div><div><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus,language)}</Pill></div><div className="flex gap-2"><button onClick={() => { setEditing(source); setOpen(true); }} className="text-xs font-semibold text-slate-600 hover:text-slate-900">{t('adminEdit')}</button><button onClick={() => setDeleteTarget(source)} className="text-xs font-semibold text-red-600">{t('adminRemove')}</button></div></div>)}</div></div>
+    {rows.length>0&&<nav aria-label={t('sourcePageLabel')} className="flex items-center justify-between gap-2 text-sm"><button type="button" className="min-h-11 rounded-xl border px-3" disabled={visible.page<=1} onClick={()=>setPage(visible.page-1)}>{t('previous')}</button><span>{visible.page}/{visible.total} · {rows.length} {t('results')}</span><button type="button" className="min-h-11 rounded-xl border px-3" disabled={visible.page>=visible.total} onClick={()=>setPage(visible.page+1)}>{t('next')}</button></nav>}
     {!rows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{t('adminNoSources')}</div>}
     {open && <SourceDialog source={editing} categories={categories} saving={saving} onClose={() => { setOpen(false); setEditing(null); }} onSave={save} onCreateCategory={createCategory}/>}
     {deleteTarget && <ActionDialog title={t('adminRemoveSource')} description={`${t('adminRemoveSourcePrompt')} "${deleteTarget.name}"?`} confirmLabel={t('adminRemove')} danger onCancel={() => setDeleteTarget(null)} onConfirm={() => remove(deleteTarget)}/>}
@@ -272,6 +278,7 @@ function Registry({ sources, categories, token, notify, setSources, setCategorie
 
 function Approval({ sources, token, notify, setSources }) {
   const t=useText();
+  const {language}=React.useContext(LanguageContext);
   const [mode,setMode] = useState('attention');
   const [query,setQuery] = useState('');
   const rows = useMemo(() => approvalSourceRows(sources,{mode,query}), [sources,mode,query]);
@@ -297,7 +304,7 @@ function Approval({ sources, token, notify, setSources }) {
     </div>
     {rows.map(source => {
       const actions = sourceGovernanceActions(source);
-      return <section key={source.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-col gap-3 lg:flex-row lg:items-center"><div className="min-w-0 flex-1"><div className="font-semibold text-slate-900">{source.name}</div><div className="mt-1 text-xs text-slate-500">{source.category} · {source.url}</div><div className="mt-2 flex flex-wrap gap-2"><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus)}</Pill><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus)}</Pill>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}{source.validationReason && <span className="text-xs text-amber-700">{source.validationReason}</span>}</div></div><div className="flex flex-wrap gap-2">{actions.includes('submit_validation') && <button onClick={() => action(source,'submit_validation')} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">{t('adminSubmitValidation')}</button>}{actions.includes('mark_validated') && <button onClick={() => action(source,'mark_validated')} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white">{t('adminMarkValidated')}</button>}{actions.includes('mark_requires_connector') && <button onClick={() => requestReason(source,'mark_requires_connector','Necesita connector')} className="rounded-xl border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-700">{t('adminNeedsConnector')}</button>}{actions.includes('revalidate') && <button onClick={() => action(source,'revalidate')} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">{t('adminResubmit')}</button>}{actions.includes('approve') && <button onClick={() => action(source,'approve')} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white">{t('adminApprove')}</button>}{actions.includes('activate') && <button onClick={() => action(source,'activate')} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">{t('adminActivate')}</button>}{actions.includes('disable') && <button onClick={() => action(source,'disable')} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">{t('adminDeactivate')}</button>}{actions.includes('reject') && <button onClick={() => requestReason(source,'reject','Respinge sursa')} className="rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">{t('adminReject')}</button>}</div></div></section>;
+      return <section key={source.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex flex-col gap-3 lg:flex-row lg:items-center"><div className="min-w-0 flex-1"><div className="font-semibold text-slate-900">{source.name}</div><div className="mt-1 text-xs text-slate-500">{source.category} · {source.url}</div><div className="mt-2 flex flex-wrap gap-2"><Pill tone={source.validationStatus === 'validated' ? 'green' : source.validationStatus === 'requires_connector' ? 'amber' : source.validationStatus === 'rejected' ? 'red' : 'blue'}>{sourceValidationLabel(source.validationStatus,language)}</Pill><Pill tone={source.approvalStatus === 'approved' ? 'green' : source.approvalStatus === 'rejected' ? 'red' : 'slate'}>{sourceApprovalLabel(source.approvalStatus,language)}</Pill>{source.policyExcluded ? <Pill tone="red">{t('adminExcluded')}</Pill> : source.active ? <Pill tone="green">{t('adminActive')}</Pill> : <Pill>{t('adminInactive')}</Pill>}{source.validationReason && <span className="text-xs text-amber-700">{source.validationReason}</span>}</div></div><div className="flex flex-wrap gap-2">{actions.includes('submit_validation') && <button onClick={() => action(source,'submit_validation')} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">{t('adminSubmitValidation')}</button>}{actions.includes('mark_validated') && <button onClick={() => action(source,'mark_validated')} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white">{t('adminMarkValidated')}</button>}{actions.includes('mark_requires_connector') && <button onClick={() => requestReason(source,'mark_requires_connector','Necesita connector')} className="rounded-xl border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-700">{t('adminNeedsConnector')}</button>}{actions.includes('revalidate') && <button onClick={() => action(source,'revalidate')} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">{t('adminResubmit')}</button>}{actions.includes('approve') && <button onClick={() => action(source,'approve')} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white">{t('adminApprove')}</button>}{actions.includes('activate') && <button onClick={() => action(source,'activate')} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">{t('adminActivate')}</button>}{actions.includes('disable') && <button onClick={() => action(source,'disable')} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">{t('adminDeactivate')}</button>}{actions.includes('reject') && <button onClick={() => requestReason(source,'reject','Respinge sursa')} className="rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">{t('adminReject')}</button>}</div></div></section>;
     })}
     {!rows.length && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{t('adminEmptyRegistry')}</div>}
     {reasonDialog && <ActionDialog
@@ -393,6 +400,7 @@ function Nomenclatures() {
 
 function Logs({ runs }) {
   const t=useText();
+  const {language}=React.useContext(LanguageContext);
   const [open,setOpen] = useState(null);
   const [sourceSort,setSourceSort] = useState({key:'source',direction:'asc'});
   const toggleSourceSort = key => setSourceSort(current => ({
@@ -414,12 +422,12 @@ function Logs({ runs }) {
     return <section key={run.run_id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <button onClick={() => setOpen(open === run.run_id ? null : run.run_id)} className="grid w-full gap-2 px-5 py-4 text-left sm:grid-cols-[160px_120px_120px_1fr]">
         <div><div className="font-semibold text-slate-900">{formatTime(run.completed_at || run.started_at)}</div><div className="text-xs text-slate-400">{run.run_id}</div></div>
-        <Pill tone={run.status === 'completed' ? 'green' : run.status === 'completed_with_errors' ? 'amber' : 'red'}>{run.status}</Pill>
-        <div className="text-xs text-slate-600">Trigger: {run.trigger || '—'}</div>
-        <div className="text-xs text-slate-500">{runSummaryLabel(run)}</div>
+        <Pill tone={run.status === 'completed' ? 'green' : run.status === 'completed_with_errors' ? 'amber' : 'red'}>{t(runStatusKey(run.status))}</Pill>
+        <div className="text-xs text-slate-600">{t('runTriggerLabel')}: {run.trigger || '—'}</div>
+        <div className="text-xs text-slate-500">{runSummaryLabel(run,language)}</div>
       </button>
       {open === run.run_id && <div className="border-t border-slate-100 bg-slate-50 p-4 text-xs text-slate-600">
-        <div className="grid gap-2 md:grid-cols-3"><span>Durata: {run.duration_seconds != null ? `${run.duration_seconds}s` : '—'}</span><span>Brute: {run.records_inspected ?? 0}</span><span>Excluse: {run.excluded ?? 0}</span></div>
+        <div className="grid gap-2 md:grid-cols-3"><span>{t('runDurationLabel')}: {run.duration_seconds != null ? `${run.duration_seconds}s` : '—'}</span><span>{t('runRawLabel')}: {run.records_inspected ?? 0}</span><span>{t('runExcludedLabel')}: {run.excluded ?? 0}</span></div>
 
         {summary.length > 0 && <div className="mt-4">
           <div className="mb-2 font-semibold text-slate-700">{t('adminSourceResults')}</div>

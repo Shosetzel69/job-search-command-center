@@ -3,6 +3,36 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ runCompletedLabel:['Completed','Finalizat'],
+ runErrorsLabel:['Completed with errors','Finalizat cu erori'],
+ runFailedLabel:['Failed','Esuat'],
+ runCancelledLabel:['Cancelled','Anulat'],
+ runTimedOutLabel:['Timed out','Timp expirat'],
+ runPendingLabel:['Pending','In asteptare'],
+ runRunningLabel:['Running','In curs'],
+ runMaintenanceLabel:['Maintenance','Mentenanta'],
+ runUnavailableLabel:['Unavailable','Indisponibil'],
+ sourceProposedLabel:['Proposed','Propusa'],
+ sourceValidatingLabel:['Validating','In validare'],
+ sourceValidatedLabel:['Validated','Validata'],
+ sourceConnectorLabel:['Connector required','Necesita connector'],
+ sourceRejectedLabel:['Rejected','Respinsa'],
+ sourceNotApprovedLabel:['Not approved','Neaprobata'],
+ sourceApprovedLabel:['Approved','Aprobata'],
+ contractPermanentLabel:['Permanent','Permanent'],
+ contractTemporaryLabel:['Temporary','Temporar'],
+ contractContractLabel:['Contract','Contract'],
+ contractFreelanceLabel:['Freelance','Freelance'],
+ remainingWeight:['Remaining weight','Pondere ramasa'],
+ sourceCountLabel:['Sources evaluated','Surse evaluate'],
+ canonicalCountLabel:['Canonical jobs collected/updated','Joburi canonice colectate/actualizate'],
+ publishedCountLabel:['Jobs published','Joburi publicate'],
+ runTriggerLabel:['Trigger','Declansator'],
+ runDurationLabel:['Duration','Durata'],
+ runRawLabel:['Raw records','Inregistrari brute'],
+ runExcludedLabel:['Excluded','Excluse'],
+ sourcePageLabel:['Source page','Pagina surse'],
+
  runOutcomeDetails:['Outcome details (not additional sources)','Detalii rezultate (nu sunt surse suplimentare)'],
  runOutsidePlan:['Outside the execution plan','In afara planului de executie'],
  adminRole:["Role","Rol"],
@@ -461,3 +491,8 @@ export function triageGesture(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(d
 // The deck is a triage queue, not the general Jobs listing. Preserve server order.
 export function triageCandidates(rows){return rows.filter(job=>job.id&&!job.archivedAt&&!job.isApplication&&!job.reviewRequired);}
 export function triagePreview(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(dy))return null;if(Math.abs(dx)>=16&&Math.abs(dx)>Math.abs(dy)*1.5)return dx>0?'review':'archive';if(dy<=-16&&Math.abs(dy)>Math.abs(dx)*1.5)return 'details';return null;}
+
+export function runStatusKey(status){return ({completed:'runCompletedLabel',completed_with_errors:'runErrorsLabel',failed:'runFailedLabel',cancelled:'runCancelledLabel',canceled:'runCancelledLabel',timed_out:'runTimedOutLabel',queued:'runPendingLabel',pending:'runPendingLabel',running:'runRunningLabel',in_progress:'runRunningLabel',maintenance:'runMaintenanceLabel',unavailable:'runUnavailableLabel'})[String(status||'').toLowerCase()]||'unknown';}
+export function contractLabelKey(value){return ({permanent:'contractPermanentLabel',temporary:'contractTemporaryLabel',contract:'contractContractLabel',freelance:'contractFreelanceLabel',remote:'remote',hybrid:'hybrid',onsite:'onsite'})[String(value||'').toLowerCase()]||null;}
+export function boundedFitWeight(weights,key,requested){const other=Object.entries(weights||{}).filter(([k])=>k!==key).reduce((sum,[,v])=>sum+Math.max(0,Number(v?.weight)||0),0);const limit=Math.max(0,Math.floor((100-other)/5)*5);const n=Number(requested);return Number.isFinite(n)?Math.min(limit,Math.max(0,Math.round(n/5)*5)):0;}
+export function sourcePage(rows,page,size=20){const total=Math.max(1,Math.ceil(rows.length/size));const current=Math.max(1,Math.min(total,Number.isInteger(page)?page:1));return {page:current,total,rows:rows.slice((current-1)*size,current*size)};}
