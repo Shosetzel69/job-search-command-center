@@ -135,6 +135,17 @@ export async function observeOpsDelivery(bundle,{actor,get,readPair,observePair}
       protectedMatch===true&&leaseState==='OWNED_RELEASED'&&
       operatorHash(confirmed)===operatorHash(['freeze','deploy_worker','deploy_gateway','verify_next','release']))
       disposition='INDEPENDENT_ACCEPTANCE_REQUIRED';
+    // A failed release is not an unresolved incident when both original
+    // images are verified, the protected baseline matches and the lease
+    // is released. Never authorize a retry from this observation.
+    const forward=['freeze','deploy_worker','deploy_gateway','verify_next'];
+    const compensation=['rollback_gateway','rollback_worker','verify_previous','release'];
+    const prefix=confirmed.slice(0,-compensation.length);
+    if(pair.result?.state==='ROLLED_BACK'&&pairState==='ROLLED_BACK'&&livePair==='PREVIOUS_PAIR'&&
+      protectedMatch===true&&leaseState==='OWNED_RELEASED'&&prefix.length>=1&&prefix.length<=forward.length&&
+      operatorHash(prefix)===operatorHash(forward.slice(0,prefix.length))&&
+      operatorHash(confirmed.slice(-compensation.length))===operatorHash(compensation))
+      disposition='ROLLBACK_VERIFIED';
    }
   }
  }
