@@ -457,3 +457,7 @@ export const messages=Object.freeze({
 });
 export function translate(language,key){const pair=messages[key];return pair?.[normalizeLanguage(language)==='ro'?1:0]??pair?.[0]??'—';}
 export function triageGesture(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(dy))return null;if(Math.abs(dx)>=85&&Math.abs(dx)>Math.abs(dy)*1.5)return dx>0?'review':'archive';if(dy<=-85&&Math.abs(dy)>Math.abs(dx)*1.5)return 'details';return null;}
+
+// The deck is a triage queue, not the general Jobs listing. Preserve server order.
+export function triageCandidates(rows){return rows.filter(job=>job.id&&!job.archivedAt&&!job.isApplication&&!job.reviewRequired);}
+export function triagePreview(dx,dy){if(!Number.isFinite(dx)||!Number.isFinite(dy))return null;if(Math.abs(dx)>=16&&Math.abs(dx)>Math.abs(dy)*1.5)return dx>0?'review':'archive';if(dy<=-16&&Math.abs(dy)>Math.abs(dx)*1.5)return 'details';return null;}

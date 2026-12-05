@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture} from '../src/ui-language.mjs';
+import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview} from '../src/ui-language.mjs';
 test('English is the default and explicit language persists',()=>{
  const values=new Map();
  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
@@ -14,4 +14,15 @@ test('dictionary has both languages and fallback is deterministic',()=>{
 });
 test('gesture classification rejects short and diagonal gestures',()=>{
  assert.equal(triageGesture(100,10),'review');assert.equal(triageGesture(-100,10),'archive');assert.equal(triageGesture(10,-100),'details');assert.equal(triageGesture(20,0),null);assert.equal(triageGesture(100,100),null);assert.equal(triageGesture(0,100),null);
+});
+
+
+test('triage queue excludes reviewed, archived and application rows without reordering',()=>{
+ const rows=[{id:'reviewed',reviewRequired:true},{id:'first'},{id:'archived',archivedAt:'date'},{id:'application',isApplication:true},{id:'second'},{}];
+ assert.deepEqual(triageCandidates(rows).map(x=>x.id),['first','second']);
+});
+test('gesture preview does not dispatch until existing commit threshold',()=>{
+ assert.equal(triagePreview(30,2),'review');assert.equal(triageGesture(30,2),null);
+ assert.equal(triagePreview(-30,2),'archive');assert.equal(triagePreview(2,-30),'details');
+ assert.equal(triagePreview(30,30),null);assert.equal(triagePreview(0,50),null);
 });

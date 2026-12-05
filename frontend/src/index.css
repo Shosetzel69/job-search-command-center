@@ -156,3 +156,19 @@
  .jscc-version-b .b-detail-actions{gap:4px;padding:8px}
  .jscc-version-b .b-detail-actions button,.jscc-version-b .b-detail-actions a{font-size:11px;padding-inline:8px}
 }
+
+
+/* Discovery #52: mobile gesture containment and readable triage queue. */
+html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){overscroll-behavior-y:contain;}
+.b-card{min-height:0;transition:transform 180ms ease-out;}
+.b-gesture-preview{position:absolute;z-index:2;inset:12px auto auto 12px;pointer-events:none;border:2px solid currentColor;border-radius:12px;padding:8px 12px;font-size:1.15rem;font-weight:700;background:#0d1420;}
+.b-gesture-review{color:#4ade80}.b-gesture-archive{color:#fb7185}.b-gesture-details{color:#7dd3fc}
+.b-queue-row{font-size:14px;}
+.b-queue-row > span:first-child{white-space:normal;overflow-wrap:anywhere;}
+.b-queue-row .truncate{white-space:normal;overflow-wrap:anywhere;}
+.b-queue-row .text-slate-400{font-size:13px;color:#b5c2d4;}
+.jscc-version-b .bg-violet-50{background:#292444;}
+.jscc-version-b .bg-violet-50 .text-violet-700,.jscc-version-b .bg-violet-50.text-violet-700{color:#ddd6fe;}
+.jscc-version-b .bg-blue-50.text-blue-800{color:#bfdbfe;}
+@media(max-width:767px){.b-deck{padding:10px 12px 16px}.b-card{min-height:0;padding:16px}.b-card > p:last-child{padding-top:12px}.b-deck-actions{gap:8px;margin-top:14px;position:sticky;bottom:calc(86px + env(safe-area-inset-bottom));z-index:10;background:#0d1420;padding:6px;border-radius:16px}.b-triage-table{overflow:visible}.b-card-fit{max-height:160px;overflow:hidden}.b-card-fit:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.b-card{transition:none!important}}
