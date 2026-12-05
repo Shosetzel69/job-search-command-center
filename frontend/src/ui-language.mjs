@@ -526,3 +526,6 @@ export function localizeLocation(value,countryNames,language){
   return code?referenceLabel('countries',{code,label:raw},language):raw;
  }).join(', ');
 }
+
+// Page-local progress includes processed jobs even if mutation removes them from the refreshed queue.
+export function triageProgress(keys,seen){const all=new Set([...keys,...seen]);const processed=new Set(seen);const remaining=keys.filter(key=>!processed.has(key)).length;return {current:Math.min(all.size,processed.size+(remaining?1:0)),total:all.size};}

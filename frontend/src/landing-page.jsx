@@ -47,7 +47,7 @@ function Logo(){
 
 function WorkspacePreview({t}){
   return <figure aria-label={t('landingDesktopPreview')} className="hidden min-w-0 xl:block" data-testid="desktop-approved-preview">
-    <img src={desktopApprovedImage} width={885} height={660} alt={t('landingDesktopAlt')} className="block h-auto w-full rounded-xl object-contain" decoding="async"/>
+    <img src={desktopApprovedImage} width={885} height={660} alt={t('landingDesktopAlt')} className="block h-auto max-h-[460px] w-full rounded-xl object-contain" decoding="async"/>
     <figcaption className="mt-3 text-center text-xs leading-relaxed text-slate-300">{t('landingDesktopCaption')}</figcaption>
   </figure>;
 }
@@ -75,7 +75,7 @@ export default function LandingPage({ signIn, environmentMarker, authError, auth
           </details>
         </header>
 
-        <main id="overview" className="flex flex-1 flex-col gap-5 py-5 sm:gap-8 sm:py-10 xl:justify-center xl:gap-12 xl:py-16" data-testid="public-landing">
+        <main id="overview" className="flex flex-1 flex-col gap-5 py-5 sm:gap-8 sm:py-10 xl:justify-start xl:gap-8 xl:py-6" data-testid="public-landing">
           <div className="grid min-w-0 items-center gap-3 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.35fr)] xl:gap-10">
             <section aria-labelledby="landing-title" className="min-w-0 text-center xl:text-left">
               <h1 id="landing-title" className="font-display text-[clamp(1.65rem,5.5vw,2.6rem)] font-extrabold leading-[1.12] tracking-tight xl:text-[clamp(2.25rem,4.5vw,4.25rem)] xl:leading-[1.08]"><span className="xl:hidden">{t('landingMobileTitle1')}<br/>{t('landingMobileTitle2')}</span><span className="hidden xl:inline">{t('landingTitle1')}<br/><span className="text-sky-400">{t('landingTitle2')}</span></span></h1>
