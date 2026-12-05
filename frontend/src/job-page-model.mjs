@@ -38,7 +38,7 @@ export function buildJobsPath({ filters = {}, cursor = null, limit = jobPageSize
       params.set('sort',['fit','title','country','work_mode','publication','retrieve'].includes(key)?key:'publication');
       params.set('dir',dir==='asc'?'asc':'desc');
     }
-    params.set('result_view',['jobs','review','unclassified','analysis','archived'].includes(view)?view:'jobs');
+    params.set('result_view',view==='jobs'&&filters.triageOnly===true?'triage':view==='jobs'&&filters.seenOnly===true?'seen':['jobs','review','unclassified','analysis','archived'].includes(view)?view:'jobs');
     params.set('quick',view==='unclassified'?'all':filters.quick||'all');
     params.set('kpi',view==='jobs'?kpiFilter:'all');
     if(Array.isArray(filters.workModes)&&filters.workModes.length===0)params.set('empty_modes','true');

@@ -3,6 +3,11 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ zRoleUnknown:['Role classification uncertain','Clasificare rol incerta'],zRoleExcluded:['Role outside selection','Rol in afara selectiei'],zGeoExcluded:['Geography outside selection','Geografie in afara selectiei'],zGeoUnknown:['Geography uncertain','Geografie incerta'],zAuthExcluded:['Authorization incompatible','Autorizare incompatibila'],zAuthUnknown:['Authorization uncertain','Autorizare incerta'],zHardExcluded:['Exclusion rule matched','Regula de excludere aplicata'],zRuleInvalid:['Invalid exclusion rule','Regula de excludere invalida'],zRuleUnknown:['Exclusion evidence uncertain','Dovezi de excludere incerte'],zRepostExcluded:['Repost excluded','Repostare exclusa'],
+ zPrevious:['Previous card','Cardul anterior'],zNext:['Next card','Cardul urmator'],zStart:['Start of list','Inceputul listei'],zEnd:['End of list','Sfarsitul listei'],zSave:['Save','Salveaza'],zHide:['Hide','Nu mai arata'],zInfo:['Info','Informatii'],zHidden:['Hidden','Ascuns'],zSaved:['Saved','Salvat'],zSeen:['Seen','Vazut'],zSeenOnly:['Seen jobs','Joburi vazute'],zRestored:['Restored','Restaurat'],zRestore:['Restore','Restaureaza'],zUnsave:['Unsave','Elimina salvarea'],zSync:['Pending sync','Sincronizare in asteptare'],zSyncError:['Sync pending: retrying','Sincronizare in asteptare: reincercare'],zLoading:['Loading next card','Se incarca urmatorul card'],zNetwork:['Connection unavailable or queue updating','Conexiune indisponibila sau coada in actualizare'],zSenior:['Seniority','Senioritate'],zInstructions:['Swipe left: next · right: previous','Stanga: urmatorul · dreapta: precedentul'],
+ scopeDisplayLabel:['Display','Afisare'],
+ scopeProfileLabel:['Profile','Profil'],
+ scopeRetrieveLabel:['Collection','Colectare'],
  runCompletedLabel:['Completed','Finalizat'],
  runErrorsLabel:['Completed with errors','Finalizat cu erori'],
  runFailedLabel:['Failed','Esuat'],
@@ -103,7 +108,7 @@ export const messages=Object.freeze({
  loadingProtected:["Loading protected data...","Se incarca datele protejate..."],
  contractTypeLabel:["Contract type","Tip contract"],
  requireRole:["Select at least one family and subfamily for collection.","Selecteaza cel putin o familie si o subfamilie pentru Retrieve."],
- limitFamilies:["You can select up to two major families for a USER collection.","Poti selecta maximum doua familii majore pentru un Retrieve USER."],
+ limitFamilies:["You can select up to two major families for a USER collection.","Poti selecta maximum doua familii majore pentru colectarea utilizatorului."],
  keepFamilies:["Keep at most two families for collection.","Pastreaza maximum doua familii pentru Retrieve."],
  requireGeography:["Select at least one target country or region.","Selecteaza cel putin o tara sau regiune tinta."],
  confirmApplicationTitle:["Confirm that you submitted the application?","Confirmi ca ai trimis aplicarea?"],
@@ -136,7 +141,7 @@ export const messages=Object.freeze({
  adminCategoryDeleted:["Category deleted.","Categoria a fost stearsa."],
  adminCategoryDeleteFailed:["Category could not be deleted: ","Categoria nu a putut fi stearsa: "],
  adminMoveSources:["Move sources out of this category first.","Muta mai intai sursele din aceasta categorie."],
- adminCoverageFailed:["Coverage could not be loaded: ","Coverage nu a putut fi incarcat: "],
+ adminCoverageFailed:["Coverage could not be loaded: ","Acoperirea nu a putut fi incarcata: "],
  adminUsersFailed:["User list could not be loaded: ","Lista de utilizatori nu a putut fi incarcata: "],
  adminAccountStatusFailed:["Account status could not be changed: ","Starea contului nu a putut fi modificata: "],
  adminAccountDeleted:["Account and associated personal data permanently deleted.","Contul si datele personale asociate au fost sterse definitiv."],
@@ -245,15 +250,15 @@ export const messages=Object.freeze({
  adminErrorsStage:["Errors by stage","Erori dupa etapa"],
  adminStatus:["Status","Stare"],
  adminDetail:["Detail","Detaliu"],
- adminCoverageNote:["Global corpus status across bounded scopes.","Stare globala a corpusului pe scope-uri bounded."],
- adminLoadingCoverage:["Loading coverage...","Se incarca Coverage..."],
+ adminCoverageNote:["Global corpus status across bounded scopes.","Starea globala a corpusului pe domenii limitate."],
+ adminLoadingCoverage:["Loading coverage...","Se incarca acoperirea..."],
  adminCollectionPolicy:["Collection policy","Politica de colectare"],
- adminPolicyNote:["Thresholds are global/system-wide; coverage does not represent USER opportunities.","Threshold-urile sunt globale/system; Coverage nu reprezinta oportunitati USER."],
+ adminPolicyNote:["Thresholds are global/system-wide; coverage does not represent USER opportunities.","Pragurile sunt globale; acoperirea nu reprezinta oportunitatile utilizatorului."],
  adminCorpusMin:["Minimum corpus","Corpus minim"],
  adminDiversityMin:["Minimum diversity","Diversitate minima"],
  adminVolume:["Volume","Volum"],
  adminLastUsable:["Last usable","Ultimul utilizabil"],
- adminNoCoverage:["No coverage observations yet. The first usable bounded collection will populate this area.","Nu exista inca observatii Coverage. Primul bounded Retrieve utilizabil va popula aceasta zona."],
+ adminNoCoverage:["No coverage observations yet. The first usable bounded collection will populate this area.","Nu exista inca observatii de acoperire. Prima colectare limitata utilizabila va completa aceasta zona."],
  adminAccountsNote:["Only account metadata is visible to the administrator.","Doar metadata de cont este vizibila administratorului."],
  adminLoadingUsers:["Loading users...","Se incarca utilizatorii..."],
  adminUserBoundary:["Administrators can manage only account lifecycle. Criteria, FIT, applications, notes and personal workspace are not exposed here.","Administratorul poate gestiona doar ciclul de viata al contului. Criteriile, FIT, aplicarile, notele si workspace-ul personal nu sunt expuse aici."],
@@ -526,3 +531,9 @@ export function localizeLocation(value,countryNames,language){
   return code?referenceLabel('countries',{code,label:raw},language):raw;
  }).join(', ');
 }
+
+// Page-local progress includes processed jobs even if mutation removes them from the refreshed queue.
+export function triageProgress(keys,seen){const all=new Set([...keys,...seen]);const processed=new Set(seen);const remaining=keys.filter(key=>!processed.has(key)).length;return {current:Math.min(all.size,processed.size+(remaining?1:0)),total:all.size};}
+
+const roleFamilyLabels=Object.freeze({PROJECT_DELIVERY_MANAGEMENT:['Project & Delivery Management','Management de proiect si livrare'],SERVICE_OPERATIONS_MANAGEMENT:['Service & Operations Management','Management servicii si operatiuni'],PRODUCT_AGILE:['Product & Agile','Produs si Agile'],BUSINESS_ANALYSIS_TRANSFORMATION:['Business Analysis & Transformation','Analiza de afaceri si transformare'],CUSTOMER_PROFESSIONAL_SERVICES:['Customer & Professional Services','Clienti si servicii profesionale'],TECHNICAL_LEADERSHIP_ARCHITECTURE:['Technical Leadership & Architecture','Conducere tehnica si arhitectura'],UNKNOWN:['Unknown','Necunoscut']});
+export function roleFamilyLabel(code,language){return roleFamilyLabels[code]?.[normalizeLanguage(language)==='ro'?1:0]||code||'—';}

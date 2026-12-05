@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview,boundedFitWeight,sourcePage,runStatusKey,contractLabelKey,sourceCategoryLabel,referenceLabel,localizeLocation} from '../src/ui-language.mjs';
+import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview,triageProgress,boundedFitWeight,sourcePage,runStatusKey,contractLabelKey,sourceCategoryLabel,referenceLabel,localizeLocation,roleFamilyLabel} from '../src/ui-language.mjs';
 test('English is the default and explicit language persists',()=>{
  const values=new Map();
  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
@@ -48,3 +48,13 @@ test('controlled labels translate without rewriting custom category values',()=>
  assert.equal(referenceLabel('regions',{code:'EU',label:'My label'},'en'),'My label');
  assert.equal(localizeLocation('Athens, Grecia',{GR:'Grecia'},'en'),'Athens, Greece');
 });
+
+test('triage progress treats removed archive and review rows consistently',()=>{
+ assert.deepEqual(triageProgress(['a','b','c'],[]),{current:1,total:3});
+ assert.deepEqual(triageProgress(['b','c'],['a']),{current:2,total:3});
+ assert.deepEqual(triageProgress(['a','b','c'],['a']),{current:2,total:3});
+ assert.deepEqual(triageProgress([],['a','b','c']),{current:3,total:3});
+ assert.deepEqual(triageProgress([],[]),{current:0,total:0});
+});
+
+test('known scope and family labels are localized without changing codes',()=>{assert.equal(roleFamilyLabel('PRODUCT_AGILE','ro'),'Produs si Agile');assert.equal(roleFamilyLabel('PRODUCT_AGILE','en'),'Product & Agile');assert.equal(roleFamilyLabel('CUSTOM','ro'),'CUSTOM');assert.equal(translate('ro','scopeRetrieveLabel'),'Colectare');});

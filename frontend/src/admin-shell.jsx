@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {useText,LanguageContext} from './ui-language-context.jsx';
-import {runStatusKey,sourcePage,sourceCategoryLabel} from './ui-language.mjs';
+import {runStatusKey,sourcePage,sourceCategoryLabel,roleFamilyLabel} from './ui-language.mjs';
 import { sourceCollectionMethod } from '../../shared/source-connectors.mjs';
 import NomenclaturesAdmin from './nomenclatures-admin.jsx';
 import ActionDialog from './action-dialog.jsx';
@@ -86,9 +86,9 @@ function Panel({ title, note, children, className='' }) {
 }
 
 function Tabs({ value, onChange, items }) {
-  return <div className="flex flex-nowrap gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+  return <div className="b-admin-tabs flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
     {items.map(([key,label]) => <button key={key} aria-pressed={value===key} onClick={() => onChange(key)} className={cx(
-      'shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition',
+      'shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-base font-semibold transition',
       value === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
     )}>{label}</button>)}
   </div>;
@@ -490,7 +490,7 @@ function Logs({ runs }) {
 
 
 function CoverageAdmin({ token, notify }) {
-  const t=useText();
+  const t=useText();const {language}=React.useContext(LanguageContext);
   const [snapshot,setSnapshot] = useState(null);
   const [loading,setLoading] = useState(true);
 
@@ -532,13 +532,13 @@ function CoverageAdmin({ token, notify }) {
       </div>
       <div className="divide-y divide-slate-100">
         {scopes.map(item => <div key={item.scope_key} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] lg:items-center">
-          <div className="font-semibold text-slate-800">{item.scope?.role_family || '—'}<div className="mt-1 text-xs font-normal text-slate-500">{scopeLabel(item)}</div></div>
+          <div className="font-semibold text-slate-800">{roleFamilyLabel(item.scope?.role_family,language)}<div className="mt-1 text-xs font-normal text-slate-500">{scopeLabel(item)}</div></div>
           <div><Pill tone={tone(item.state)}>{stateLabel(item.state)}</Pill></div>
           <div className="tabular-nums text-slate-700">{item.corpus_volume ?? 0}</div>
           <div className="tabular-nums text-slate-700">{item.source_diversity ?? 0}</div>
           <div className="text-xs text-slate-600">{formatTime(item.last_usable_at)}</div>
           <div className="text-xs leading-5 text-slate-500">
-            {scopeLabel(item)} · {(item.scope?.work_modes||[]).join('/')}
+            {scopeLabel(item)} · {(item.scope?.work_modes||[]).map(mode=>['remote','hybrid','onsite'].includes(mode)?t(mode):mode).join('/')}
           </div>
         </div>)}
       </div>
@@ -653,6 +653,7 @@ export default function AdminShell({
   environment,
   onPurged,
   currentEmail,
+  statusPanels,
 }) {
   const t=useText();
   const [section,setSection] = useState('overview');
@@ -660,6 +661,7 @@ export default function AdminShell({
   const props = { sources:governedSources, setSources, categories:sourceCategories, setCategories:setSourceCategories, token, notify };
   return <div className="space-y-5">
     <Tabs value={section} onChange={setSection} items={ADMIN_SECTIONS.map(key => [key, t(({overview:'adminOverview',update:'adminUpdate',sources:'adminSources',nomenclatures:'adminNomenclatures',coverage:'adminCoverage',users:'adminUsers',logs:'adminLogs'})[key])])}/>
+    {statusPanels}
     {section === 'overview' && <Overview sources={governedSources} runStatus={runStatus} onNavigate={setSection}/>} 
     {section === 'update' && <UpdateData runStatus={runStatus} running={running} onRun={onRun} environment={environment} token={token} notify={notify} onPurged={onPurged}/>} 
     {section === 'sources' && <SourcesAdmin {...props}/>} 
