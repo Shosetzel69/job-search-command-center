@@ -275,13 +275,15 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
       verified_at:payload.verified_at || null,
       seen_at:row.seen_at || null,
     seniority:row.seniority || null,
-    compensation:typeof (payload.compensation??payload.salary)==='string' || typeof (payload.compensation??payload.salary)==='number'?String(payload.compensation??payload.salary).slice(0,160):null,
+    compensation:displayCompensation(payload.compensation??payload.salary),
     archived_at:row.archived_at || null,
     review_required_at:row.review_required_at || null,
     },
   };
 }
 
+
+function displayCompensation(value){if(typeof value==='string'||typeof value==='number')return String(value).slice(0,160);if(!value||typeof value!=='object'||Array.isArray(value))return null;const scalar=v=>typeof v==='string'||typeof v==='number'?String(v):'';const range=[scalar(value.min??value.minimum),scalar(value.max??value.maximum)].filter(Boolean).join('–');return [scalar(value.text)||scalar(value.amount)||range,scalar(value.currency),scalar(value.period??value.unit)].filter(Boolean).join(' ').slice(0,160)||null;}
 
 export function materializeCachedJob(row, cached, preferences, now = new Date()) {
   const payload = { ...(row.payload || {}), ...(row.posting_payload || {}) };
@@ -340,7 +342,7 @@ export function materializeCachedJob(row, cached, preferences, now = new Date())
     verified_at:payload.verified_at || null,
     seen_at:row.seen_at || null,
     seniority:row.seniority || null,
-    compensation:typeof (payload.compensation??payload.salary)==='string' || typeof (payload.compensation??payload.salary)==='number'?String(payload.compensation??payload.salary).slice(0,160):null,
+    compensation:displayCompensation(payload.compensation??payload.salary),
     archived_at:row.archived_at || null,
     review_required_at:row.review_required_at || null,
   };

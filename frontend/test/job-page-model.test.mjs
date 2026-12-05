@@ -265,3 +265,5 @@ test('U2: first-page response cannot publish after search, filter, sort or view 
  assert.equal(new URL(buildJobsPath({filters,view:'analysis'}),'https://jscc.example').searchParams.get('result_view'),'analysis');
  assert.notEqual(pageRequestKey({filters,view:'jobs'}),pageRequestKey({filters:{...filters,triageOnly:false},view:'jobs'}));
  });
+
+test('seen filter is a separate server scope only in Jobs/List',()=>{const filters={seenOnly:true,triageOnly:false};const url=(view,patch={})=>new URL(buildJobsPath({view,filters:{...filters,...patch}}),'https://jscc.example').searchParams.get('result_view');assert.equal(url('jobs'),'seen');assert.equal(url('jobs',{triageOnly:true}),'triage');assert.equal(url('analysis'),'analysis');assert.notEqual(pageRequestKey({filters,view:'jobs'}),pageRequestKey({filters:{...filters,seenOnly:false},view:'jobs'}));});
