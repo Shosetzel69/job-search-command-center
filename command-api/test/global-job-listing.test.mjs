@@ -135,3 +135,17 @@ test('#659 model details are hydrated only after bounded page selection',()=>{
  assert.match(sql,/posting_payload jsonb/);
  assert.equal(params.at(-2),41);
 });
+
+ test('global triage excludes archived, reviewed and tenant-specific applications on both serving paths and count',()=>{
+ const jobs=normalizeGlobalQuery({sort:'fit',limit:20,result_view:'jobs'});
+ const triage=normalizeGlobalQuery({sort:'fit',limit:20,result_view:'triage',include_archived:'true'});
+ assert.notEqual(jobs.filter_hash,triage.filter_hash);assert.equal(triage.include_archived,false);
+ assert.doesNotMatch(buildGlobalListingQuery(id,basis,jobs,anchor).sql,/AS is_application/);
+ for(const modelBuild of [null,id])for(const count_only of [false,true]){
+  const spec={...triage,count_only};const {sql}=buildGlobalListingQuery(id,basis,spec,anchor,{modelBuild});
+  assert.match(sql,/EXISTS\(SELECT 1 FROM applications a WHERE a.tenant_id=\$1 AND a.job_id=[jm]\.job_id\) AS is_application/);
+  assert.match(sql,/archived_at IS NULL AND review_required_at IS NULL AND NOT is_application/);
+  assert.match(sql,/review_required_at,is_application,score/);
+  assert.match(sql,/FROM matched/);
+ }
+ });

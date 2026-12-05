@@ -256,3 +256,12 @@ test('U2: first-page response cannot publish after search, filter, sort or view 
   }
   assert.equal(ignorePageResponse({requestSerial:9,currentSerial:9,navigationContext,currentContext:navigationContext},()=>assert.fail('current response must not be cleared')),false);
 });
+
+ test('triage has independent server scope and preserves list and KPI contracts',()=>{
+ const filters={triageOnly:true,workModes:['Remote']};
+ const query=new URL(buildJobsPath({filters,view:'jobs',kpiFilter:'high'}),'https://jscc.example');
+ assert.equal(query.searchParams.get('result_view'),'triage');assert.equal(query.searchParams.get('kpi'),'high');
+ assert.equal(new URL(buildJobsPath({filters:{...filters,triageOnly:false},view:'jobs'}),'https://jscc.example').searchParams.get('result_view'),'jobs');
+ assert.equal(new URL(buildJobsPath({filters,view:'analysis'}),'https://jscc.example').searchParams.get('result_view'),'analysis');
+ assert.notEqual(pageRequestKey({filters,view:'jobs'}),pageRequestKey({filters:{...filters,triageOnly:false},view:'jobs'}));
+ });

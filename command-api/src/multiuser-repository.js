@@ -1060,7 +1060,7 @@ export function normalizeJobSearchQuery(input = {}) {
   const minFit = source.min_fit == null || source.min_fit === ''
     ? null
     : boundedInteger(source.min_fit, null, 0, 100, 'min_fit');
-  const includeArchived = source.result_view === 'archived' || source.include_archived === true || String(source.include_archived || '').toLowerCase() === 'true';
+  const includeArchived = source.result_view !== 'triage' && (source.result_view === 'archived' || source.include_archived === true || String(source.include_archived || '').toLowerCase() === 'true');
   const prefetch = boundedInteger(
     source.prefetch,
     Math.min(limit, 25),
@@ -1070,7 +1070,7 @@ export function normalizeJobSearchQuery(input = {}) {
   );
   const resultView=String(source.result_view||'');
   const quick=String(source.quick||'all'),kpi=String(source.kpi||'all');
-  if(resultView&&!['jobs','review','unclassified','analysis','archived'].includes(resultView))throw httpError('Invalid result view',400);
+  if(resultView&&!['jobs','review','unclassified','analysis','archived','triage'].includes(resultView))throw httpError('Invalid result view',400);
   if(!['all','high','b2b'].includes(quick)||!['all','new','high','repost','remote'].includes(kpi))throw httpError('Invalid result filter',400);
   const countOnly=String(source.count_only||'')==='true';
   if(countOnly&&!resultView)throw httpError('Result view required for counting',400);
@@ -1122,6 +1122,7 @@ export function matchesResultView(job,evaluation,spec,threshold) {
   if(spec.result_view==='unclassified')return evaluation.eligibilityState==='UNKNOWN'&&evaluation.eligibilityReasonCode==='ROLE_FAMILY_UNKNOWN';
   if(spec.result_view==='analysis')return Boolean(job.review_required_at);
   if(spec.result_view==='archived')return Boolean(job.archived_at);
+  if(spec.result_view==='triage'&&(job.archived_at||job.review_required_at))return false;
   if(spec.result_view==='review'&&job.fit!=null&&job.fit>=threshold)return false;
   if(spec.quick==='high'&&!(job.fit!=null&&job.fit>=threshold))return false;
   if(spec.quick==='b2b'&&!job.b2b)return false;
@@ -1131,14 +1132,16 @@ export function matchesResultView(job,evaluation,spec,threshold) {
   if(spec.kpi==='remote'&&!job.remote)return false;
   return true;
 }
-async function resultCountBasis(tx,foundation) {
+async function resultCountBasis(tx,foundation,triage=false) {
   const r=await tx.query(`SELECT
     (SELECT count(*)::int FROM search_runs) AS runs,
     (SELECT max(created_at) FROM search_runs) AS last_run,
     (SELECT max(completed_at) FROM search_runs) AS last_completion,
     (SELECT count(*)::int FROM search_runs WHERE status NOT IN ('completed','completed_with_errors','failed','cancelled','canceled','timed_out')) AS active_runs,
     (SELECT count(*)::int FROM profile_job_state WHERE tenant_id=$1) AS state_count,
-    (SELECT max(updated_at) FROM profile_job_state WHERE tenant_id=$1) AS state_updated`,[tx.tenantId]);
+    (SELECT max(updated_at) FROM profile_job_state WHERE tenant_id=$1) AS state_updated${triage?`,
+    (SELECT count(*)::int FROM applications WHERE tenant_id=$1 AND job_id IS NOT NULL) AS application_count,
+    (SELECT max(updated_at) FROM applications WHERE tenant_id=$1 AND job_id IS NOT NULL) AS application_updated`:''}`,[tx.tenantId]);
   if(!r.rows?.[0])throw httpError('Count basis unavailable',503);
   const row=r.rows[0];
   return {key:createHash('sha256').update(JSON.stringify([foundation.search_profile_id,foundation.profile_version,FIT_ALGORITHM_VERSION,row])).digest('hex'),active:Number(row.active_runs)>0};
@@ -1161,7 +1164,7 @@ export async function listProfileJobs(
     const foundation = await readEvaluationBasisTx(tx,nomenclatures);
     // Use the preferences captured with their version, not the caller's earlier read.
     preferences=foundation.preferences;
-    const basis=spec.result_view?await resultCountBasis(tx,foundation):null;
+    const basis=spec.result_view?await resultCountBasis(tx,foundation,spec.result_view==='triage'):null;
     if(spec.count_only&&(!basis||basis.active||basis.key!==spec.count_basis))throw httpError('Count basis changed or Retrieve active',409);
     const params = [tx.tenantId, anchor, foundation.search_profile_id,foundation.preference_digest];
     const where = [
@@ -1178,6 +1181,7 @@ export async function listProfileJobs(
     if(spec.empty_modes||spec.empty_role_subfamilies||spec.empty_contract_types)where.push('false');
     if(spec.result_view==='unclassified')where.push("j.role_family='UNKNOWN'");
     if(spec.result_view==='analysis')where.push("state.state->>'review_required_at' IS NOT NULL");
+    if(spec.result_view==='triage')where.push("state.state->>'review_required_at' IS NULL",'NOT EXISTS (SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=j.job_id)');
     if(spec.result_view==='archived')where.push('state.archived_at IS NOT NULL');
     else if (!spec.include_archived) where.push('state.archived_at IS NULL');
     if (spec.role_family.length) {
@@ -1375,7 +1379,7 @@ export async function listProfileJobs(
     const hasMore = Boolean(cursorRow)
       && (!exhaustedWindow || pageEndIndex < rows.length - 1);
     const nextCursor = hasMore ? encodeJobCursor({ ...cursorRow, anchor }) : null;
-    const after=spec.result_view?await resultCountBasis(tx,foundation):null;
+    const after=spec.result_view?await resultCountBasis(tx,foundation,spec.result_view==='triage'):null;
     const stable=Boolean(basis&&!basis.active&&after&&!after.active&&basis.key===after.key);
     if(spec.count_only&&!stable)throw httpError('Count basis changed',409);
 
@@ -2158,6 +2162,7 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   if(spec.result_view==='archived')structural.push('archived_at IS NOT NULL');
   else if(!spec.include_archived)structural.push('archived_at IS NULL');
   if(spec.result_view==='analysis')structural.push('review_required_at IS NOT NULL');
+  if(spec.result_view==='triage')structural.push('review_required_at IS NULL','NOT is_application');
   if(spec.empty_modes||spec.empty_role_subfamilies||spec.empty_contract_types)structural.push('false');
   if(spec.role_family.length)structural.push('role_family=ANY('+add(spec.role_family)+'::text[])');
   if(spec.role_subfamily.length)structural.push('role_subfamily && '+add(spec.role_subfamily)+'::text[]');
@@ -2196,6 +2201,8 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   // The model path shares every filter, KPI, watermark and cursor with legacy.
   // Readiness and live profile/policy checks are part of the same SQL statement.
   const modelParam=modelBuild===null?null:add(modelBuild);
+  // Only the explicit triage scope reads application membership; other views keep the existing query shape.
+  const applicationColumn=alias=>spec.result_view==='triage'?`, EXISTS(SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=${alias}.job_id) AS is_application`:'';
   const modelGuard=modelParam===null?'':` AND EXISTS(
     SELECT 1 FROM profile_job_model_pointer ptr
     JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
@@ -2223,7 +2230,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
     eval.b2b,eval.publication_at,eval.publication_precision,eval.retrieve_at,
     eval.is_repost,eval.is_remote,eval.evaluated_at,
     eval.fit_matrix IS NOT NULL AS has_fit_matrix,eval.input_digest AS cached_input_digest,
-    eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version
+    eval.fit_algorithm_version AS cached_algorithm_version,eval.job_version AS cached_job_version${applicationColumn('j')}
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
    WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.role_family,r.role_subfamily,
@@ -2231,7 +2238,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
     m.score,m.eligibility_state,m.eligibility_reason_code,m.sort_title,m.display_country,m.display_work_mode,
     m.display_contract_type,m.b2b,m.publication_at,m.retrieve_at,m.is_repost,m.is_remote,
     r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
-    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version${spec.count_only?'':',m.row_data'}
+    $5::text AS cached_algorithm_version,r.job_version AS cached_job_version${spec.count_only?'':',m.row_data'}${applicationColumn('m')}
    FROM profile_job_read_model m
    CROSS JOIN LATERAL jsonb_to_record(m.row_data) AS r(job_id uuid,title text,company text,location text,
     role_family text,role_subfamily text[],job_version integer,fit_matrix jsonb)
@@ -2247,7 +2254,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
   ), summary AS (
    SELECT COUNT(*) FILTER(WHERE NOT current_evaluation)::integer AS pending,
     encode(sha256(convert_to(COALESCE(string_agg(
-      jsonb_build_array(job_id,input_digest,current_evaluation,archived_at,review_required_at,score,
+      jsonb_build_array(job_id,input_digest,current_evaluation,archived_at,review_required_at${spec.result_view==='triage'?',is_application':''},score,
         sort_title,display_country,display_work_mode,display_contract_type,
         publication_at,retrieve_at,eligibility_state,eligibility_reason_code,b2b,is_remote,is_repost)::text,
       E'\\n' ORDER BY job_id),''),'UTF8')),'hex') AS watermark
