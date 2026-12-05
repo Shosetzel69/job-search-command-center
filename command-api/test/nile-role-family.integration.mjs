@@ -138,6 +138,27 @@ test('W025 Nile 010 role families native functional contract',async t=>{
    assert.equal(counted.results,unknown.length);
    assert.deepEqual(counted.jobs,[]);
    assert.equal(counted.next_cursor,null);
+   // Disposable native Nile fixture: triage and general list share exact global sorting but not membership.
+   const [archived,reviewed,applied]=seeded;
+   await repository.setJobState(ctx,archived.id,{archived:true},env,{db});
+   await repository.setJobState(ctx,reviewed.id,{review_required:true},env,{db});
+   const application=await repository.createApplication(ctx,{job_id:applied.id,company:'W025 Integration',title:applied.title,status:'applied'},env,{db});
+   try{
+    const query={sort:'fit',dir:'desc',limit:20,q:'W025',result_view:'triage'};
+    const triage=await repository.listGlobalProfileJobs(ctx,nomenclatures,query,env,{db});
+    assert.equal(triage.count_status,'EXACT');
+    assert.equal(triage.totals.all,seeded.length-3);
+    assert.deepEqual(new Set(triage.jobs.map(j=>j.id)),new Set(seeded.slice(3).map(j=>j.id)));
+    const count=await repository.listGlobalProfileJobs(ctx,nomenclatures,{...query,count_only:'true',count_basis:triage.count_basis,as_of:triage.generated_at},env,{db});
+    assert.equal(count.results,triage.totals.all);
+    const general=await repository.listGlobalProfileJobs(ctx,nomenclatures,{...query,result_view:'jobs'},env,{db});
+    assert.equal(general.totals.all,seeded.length-1);
+    assert.ok(general.jobs.some(j=>j.id===reviewed.id));assert.ok(general.jobs.some(j=>j.id===applied.id));
+   }finally{
+    await repository.setJobState(ctx,archived.id,{archived:false},env,{db});
+    await repository.setJobState(ctx,reviewed.id,{review_required:false},env,{db});
+    await repository.deleteApplication(ctx,application.id,env,{db});
+   }
    const direct=await db.query('SELECT job_id,role_family,role_subfamily FROM canonical_jobs WHERE job_id=ANY($1::uuid[])',
      [seeded.map(j=>j.id)]);
    assert.equal(direct.rows.length,seeded.length);

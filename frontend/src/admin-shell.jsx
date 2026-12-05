@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {useText,LanguageContext} from './ui-language-context.jsx';
-import {runStatusKey,sourcePage,sourceCategoryLabel} from './ui-language.mjs';
-import { ROLE_FAMILIES } from '../../shared/role-taxonomy-runtime.mjs';
+import {runStatusKey,sourcePage,sourceCategoryLabel,roleFamilyLabel} from './ui-language.mjs';
 import { sourceCollectionMethod } from '../../shared/source-connectors.mjs';
 import NomenclaturesAdmin from './nomenclatures-admin.jsx';
 import ActionDialog from './action-dialog.jsx';
@@ -491,7 +490,7 @@ function Logs({ runs }) {
 
 
 function CoverageAdmin({ token, notify }) {
-  const t=useText();
+  const t=useText();const {language}=React.useContext(LanguageContext);
   const [snapshot,setSnapshot] = useState(null);
   const [loading,setLoading] = useState(true);
 
@@ -533,7 +532,7 @@ function CoverageAdmin({ token, notify }) {
       </div>
       <div className="divide-y divide-slate-100">
         {scopes.map(item => <div key={item.scope_key} className="grid gap-3 px-5 py-4 text-sm lg:grid-cols-[minmax(170px,1fr)_120px_110px_110px_150px_minmax(220px,1.2fr)] lg:items-center">
-          <div className="font-semibold text-slate-800">{ROLE_FAMILIES.find(f=>f.code===item.scope?.role_family)?.label||item.scope?.role_family||'—'}<div className="mt-1 text-xs font-normal text-slate-500">{scopeLabel(item)}</div></div>
+          <div className="font-semibold text-slate-800">{roleFamilyLabel(item.scope?.role_family,language)}<div className="mt-1 text-xs font-normal text-slate-500">{scopeLabel(item)}</div></div>
           <div><Pill tone={tone(item.state)}>{stateLabel(item.state)}</Pill></div>
           <div className="tabular-nums text-slate-700">{item.corpus_volume ?? 0}</div>
           <div className="tabular-nums text-slate-700">{item.source_diversity ?? 0}</div>
