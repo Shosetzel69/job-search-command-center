@@ -48,7 +48,7 @@ for image in "$4" "$5"; do
 done
 """.replace(chr(36), chr(36) * 2), "--", c["registry"].split("/")[-1], c["build_project"], c["build_region"], *images]}
     build = {"steps": [guard, *steps], "images": images, "serviceAccount": "projects/" + c["build_project"] + "/serviceAccounts/" + c["build_service_account"], "options": {"logging": "CLOUD_LOGGING_ONLY"}, "timeout": "1800s"}
-    return {"service_env": {**common, "JSCC_RUNTIME_BACKEND": "gcp", "GCP_SEARCH_JOB": c["job"], "SEARCH_MODE": "disabled", "RUNTIME_DATA_SHA": sha}, "job_env": {**common, "CLOUD_RUN_JOB": c["job"]}, "build": build}
+    return {"service_env": {**common, "JSCC_RUNTIME_BACKEND": "gcp", "GCP_SEARCH_JOB": c["job"], "SEARCH_MODE": "disabled", "RUNTIME_DATA_SHA": sha}, "job_env": {**common}, "build": build}
 
 def deployment_plan(config, sha, service_digest, job_digest):
     """Render native update arguments for an already provisioned DEV installation.
