@@ -1,4 +1,4 @@
-"""#492 dual-route deployment source and fail-closed policy tests; no GCP calls."""
+"""#492 native deployment source and fail-closed policy tests; no GCP calls."""
 import copy
 import contextlib
 import io
@@ -690,27 +690,18 @@ class DeployRoutes(unittest.TestCase):
            {"status":"ok","environment":"prod","runtime_backend":"gcp","search_mode":"disabled"},
            "baseline",SHA),86)
 
-    def test_gitdeploy_auto_after_main_ci_not_release(self):
-        w=WORKFLOW.read_text()
-        for required in ("name: GitDeploy","workflow_run:",
-            'workflows: ["Validate Command API"]',"types: [completed]",
-            "github.event.workflow_run.event == 'push'",
-            "github.event.workflow_run.conclusion == 'success'",
-            "environment: dev", "id-token: write","GCP_WIF_PROVIDER",
-            "GitDeploy.sh preflight", "GitDeploy.sh deploy",
-            "scripts.test_deploy_routes"):
-            self.assertIn(required,w,required)
-        self.assertNotIn("issue_comment:",w)
-        self.assertNotIn("release:\n",w)
-        self.assertNotIn("workflow_dispatch:\n",w)
-        self.assertLess(w.index("GITDEPLOY_MAIN_SHA_ADMITTED=PASS"),
-                        w.index("Authenticate via existing DEV WIF"))
-        self.assertNotIn("environment: prod",w.lower())
-        self.assertNotIn("environment: test",w.lower())
+    def test_automatic_github_deployment_retired(self):
+        self.assertFalse(WORKFLOW.exists())
+        self.assertFalse(GIT.exists())
+        engine=ENGINE.read_text()
+        self.assertIn('[[ "$channel" == cloudshell && -z "${GITHUB_ACTIONS:-}" ]]',engine)
+        self.assertIn('JSCC_CLOUDSHELL_ADMITTED',engine)
+        self.assertNotIn('JSCC_GITDEPLOY_ADMITTED',engine)
+        self.assertNotIn('GCP_WIF_SA',engine)
+        self.assertIn('gcloud --impersonate-service-account="$deployer"',engine)
 
     def test_cloudshell_manual_and_execution_invariants(self):
         cloud=CLOUD.read_text(); engine=ENGINE.read_text()
-        git=GIT.read_text()
         for required in ("CLOUD_SHELL","DEVSHELL_PROJECT_ID","[[ -t 0 && -t 1 && -r /dev/tty ]]",
             "gcloud auth list","git -C \"$root\" fetch origin main",
             "git -C \"$root\" worktree add --detach",
@@ -718,13 +709,12 @@ class DeployRoutes(unittest.TestCase):
             self.assertIn(required,cloud,required)
         for required in ("--no-traffic","--to-revisions=","--remove-tags=",
             "cloudbuild.531.dev-service.yaml","health/db",
-            "rollback","cleanup-tag","attest","sha256:","JSCC_GITDEPLOY_SOURCE_SHA",
+            "rollback","cleanup-tag","attest","sha256:",
             "JSCC_CLOUDSHELL_ADMITTED"):
-            self.assertIn(required,engine+git,required)
+            self.assertIn(required,engine,required)
         for forbidden in ("gcloud run jobs deploy", "gcloud run jobs execute",
              "run_db_migration.sh","add-iam-policy-binding", "cloudbuild.promotion.yaml"):
             self.assertNotIn(forbidden,engine,forbidden)
-        self.assertIn('channel=github',engine.replace("channel=$channel","channel=github"))
         self.assertIn("JSCC_DEV_FUNCTIONAL_ACCEPTANCE=PENDING",engine)
         self.assertIn("fetch-ci",engine)
         self.assertIn("^\u0028https://github[.]com/|git@github[.]com:\u0029",engine)
