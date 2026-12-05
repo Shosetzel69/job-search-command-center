@@ -235,3 +235,22 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
  .b-deck-actions button{width:48px;height:48px}
 }
 @media(prefers-reduced-motion:reduce){.b-card{transition:none!important}}
+
+/* Align the actual card surface with its two side panels; keep controls outside the card. */
+@media(min-width:1200px){
+ .b-deck-grid{grid-template-rows:auto minmax(0,clamp(380px,calc(100svh - 360px),570px)) auto}
+ .b-deck-center{display:contents}
+ .b-deck-center>*{grid-column:2}
+ .b-deck-center>.mb-3{grid-row:1;margin-bottom:0}
+ .b-deck-center>.b-card,.b-deck-center>p[role=status]{grid-row:2;height:100%;min-height:0;overflow-y:auto}
+ .b-deck-center>.b-deck-actions{grid-row:3}
+ .b-queue,.b-facts{grid-row:2;height:100%;min-height:0}
+ .b-queue{grid-column:1}
+ .b-facts{grid-column:3}
+ .b-triage-table>div:has(>nav):nth-child(2)>nav{justify-content:flex-end;gap:8px}
+}
+@media(max-width:767px){
+ .jscc-version-b:has(.b-triage-table) .b-page-header{display:none}
+ .jscc-version-b:has(.b-triage-table) .b-mobile-refresh{display:inline-flex}
+ .jscc-version-b .b-mobile-refresh:disabled{opacity:.5}
+}
