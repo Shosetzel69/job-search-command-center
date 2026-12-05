@@ -2205,6 +2205,8 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   // Readiness and live profile/policy checks are part of the same SQL statement.
   const modelParam=modelBuild===null?null:add(modelBuild);
   // Only the explicit triage scope reads application membership; other views keep the existing query shape.
+  const seenColumn=['triage','seen'].includes(spec.result_view)?'state.seen_at, ':'';
+  const pageSeenColumn=spec.result_view==='seen'?'seen_at,':'';
   const applicationColumn=alias=>spec.result_view==='triage'?`, EXISTS(SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=${alias}.job_id) AS is_application`:'';
   const modelGuard=modelParam===null?'':` AND EXISTS(
     SELECT 1 FROM profile_job_model_pointer ptr
@@ -2226,7 +2228,7 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
     AND p.profile_version=$6 AND COALESCE(pref.preferences,'{}'::jsonb)=$7::jsonb
     AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb${modelGuard}
   ), input_population AS MATERIALIZED (
-${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.seen_at, state.archived_at, state.state->>'review_required_at' AS review_required_at,
+${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, ${seenColumn}state.archived_at, state.state->>'review_required_at' AS review_required_at,
     eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.eligible,
     eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,
     eval.display_country,eval.display_work_mode,eval.display_contract_type,
@@ -2237,7 +2239,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.seen_at, state.ar
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
    WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.role_family,r.role_subfamily,
-    r.job_version,m.input_digest,state.seen_at,state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    r.job_version,m.input_digest,${seenColumn}state.archived_at,state.state->>'review_required_at' AS review_required_at,
     m.score,m.eligibility_state,m.eligibility_reason_code,m.sort_title,m.display_country,m.display_work_mode,
     m.display_contract_type,m.b2b,m.publication_at,m.retrieve_at,m.is_repost,m.is_remote,
     r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
@@ -2272,11 +2274,11 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.seen_at, state.ar
     count(*) FILTER(WHERE is_repost)::integer AS repost,
     count(*) FILTER(WHERE ${new24})::integer AS new24h FROM matched
   ), page AS (
-   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':modelParam!==null?`job_id,title,company,location,role_family,role_subfamily,job_version,input_digest,seen_at,archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,retrieve_at,is_repost,is_remote,current_evaluation,row_data`:`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
+   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':modelParam!==null?`job_id,title,company,location,role_family,role_subfamily,job_version,input_digest,${pageSeenColumn}archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,retrieve_at,is_repost,is_remote,current_evaluation,row_data`:`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
     seniority,contract_type,remote_scope,job_version,classification_status,classification_confidence,
     classification_version,lifecycle_status,payload,last_seen_at,posting_id,source_name,
     canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,posting_payload,
-    effective_posted_at,input_digest,seen_at,archived_at,review_required_at,score,eligibility_state,
+    effective_posted_at,input_digest,${pageSeenColumn}archived_at,review_required_at,score,eligibility_state,
     eligibility_reason_code,eligible,pros,risks,exclusion_reason,fit_matrix,sort_title,
     display_country,display_work_mode,display_contract_type,b2b,publication_at,publication_precision,
     retrieve_at,is_repost,is_remote,evaluated_at,current_evaluation`},
