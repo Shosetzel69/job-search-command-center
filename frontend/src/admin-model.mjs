@@ -1,19 +1,13 @@
+import {translate} from './ui-language.mjs';
 export const ADMIN_SECTIONS = ['overview','update','sources','nomenclatures','coverage','users','logs'];
 export const SOURCE_SECTIONS = ['registry','approval','categories'];
 export const POLICY_EXCLUDED_SOURCE_NAMES = new Set(['monster','head hunting it','malt','arc.dev','welcome to the jungle','cgi']);
 
-export function sourceValidationLabel(status) {
-  return ({
-    pending:'Propusa',
-    validating:'In validare',
-    validated:'Validata',
-    requires_connector:'Necesita connector',
-    rejected:'Respinsa',
-  })[status] || status || 'Necunoscut';
+export function sourceValidationLabel(status,language='ro') {
+  return translate(language,({pending:'sourceProposedLabel',validating:'sourceValidatingLabel',validated:'sourceValidatedLabel',requires_connector:'sourceConnectorLabel',rejected:'sourceRejectedLabel'})[status]||'unknown');
 }
-
-export function sourceApprovalLabel(status) {
-  return ({ pending:'Neaprobata', approved:'Aprobata', rejected:'Respinsa' })[status] || status || 'Necunoscut';
+export function sourceApprovalLabel(status,language='ro') {
+  return translate(language,({pending:'sourceNotApprovedLabel',approved:'sourceApprovedLabel',rejected:'sourceRejectedLabel'})[status]||'unknown');
 }
 
 export function sourcePolicyExcluded(source = {}) {

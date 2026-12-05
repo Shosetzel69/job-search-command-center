@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview} from '../src/ui-language.mjs';
+import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview,boundedFitWeight,sourcePage,runStatusKey,contractLabelKey} from '../src/ui-language.mjs';
 test('English is the default and explicit language persists',()=>{
  const values=new Map();
  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
@@ -25,4 +25,18 @@ test('gesture preview does not dispatch until existing commit threshold',()=>{
  assert.equal(triagePreview(30,2),'review');assert.equal(triageGesture(30,2),null);
  assert.equal(triagePreview(-30,2),'archive');assert.equal(triagePreview(2,-30),'details');
  assert.equal(triagePreview(30,30),null);assert.equal(triagePreview(0,50),null);
+});
+
+test('weight editor clamps total to 100 and increments by five',()=>{
+ const weights={a:{weight:35},b:{weight:60}};
+ assert.equal(boundedFitWeight(weights,'a',50),40);
+ assert.equal(boundedFitWeight(weights,'a',-5),0);
+ assert.equal(boundedFitWeight(weights,'a',33),35);
+});
+test('source paging and status presentation retain full source set',()=>{
+ const rows=Array.from({length:43},(_,i)=>i);
+ assert.deepEqual(sourcePage(rows,3),{page:3,total:3,rows:[40,41,42]});
+ assert.equal(sourcePage(rows,10).page,3);
+ assert.equal(translate('en',runStatusKey('completed_with_errors')),'Completed with errors');
+ assert.equal(translate('ro',contractLabelKey('temporary')),'Temporar');
 });

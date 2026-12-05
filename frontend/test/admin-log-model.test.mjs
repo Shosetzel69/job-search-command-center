@@ -189,3 +189,7 @@ test('canonical accounting is distinct from legacy snapshot and unknown is not z
   assert.match(sourceAccountingLabel(rows[0]),/brut 12.*scope 4.*calitate 1.*3 canonice/);
   assert.match(sourceAccountingLabel(rows[1]),/— canonice/);
 });
+
+test('run summary English does not expose Romanian static labels',()=>{
+ assert.equal(runSummaryLabel({sources_processed:2,jobs_published:3},'en'),'2 sources evaluated · 3 jobs published');
+});
