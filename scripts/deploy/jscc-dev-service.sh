@@ -1,28 +1,20 @@
 #!/usr/bin/env bash
-# Shared DEV Service-only deployment. No Nile migrations, Search Job, IAM, TEST or PROD.
+# Native Cloud Shell DEV Service-only deployment. No Nile migrations, Search Job, IAM, TEST or PROD.
 set -euo pipefail
 mode="${1:-}"; sha="${2:-}"; control="${3:-}"; candidate="${4:-}"; channel="${5:-}"
 [[ "$mode" == preflight || "$mode" == deploy ]] || exit 86
 [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 86
-[[ "$channel" == github || "$channel" == cloudshell ]] || exit 86
+[[ "$channel" == cloudshell && -z "${GITHUB_ACTIONS:-}" ]] || exit 86
+[[ "${CLOUD_SHELL:-}" == true || -n "${DEVSHELL_PROJECT_ID:-}" ]] || exit 86
+[[ "${JSCC_CLOUDSHELL_ADMITTED:-}" == true ]] || exit 86
 [[ -f "$control/scripts/deploy/jscc_deploy_guard.py" && -f "$control/cloudbuild.531.dev-service.yaml" ]] || exit 86
 [[ "$(git -C "$candidate" rev-parse HEAD)" == "$sha" ]] || exit 86
 [[ -z "$(git -C "$candidate" status --porcelain)" ]] || exit 86
 git -C "$control" merge-base --is-ancestor "$sha" HEAD || { echo JSCC_DEPLOY_SOURCE_NOT_ON_MAIN; exit 86; }
 [[ "$(git -C "$control" remote get-url origin)" =~ ^(https://github[.]com/|git@github[.]com:)Shosetzel69/job-search-command-center([.]git)?$ ]] || { echo JSCC_DEPLOY_UNTRUSTED_REPOSITORY_ORIGIN; exit 86; }
 deployer=jscc-app-deployer-dev@jscc-dev.iam.gserviceaccount.com
-if [[ "$channel" == github ]]; then
-  [[ "${GITHUB_EVENT_NAME:-}" == workflow_run && "${JSCC_GITDEPLOY_SOURCE_SHA:-}" == "$sha" &&
-      "${JSCC_GITDEPLOY_ADMITTED:-}" == true && "${GCP_WIF_SA:-}" == "$deployer" ]] || exit 86
-else
-  [[ "${JSCC_CLOUDSHELL_ADMITTED:-}" == true ]] || exit 86
-fi
 gcp(){
-  if [[ "$channel" == cloudshell ]]; then
-    gcloud --impersonate-service-account="$deployer" "$@"
-  else
-    gcloud "$@"
-  fi
+  gcloud --impersonate-service-account="$deployer" "$@"
 }
 region=europe-west1; project=jscc-dev; shared=jscc-shared; service=jscc-command-api-dev
 image_repo=europe-west1-docker.pkg.dev/jscc-shared/jscc/jscc-service
