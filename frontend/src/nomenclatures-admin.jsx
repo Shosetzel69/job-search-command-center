@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {useText} from './ui-language-context.jsx';
+import {useText,LanguageContext} from './ui-language-context.jsx';
+import {referenceLabel} from './ui-language.mjs';
 import {
   NOMENCLATURE_DOMAIN_ORDER,
   domainIsExtensible,
@@ -39,6 +40,7 @@ function StateBadge({ active }) {
 
 export default function NomenclaturesAdmin({ token, notify }) {
   const t=useText();
+  const {language}=React.useContext(LanguageContext);
   const [catalog,setCatalog] = useState(null);
   const [selected,setSelected] = useState('regions');
   const [loading,setLoading] = useState(true);
@@ -158,7 +160,7 @@ export default function NomenclaturesAdmin({ token, notify }) {
       </div>
 
       <div className="hidden grid-cols-[130px_minmax(0,1fr)_90px_90px_230px] gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid"><span>{t('nomCode')}</span><span>{t('nomLabel')}</span><span>{t('nomOrder')}</span><span>{t('adminStatus')}</span><span className="text-right">{t('adminActions')}</span></div>
-      <div className="divide-y divide-slate-100">{rows.map(item => <div key={item.code} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[130px_minmax(0,1fr)_90px_90px_230px] md:items-center"><div className="font-mono text-xs font-semibold text-slate-600">{item.code}</div><div><div className="font-medium text-slate-800">{item.label}</div>{Array.isArray(item.aliases) && item.aliases.length > 0 && <div className="mt-0.5 text-xs text-slate-400">{t('nomAliases')}: {item.aliases.join(', ')}</div>}{Array.isArray(item.country_codes) && item.country_codes.length > 0 && <div className="mt-0.5 text-xs text-slate-400">{item.country_codes.length} {t('nomMembers')}</div>}</div><div className="text-xs text-slate-500">{item.sort_order}</div><div><StateBadge active={item.active}/></div><div className="flex flex-wrap justify-end gap-2"><button disabled={busy} onClick={() => edit(item)} className="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50">{t('adminEdit')}</button><button disabled={busy} onClick={() => toggle(item)} className="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50">{t(item.active?'adminDeactivate':'adminActivate')}</button>{domainIsExtensible(domain) && <button disabled={busy} onClick={() => remove(item)} className="min-h-11 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-50">{t('adminDelete')}</button>}</div></div>)}</div>
+      <div className="divide-y divide-slate-100">{rows.map(item => <div key={item.code} className="grid gap-3 px-5 py-3 text-sm md:grid-cols-[130px_minmax(0,1fr)_90px_90px_230px] md:items-center"><div className="font-mono text-xs font-semibold text-slate-600">{item.code}</div><div><div className="font-medium text-slate-800">{referenceLabel(selected,item,language)}</div>{Array.isArray(item.aliases) && item.aliases.length > 0 && <div className="mt-0.5 text-xs text-slate-400">{t('nomAliases')}: {item.aliases.join(', ')}</div>}{Array.isArray(item.country_codes) && item.country_codes.length > 0 && <div className="mt-0.5 text-xs text-slate-400">{item.country_codes.length} {t('nomMembers')}</div>}</div><div className="text-xs text-slate-500">{item.sort_order}</div><div><StateBadge active={item.active}/></div><div className="flex flex-wrap justify-end gap-2"><button disabled={busy} onClick={() => edit(item)} className="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50">{t('adminEdit')}</button><button disabled={busy} onClick={() => toggle(item)} className="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50">{t(item.active?'adminDeactivate':'adminActivate')}</button>{domainIsExtensible(domain) && <button disabled={busy} onClick={() => remove(item)} className="min-h-11 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-50">{t('adminDelete')}</button>}</div></div>)}</div>
       {!rows.length && <div className="px-5 py-10 text-center text-sm text-slate-500">{t('nomEmpty')} {selected === 'seniority' ? t('nomInfrastructure') : ''}</div>}
     </section>
     {dialog?.type === 'edit' && <ActionDialog

@@ -172,3 +172,10 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
 .jscc-version-b .bg-blue-50.text-blue-800{color:#bfdbfe;}
 @media(max-width:767px){.b-deck{padding:10px 12px 16px}.b-card{min-height:0;padding:16px}.b-card > p:last-child{padding-top:12px}.b-deck-actions{gap:8px;margin-top:14px;position:sticky;bottom:calc(86px + env(safe-area-inset-bottom));z-index:10;background:#0d1420;padding:6px;border-radius:16px}.b-triage-table{overflow:visible}.b-card-fit{max-height:160px;overflow:hidden}.b-card-fit:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.b-card{transition:none!important}}
+
+/* Scoped readability refinements; keep list semantics and touch targets. */
+.jscc-version-b .text-red-600,.jscc-version-b .text-red-700{color:#fda4af}
+.jscc-version-b .text-amber-700{color:#fcd34d}
+.jscc-version-b .b-queue-row:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+@media(min-width:1200px){.b-deck-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)}}
+@media(max-width:767px){.jscc-version-b .b-triage-table .b-deck-actions{position:sticky;bottom:calc(86px + env(safe-area-inset-bottom));}.jscc-version-b .b-card-fit{display:none}.jscc-version-b .b-bottom-nav button{font-size:11px}}

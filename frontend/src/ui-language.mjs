@@ -496,3 +496,33 @@ export function runStatusKey(status){return ({completed:'runCompletedLabel',comp
 export function contractLabelKey(value){return ({permanent:'contractPermanentLabel',temporary:'contractTemporaryLabel',contract:'contractContractLabel',freelance:'contractFreelanceLabel',remote:'remote',hybrid:'hybrid',onsite:'onsite'})[String(value||'').toLowerCase()]||null;}
 export function boundedFitWeight(weights,key,requested){const other=Object.entries(weights||{}).filter(([k])=>k!==key).reduce((sum,[,v])=>sum+Math.max(0,Number(v?.weight)||0),0);const limit=Math.max(0,Math.floor((100-other)/5)*5);const n=Number(requested);return Number.isFinite(n)?Math.min(limit,Math.max(0,Math.round(n/5)*5)):0;}
 export function sourcePage(rows,page,size=20){const total=Math.max(1,Math.ceil(rows.length/size));const current=Math.max(1,Math.min(total,Number.isInteger(page)?page:1));return {page:current,total,rows:rows.slice((current-1)*size,current*size)};}
+
+const SOURCE_CATEGORY_EN=Object.freeze({
+ 'Job boards si agregatoare':'Job boards and aggregators',
+ 'Contract, B2B si freelance':'Contract, B2B and freelance',
+ 'Contractori UE si NATO':'EU and NATO contractors',
+ 'Banking si enterprise':'Banking and enterprise',
+ 'Servicii IT si consultanta':'IT services and consulting',
+ 'Companii remote-first':'Remote-first companies',
+ 'ATS publice':'Public ATS',
+ 'Agentii si recrutare':'Agencies and recruitment',
+ 'Altele':'Other',
+});
+export function sourceCategoryLabel(value,language){return normalizeLanguage(language)==='en'?(SOURCE_CATEGORY_EN[value]||value):value;}
+export function referenceLabel(domain,item,language){
+ if(!item)return '';
+ const {code,label}=item;
+ if(domain==='countries'&&/^[A-Z]{2}$/.test(code)){
+  try{return new Intl.DisplayNames([normalizeLanguage(language)],{type:'region'}).of(code).normalize('NFD').replace(/[\u0300-\u036f]/g,'');}catch{return label;}
+ }
+ if(domain==='regions'){const known={EU:['Uniunea Europeana','European Union'],US:['Statele Unite','United States'],ASIA:['Asia','Asia']};const pair=known[code];return pair&&label===pair[0]&&normalizeLanguage(language)==='en'?pair[1]:label;}
+ if(domain==='work_modes'||domain==='contract_types'){const key=contractLabelKey(code);return key?translate(language,key):label;}
+ if(domain==='application_statuses'&&code==='applied')return translate(language,'applied');
+ return label;
+}
+export function localizeLocation(value,countryNames,language){
+ return String(value||'').split(',').map(part=>{
+  const raw=part.trim();const code=Object.keys(countryNames||{}).find(k=>countryNames[k].toLowerCase()===raw.toLowerCase());
+  return code?referenceLabel('countries',{code,label:raw},language):raw;
+ }).join(', ');
+}

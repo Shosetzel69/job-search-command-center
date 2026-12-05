@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview,boundedFitWeight,sourcePage,runStatusKey,contractLabelKey} from '../src/ui-language.mjs';
+import {LANGUAGE_KEY,readLanguage,saveLanguage,translate,messages,triageGesture,triageCandidates,triagePreview,boundedFitWeight,sourcePage,runStatusKey,contractLabelKey,sourceCategoryLabel,referenceLabel,localizeLocation} from '../src/ui-language.mjs';
 test('English is the default and explicit language persists',()=>{
  const values=new Map();
  const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
@@ -39,4 +39,12 @@ test('source paging and status presentation retain full source set',()=>{
  assert.equal(sourcePage(rows,10).page,3);
  assert.equal(translate('en',runStatusKey('completed_with_errors')),'Completed with errors');
  assert.equal(translate('ro',contractLabelKey('temporary')),'Temporar');
+});
+
+test('controlled labels translate without rewriting custom category values',()=>{
+ assert.equal(sourceCategoryLabel('Servicii IT si consultanta','en'),'IT services and consulting');
+ assert.equal(sourceCategoryLabel('My custom category','en'),'My custom category');
+ assert.equal(referenceLabel('regions',{code:'EU',label:'Uniunea Europeana'},'en'),'European Union');
+ assert.equal(referenceLabel('regions',{code:'EU',label:'My label'},'en'),'My label');
+ assert.equal(localizeLocation('Athens, Grecia',{GR:'Grecia'},'en'),'Athens, Greece');
 });
