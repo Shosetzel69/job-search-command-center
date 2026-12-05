@@ -37,3 +37,14 @@ class StandaloneInstallerTest(unittest.TestCase):
         self.assertEqual(p["jobs.json"]["jobs"],[])
         self.assertEqual(p["run-history.json"]["runs"],[])
         self.assertEqual(len(p),7)
+
+
+    def test_build_context_excludes_frontend_tests_and_operator_only_transfer(self):
+        from pathlib import Path
+        root=Path(__file__).resolve().parents[1]
+        m=json.loads((root/"scripts/gcp/standalone_product_sources.json").read_text())
+        self.assertFalse(any(p.startswith(("frontend/test/","ops/","config/","ai-github-bridge/",".github/")) for p in m["paths"]))
+        self.assertNotIn("command-api/scripts/standalone-data-transfer.mjs",m["paths"])
+        self.assertIn("frontend/src/main.jsx",m["paths"])
+        self.assertIn("command-api/scripts/db-standalone-bootstrap.mjs",m["paths"])
+        self.assertNotIn("COPY frontend/ ./frontend/",(root/"Dockerfile.service").read_text())

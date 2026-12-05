@@ -90,7 +90,8 @@ def source_files(root,sha):
     fixed={"Dockerfile","Dockerfile.service","requirements-search.txt","command-api/package.json",
            "data/sources.json","data/source-categories.json","data/nomenclatures.json",
            "command-api/scripts/refresh-optimized-nile.mjs"}
-    expected=fixed | py | {p for p in tracked if p.startswith(("command-api/src/","command-api/migrations/","frontend/","shared/"))
+    expected=fixed | py | {p for p in tracked if p.startswith(("command-api/src/","command-api/migrations/","frontend/src/","frontend/public/","shared/"))
+                                  or p in {"frontend/package.json","frontend/index.html","frontend/postcss.config.js","frontend/tailwind.config.js","frontend/vite.config.js"}
                                   or re.fullmatch(r"command-api/scripts/db-.*\.mjs",p)}
     if set(paths)!=expected:
         fail("Product source path drift: review manifest and Dockerfile")
