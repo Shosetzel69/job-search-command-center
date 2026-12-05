@@ -151,6 +151,8 @@ test('W025 Nile 010 role families native functional contract',async t=>{
     assert.deepEqual(new Set(triage.jobs.map(j=>j.id)),new Set(seeded.slice(3).map(j=>j.id)));
     const count=await repository.listGlobalProfileJobs(ctx,nomenclatures,{...query,count_only:'true',count_basis:triage.count_basis,as_of:triage.generated_at},env,{db});
     assert.equal(count.results,triage.totals.all);
+    await repository.setJobState(ctx,seeded[3].id,{seen:true},env,{db});
+    try{const unseen=await repository.listGlobalProfileJobs(ctx,nomenclatures,query,env,{db});assert.equal(unseen.totals.all,seeded.length-4);const seen=await repository.listGlobalProfileJobs(ctx,nomenclatures,{...query,result_view:'seen'},env,{db});assert.deepEqual(seen.jobs.map(j=>j.id),[seeded[3].id]);}finally{await repository.setJobState(ctx,seeded[3].id,{seen:false},env,{db});}
     const general=await repository.listGlobalProfileJobs(ctx,nomenclatures,{...query,result_view:'jobs'},env,{db});
     assert.equal(general.totals.all,seeded.length-1);
     assert.ok(general.jobs.some(j=>j.id===reviewed.id));assert.ok(general.jobs.some(j=>j.id===applied.id));

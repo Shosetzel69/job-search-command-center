@@ -1070,7 +1070,7 @@ export function normalizeJobSearchQuery(input = {}) {
   );
   const resultView=String(source.result_view||'');
   const quick=String(source.quick||'all'),kpi=String(source.kpi||'all');
-  if(resultView&&!['jobs','review','unclassified','analysis','archived','triage'].includes(resultView))throw httpError('Invalid result view',400);
+  if(resultView&&!['jobs','review','unclassified','analysis','archived','triage','seen'].includes(resultView))throw httpError('Invalid result view',400);
   if(!['all','high','b2b'].includes(quick)||!['all','new','high','repost','remote'].includes(kpi))throw httpError('Invalid result filter',400);
   const countOnly=String(source.count_only||'')==='true';
   if(countOnly&&!resultView)throw httpError('Result view required for counting',400);
@@ -1122,7 +1122,8 @@ export function matchesResultView(job,evaluation,spec,threshold) {
   if(spec.result_view==='unclassified')return evaluation.eligibilityState==='UNKNOWN'&&evaluation.eligibilityReasonCode==='ROLE_FAMILY_UNKNOWN';
   if(spec.result_view==='analysis')return Boolean(job.review_required_at);
   if(spec.result_view==='archived')return Boolean(job.archived_at);
-  if(spec.result_view==='triage'&&(job.archived_at||job.review_required_at))return false;
+  if(spec.result_view==='triage'&&(job.archived_at||job.review_required_at||job.seen_at))return false;
+  if(spec.result_view==='seen'&&!job.seen_at)return false;
   if(spec.result_view==='review'&&job.fit!=null&&job.fit>=threshold)return false;
   if(spec.quick==='high'&&!(job.fit!=null&&job.fit>=threshold))return false;
   if(spec.quick==='b2b'&&!job.b2b)return false;
@@ -1181,7 +1182,8 @@ export async function listProfileJobs(
     if(spec.empty_modes||spec.empty_role_subfamilies||spec.empty_contract_types)where.push('false');
     if(spec.result_view==='unclassified')where.push("j.role_family='UNKNOWN'");
     if(spec.result_view==='analysis')where.push("state.state->>'review_required_at' IS NOT NULL");
-    if(spec.result_view==='triage')where.push("state.state->>'review_required_at' IS NULL",'NOT EXISTS (SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=j.job_id)');
+    if(spec.result_view==='triage')where.push("state.state->>'review_required_at' IS NULL",'state.seen_at IS NULL','NOT EXISTS (SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=j.job_id)');
+    if(spec.result_view==='seen')where.push('state.seen_at IS NOT NULL');
     if(spec.result_view==='archived')where.push('state.archived_at IS NOT NULL');
     else if (!spec.include_archived) where.push('state.archived_at IS NULL');
     if (spec.role_family.length) {
@@ -2162,7 +2164,8 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   if(spec.result_view==='archived')structural.push('archived_at IS NOT NULL');
   else if(!spec.include_archived)structural.push('archived_at IS NULL');
   if(spec.result_view==='analysis')structural.push('review_required_at IS NOT NULL');
-  if(spec.result_view==='triage')structural.push('review_required_at IS NULL','NOT is_application');
+  if(spec.result_view==='triage')structural.push('review_required_at IS NULL','NOT is_application','seen_at IS NULL');
+  if(spec.result_view==='seen')structural.push('seen_at IS NOT NULL');
   if(spec.empty_modes||spec.empty_role_subfamilies||spec.empty_contract_types)structural.push('false');
   if(spec.role_family.length)structural.push('role_family=ANY('+add(spec.role_family)+'::text[])');
   if(spec.role_subfamily.length)structural.push('role_subfamily && '+add(spec.role_subfamily)+'::text[]');
@@ -2223,7 +2226,7 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
     AND p.profile_version=$6 AND COALESCE(pref.preferences,'{}'::jsonb)=$7::jsonb
     AND COALESCE(policy.policy,'{}'::jsonb)=$8::jsonb${modelGuard}
   ), input_population AS MATERIALIZED (
-${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, state.state->>'review_required_at' AS review_required_at,
+${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.seen_at, state.archived_at, state.state->>'review_required_at' AS review_required_at,
     eval.score,eval.eligibility_state,eval.eligibility_reason_code,eval.eligible,
     eval.pros,eval.risks,eval.exclusion_reason,eval.fit_matrix,eval.sort_title,
     eval.display_country,eval.display_work_mode,eval.display_contract_type,
@@ -2234,7 +2237,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
    ${EVALUATION_SOURCE_SQL} ${EVALUATION_JOIN_SQL}
    LEFT JOIN profile_job_state state ON state.tenant_id=$1 AND state.job_id=j.job_id
    WHERE ${EVALUATION_VISIBLE_SQL} AND EXISTS(SELECT 1 FROM basis_guard)`:`   SELECT r.job_id,r.title,r.company,r.location,r.role_family,r.role_subfamily,
-    r.job_version,m.input_digest,state.archived_at,state.state->>'review_required_at' AS review_required_at,
+    r.job_version,m.input_digest,state.seen_at,state.archived_at,state.state->>'review_required_at' AS review_required_at,
     m.score,m.eligibility_state,m.eligibility_reason_code,m.sort_title,m.display_country,m.display_work_mode,
     m.display_contract_type,m.b2b,m.publication_at,m.retrieve_at,m.is_repost,m.is_remote,
     r.fit_matrix IS NOT NULL AS has_fit_matrix,m.input_digest AS cached_input_digest,
@@ -2254,7 +2257,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
   ), summary AS (
    SELECT COUNT(*) FILTER(WHERE NOT current_evaluation)::integer AS pending,
     encode(sha256(convert_to(COALESCE(string_agg(
-      jsonb_build_array(job_id,input_digest,current_evaluation,archived_at,review_required_at${spec.result_view==='triage'?',is_application':''},score,
+      jsonb_build_array(job_id,input_digest,current_evaluation,archived_at,review_required_at${spec.result_view==='triage'?',is_application':''},score${['triage','seen'].includes(spec.result_view)?',seen_at':''},
         sort_title,display_country,display_work_mode,display_contract_type,
         publication_at,retrieve_at,eligibility_state,eligibility_reason_code,b2b,is_remote,is_repost)::text,
       E'\\n' ORDER BY job_id),''),'UTF8')),'hex') AS watermark
@@ -2269,11 +2272,11 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, state.archived_at, stat
     count(*) FILTER(WHERE is_repost)::integer AS repost,
     count(*) FILTER(WHERE ${new24})::integer AS new24h FROM matched
   ), page AS (
-   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':modelParam!==null?`job_id,title,company,location,role_family,role_subfamily,job_version,input_digest,archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,retrieve_at,is_repost,is_remote,current_evaluation,row_data`:`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
+   SELECT ${spec.count_only?'job_id,score,sort_title,display_country,display_work_mode,publication_at,retrieve_at':modelParam!==null?`job_id,title,company,location,role_family,role_subfamily,job_version,input_digest,seen_at,archived_at,review_required_at,score,eligibility_state,eligibility_reason_code,sort_title,display_country,display_work_mode,display_contract_type,b2b,publication_at,retrieve_at,is_repost,is_remote,current_evaluation,row_data`:`job_id,title,company,location,country_codes,work_mode,role_family,role_subfamily,
     seniority,contract_type,remote_scope,job_version,classification_status,classification_confidence,
     classification_version,lifecycle_status,payload,last_seen_at,posting_id,source_name,
     canonical_url,posted_at,posting_last_seen_at,repost_of_posting_id,posting_payload,
-    effective_posted_at,input_digest,archived_at,review_required_at,score,eligibility_state,
+    effective_posted_at,input_digest,seen_at,archived_at,review_required_at,score,eligibility_state,
     eligibility_reason_code,eligible,pros,risks,exclusion_reason,fit_matrix,sort_title,
     display_country,display_work_mode,display_contract_type,b2b,publication_at,publication_precision,
     retrieve_at,is_repost,is_remote,evaluated_at,current_evaluation`},

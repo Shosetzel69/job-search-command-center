@@ -149,3 +149,5 @@ test('#659 model details are hydrated only after bounded page selection',()=>{
   assert.match(sql,/FROM matched/);
  }
  });
+
+test('seen membership is separate from ordinary Jobs and unseen triage',()=>{const q=view=>buildGlobalListingQuery(id,basis,normalizeGlobalQuery({sort:'fit',limit:20,result_view:view}),anchor).sql;assert.match(q('triage'),/NOT is_application AND seen_at IS NULL/);assert.match(q('seen'),/archived_at IS NULL AND seen_at IS NOT NULL/);assert.doesNotMatch(q('jobs'),/AND seen_at IS NOT NULL/);});

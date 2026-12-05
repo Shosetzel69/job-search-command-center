@@ -273,7 +273,10 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
       age_basis:posted ? 'posted_at' : 'unknown',
       source:row.source_name || payload.source || 'Nespecificata',
       verified_at:payload.verified_at || null,
-      archived_at:row.archived_at || null,
+      seen_at:row.seen_at || null,
+    seniority:row.seniority || null,
+    compensation:typeof (payload.compensation??payload.salary)==='string' || typeof (payload.compensation??payload.salary)==='number'?String(payload.compensation??payload.salary).slice(0,160):null,
+    archived_at:row.archived_at || null,
     review_required_at:row.review_required_at || null,
     },
   };
@@ -335,6 +338,9 @@ export function materializeCachedJob(row, cached, preferences, now = new Date())
     age_basis:posted ? 'posted_at' : 'unknown',
     source:row.source_name || payload.source || 'Nespecificata',
     verified_at:payload.verified_at || null,
+    seen_at:row.seen_at || null,
+    seniority:row.seniority || null,
+    compensation:typeof (payload.compensation??payload.salary)==='string' || typeof (payload.compensation??payload.salary)==='number'?String(payload.compensation??payload.salary).slice(0,160):null,
     archived_at:row.archived_at || null,
     review_required_at:row.review_required_at || null,
   };

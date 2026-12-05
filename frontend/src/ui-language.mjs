@@ -3,6 +3,7 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ zPrevious:['Previous card','Cardul anterior'],zNext:['Next card','Cardul urmator'],zStart:['Start of list','Inceputul listei'],zEnd:['End of list','Sfarsitul listei'],zSave:['Save','Salveaza'],zHide:['Hide','Nu mai arata'],zInfo:['Info','Informatii'],zHidden:['Hidden','Ascuns'],zSaved:['Saved','Salvat'],zSeen:['Seen','Vazut'],zSeenOnly:['Seen jobs','Joburi vazute'],zRestored:['Restored','Restaurat'],zRestore:['Restore','Restaureaza'],zUnsave:['Unsave','Elimina salvarea'],zSync:['Pending sync','Sincronizare in asteptare'],zSyncError:['Sync pending: retrying','Sincronizare in asteptare: reincercare'],zLoading:['Loading next card','Se incarca urmatorul card'],zNetwork:['Connection unavailable or queue updating','Conexiune indisponibila sau coada in actualizare'],zSenior:['Seniority','Senioritate'],zInstructions:['Swipe left: next · right: previous','Stanga: urmatorul · dreapta: precedentul'],
  scopeDisplayLabel:['Display','Afisare'],
  scopeProfileLabel:['Profile','Profil'],
  scopeRetrieveLabel:['Collection','Colectare'],

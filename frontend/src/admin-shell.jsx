@@ -86,7 +86,7 @@ function Panel({ title, note, children, className='' }) {
 }
 
 function Tabs({ value, onChange, items }) {
-  return <div className="flex flex-nowrap gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+  return <div className="b-admin-tabs flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
     {items.map(([key,label]) => <button key={key} aria-pressed={value===key} onClick={() => onChange(key)} className={cx(
       'shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-base font-semibold transition',
       value === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
