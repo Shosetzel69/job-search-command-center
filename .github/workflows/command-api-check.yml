@@ -276,7 +276,7 @@ jobs:
   nile-contract-evidence:
     name: Nile-only native provider CI
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-db-prototypes' && 120 || 25 }}
     env:
       APP_ENV: dev
       NILE_TESTING_DB_NAME: jobsearch_dev
@@ -517,6 +517,61 @@ jobs:
         working-directory: command-api
         run: node scripts/nile-ci-test-gate.mjs /tmp/w025-nile-process-evidence.json "$(git rev-parse HEAD)"
 
+
+      - name: Isolated 659 DB prototype pilot (branch only, fresh Nile)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'lot1/659-db-prototypes'
+        working-directory: command-api
+        shell: bash
+        env:
+          JSCC_659_DB_PROTOTYPES: "1"
+        run: |
+          set -euo pipefail
+          image=ghcr.io/niledatabase/testingcontainer@sha256:8e670df2a40b0cde96e01cccd62fc34d93bf97c065307d653a5cac940a82b869
+          # The pinned Nile JVM reports an explicit 51 MiB command-line direct
+          # memory cap. HotSpot _JAVA_OPTIONS is applied after command-line flags.
+          # Preserve any existing image option; verify the live JVM startup
+          # PrintFlagsFinal output below rather than trusting Docker env alone.
+          inherited_java_options="$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$image" | awk '/^_JAVA_OPTIONS=/{sub(/^_JAVA_OPTIONS=/,""); print}')"
+          direct_bytes=536870912
+          id="$(docker run -d --name "p659-pilot-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -e NILE_TESTING_DB_NAME=jobsearch_dev -e "_JAVA_OPTIONS=${inherited_java_options:+$inherited_java_options }-XX:MaxDirectMemorySize=512m" -p 127.0.0.1:55432:5432 "$image")"
+          cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              docker inspect --format 'P659_CONTAINER_STATE={{json .State}}' "$id" || true
+              docker logs --tail 100 "$id" 2>&1 | grep -Ei 'error|fatal|panic|out of memory|terminated' | cut -c1-500 || true
+            fi
+            docker rm -f "$id" >/dev/null
+            ! docker inspect "$id" >/dev/null 2>&1
+            return "$rc"
+          }
+          trap cleanup EXIT
+          export W025_NILE_CONTAINER_ID="$id"
+          for i in $(seq 1 90); do
+            if docker logs "$id" 2>&1 | grep -q 'Database has been created and is ready'; then break; fi
+            sleep 2
+          done
+          node scripts/nile-ci-local-admission.mjs
+          # The image already emits final JVM flags during startup. Require
+          # a single distinct effective value from the actual fresh container.
+          flags="$(docker logs "$id" 2>&1 | awk '$2=="MaxDirectMemorySize" && $3=="=" {print $4}' | sort -u)"
+          if [ "$flags" != "$direct_bytes" ]; then
+            printf 'P659_JVM_DIRECT_MEMORY=FAIL expected=%s observed=%s\n' "$direct_bytes" "${flags:-MISSING}"
+            exit 1
+          fi
+          printf 'P659_JVM_DIRECT_MEMORY=PASS effective_bytes=%s source=live_startup_final_flags\n' "$flags"
+          export W025_NATIVE_RUN_ID=migration
+          export W025_NATIVE_CHALLENGE="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
+          node scripts/db-nile-migrate-evidence.mjs
+          export W025_NATIVE_RUN_ID=multiuser
+          export W025_NATIVE_CHALLENGE="$(node -e "console.log(require('node:crypto').randomBytes(16).toString('hex'))")"
+          benchmark_rc=0
+          timeout --signal=TERM --kill-after=30s 5400 node scripts/benchmark-659-phase4d-isolated.mjs || benchmark_rc=$?
+          # Count provider direct-buffer exhaustion across the entire benchmark,
+          # even if the application recovered and all measured queries returned.
+          oom_count="$(docker logs "$id" 2>&1 | awk '/OutOfMemoryError: Cannot reserve.*direct buffer memory/{n++} END{print n+0}')"
+          printf 'P659_JVM_DIRECT_OOM_COUNT=%s\n' "$oom_count"
+          if [ "$oom_count" -ne 0 ]; then exit 1; fi
+          exit "$benchmark_rc"
 
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
