@@ -12,13 +12,15 @@ test('global application header is sticky and keeps environment visible', () => 
   assert.match(main, /\[\$\{label\}\]/);
 });
 
-test('P4 W2 mobile navigation exposes Jobs, manual analysis, applications, archived and More', () => {
+test('JSCC rebranding mobile navigation uses four entries; Hidden is available in More', () => {
   const start = main.indexOf('function BottomNav(');
   const end = main.indexOf('function ProfileMenu', start);
   const block = main.slice(start, end);
   assert.match(block, /\['jobs',t\('triage'\)/);
   assert.match(block, /\['analysis',t\('analysis'\)/);
-  assert.match(block, /\['archived',t\('archived'\)/);
+  assert.match(block, /choose\('archived'\)/);
+  assert.match(block, /grid-cols-4/);
+  assert.doesNotMatch(block, /\['archived',t\('archived'\)/);
   assert.match(block, /\['applications',t\('applications'\)/);
   assert.match(block, />\{t\('more'\)\}</);
   assert.match(block, /t\('criteria'\)/);

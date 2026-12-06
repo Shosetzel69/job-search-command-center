@@ -69,7 +69,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  useEffect(()=>{if(!failed)return;const retry=()=>{if(navigator.onLine!==false){setFailed(false);void refill();}};window.addEventListener('online',retry);const timer=setTimeout(retry,3500);return()=>{window.removeEventListener('online',retry);clearTimeout(timer);};},[failed,refill,syncPending]);
  useEffect(()=>{if(!info)return;previousFocus.current=document.activeElement;infoRef.current?.focus();return()=>previousFocus.current?.focus?.();},[info]);
  const apply=(item,patch)=>{setStates(current=>({...current,[item.id]:{...current[item.id],...patch}}));enqueue(item.id,patch);};
- const vibrate=()=>{try{navigator.vibrate?.(18);}catch{}};
+ const vibrate=()=>{try{navigator.vibrate?.(10);}catch{}};
  const animate=(direction,done)=>{if(lock.current)return;lock.current=true;setDrag(0);setMotion(direction);vibrate();motionTimer.current=setTimeout(()=>{if(!live.current)return;done();setMotion('');lock.current=false;},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);};
  const navigate=direction=>{
   if(!job||lock.current||info)return;
@@ -107,11 +107,11 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  <div className="zapping-grid">
  <aside className="z-queue"><h3>{t('upNext')}</h3>{cards.slice(index+1,index+6).map(item=><div key={item.id} className="z-queue-row"><div><strong>{item.title}</strong><small>{item.company}</small></div><b>{item.fit??'—'}%</b></div>)}</aside>
  <div className="zapping-center">
- {job?<article ref={cardRef} data-testid="triage-card" tabIndex={0} className="z-card" data-motion={motion||undefined} style={drag?{transform:'translateX('+Math.max(-90,Math.min(90,drag))+'px)',transition:'none'}:undefined}
- onPointerDown={e=>{if(!e.isPrimary||e.button!==0||lock.current||e.target.closest('a,button'))return;pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);}}
+ {job?<article ref={cardRef} data-testid="triage-card" tabIndex={0} className="z-card" data-motion={motion||undefined} style={drag?{transform:'translateX('+Math.max(-90,Math.min(90,drag))+'px) rotate('+Math.max(-6,Math.min(6,drag/15))+'deg)',transition:'none'}:undefined}
+ onPointerDown={e=>{if(!e.isPrimary||e.button!==0||lock.current||e.target.closest('a,button'))return;pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp};e.currentTarget.setPointerCapture?.(e.pointerId);}}
  onPointerMove={e=>{const p=pointer.current;if(p?.id===e.pointerId)setDrag(e.clientX-p.x);}}
  onPointerCancel={()=>{pointer.current=null;setDrag(0);}} onLostPointerCapture={()=>{pointer.current=null;setDrag(0);}}
- onPointerUp={e=>{const p=pointer.current;pointer.current=null;setDrag(0);if(p?.id!==e.pointerId)return;const direction=zappingGesture(e.clientX-p.x,e.clientY-p.y);if(direction)navigate(direction);}}>
+ onPointerUp={e=>{const p=pointer.current;pointer.current=null;setDrag(0);if(p?.id!==e.pointerId)return;const direction=zappingGesture(e.clientX-p.x,e.clientY-p.y,e.timeStamp-p.time);if(direction)navigate(direction);}}>
  <div className="z-card-head"><span className="b-company-mark">{job.initial||'?'}</span><div className="b-fit-ring" style={{'--fit-color':job.fit>=threshold?'#4ade80':'#fbbf24','--fit-progress':Math.max(0,Math.min(100,Number(job.fit)||0))+'%'}}><strong>{job.fit??'—'}</strong><small>FIT</small></div></div>
  {label&&<span className="z-state">{label}</span>}
  <h2>{titleLink?<a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a>:job.title}</h2><p className="z-company">{job.company} · {job.location}</p>

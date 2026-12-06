@@ -1,3 +1,4 @@
+import {Brand} from './brand.jsx';
 import React from 'react';
 import { translate } from './ui-language.mjs';
 import desktopApprovedImage from './assets/jscc-desktop-approved.webp';
@@ -37,13 +38,8 @@ function CompactWorkspacePreview({t}){
   </figure>;
 }
 
-function CompactLogo(){
-  return <span className="flex shrink-0 items-center gap-1.5 font-display text-xl font-extrabold text-white"><svg aria-hidden="true" viewBox="0 0 30 30" className="h-7 w-7"><rect x="2" y="16" width="7" height="12" rx="1" fill="#0783ed"/><rect x="11" y="9" width="7" height="19" rx="1" fill="#168efa"/><rect x="20" y="2" width="7" height="26" rx="1" fill="#209cff"/></svg>JSCC</span>;
-}
-
-function Logo(){
-  return <span className="flex shrink-0 items-center gap-2 font-display text-xl font-extrabold tracking-tight"><svg aria-hidden="true" viewBox="0 0 48 40" className="h-9 w-10" fill="none"><path d="M15 3h17a4 4 0 0 1 3.5 6L22 29H5a4 4 0 0 1-3.5-6L15 3Z" fill="#1685f8"/><path d="M26 12h17a4 4 0 0 1 3.5 6L33 38H16a4 4 0 0 1-3.5-6L26 12Z" fill="#39bdf8"/><path d="m26 12-12 17h8l12-17h-8Z" fill="#8edaff" opacity=".65"/></svg>JSCC</span>;
-}
+function CompactLogo(){return <Brand className="text-xl"/>;}
+function Logo(){return <Brand className="text-xl"/>;}
 
 function WorkspacePreview({t}){
   return <figure aria-label={t('landingDesktopPreview')} className="hidden min-w-0 xl:block" data-testid="desktop-approved-preview">

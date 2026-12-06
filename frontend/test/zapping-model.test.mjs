@@ -7,3 +7,5 @@ test('refill does not duplicate history',()=>{assert.deepEqual(appendUniqueCards
 test('info text is bounded for both languages',()=>{const long='word '.repeat(100);const rows=quickInfo({compensation:long,seniority:long,contractType:long,remoteScope:long,eligibilityReason:long,pros:[long,long]},x=>x);assert.ok(rows.flat().join(' ').split(/\s+/).length<=80);});
 
 test('terminal and intermediate page edges distinguish recoil from refill',()=>{assert.equal(nextCardDecision('previous',0,20,false),'start');assert.equal(nextCardDecision('next',19,20,false),'refill');assert.equal(nextCardDecision('next',19,20,true),'end');assert.equal(nextCardDecision('next',18,20,true),'move');});
+
+test('approved 72px or velocity gesture threshold preserves vertical dominance',()=>{assert.equal(zappingGesture(71,0,500),null);assert.equal(zappingGesture(72,0,500),'previous');assert.equal(zappingGesture(-40,0,60),'next');assert.equal(zappingGesture(-40,40,60),null);});

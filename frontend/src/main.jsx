@@ -13,6 +13,7 @@ import ActionDialog from './action-dialog.jsx';
 import { PromotionStatusPanel } from './promotion-status.jsx';
 import { CONTRACT_TYPE_OPTIONS, COUNTRY_NAMES, COUNTRY_OPTIONS, REGION_COUNTRIES, REGION_OPTIONS, WORK_MODE_OPTIONS, normalizedCountryNames } from './nomenclature-runtime.mjs';
 import './index.css';
+import {Brand} from './brand.jsx';
 import ZappingDeck,{useZappingOutbox} from './zapping.jsx';
 import { completionNotice, isActiveRunStatus, pollingDelayMs, terminalForBaseline, statusForTrackedRun, initialTrackedRun } from './run-polling.mjs';
 import { runProgressModel } from './run-progress.mjs';
@@ -37,6 +38,10 @@ const cx = (...classes) => classes.filter(Boolean).join(' ');
 function Icon({ name, className='h-4 w-4' }) {
   const common = { className, viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', strokeWidth:1.8, strokeLinecap:'round', strokeLinejoin:'round', 'aria-hidden':true };
   const paths = {
+    flux:<><rect x="4" y="3" width="16" height="12" rx="3"/><path d="M6 19h12M8 22h8"/></>,
+    bookmark:<path d="M6 3h12v18l-6-4-6 4z"/>,
+    send:<path d="M4 12l16-8-6 16-2-6z"/>,
+    eyeOff:<path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.6M6.1 6.1C4.2 7.4 2.7 9.4 2 12c1 2.5 5 7 10 7 1.7 0 3.3-.5 4.6-1.3"/>,
     search:<><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></>,
     refresh:<><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.5 9a7 7 0 0 0-12-2.5L4 11"/><path d="M5.5 15A7 7 0 0 0 18 17.5L20 13"/></>,
     jobs:<><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M4 12h16"/></>,
@@ -198,12 +203,13 @@ function Sidebar({view,onView,counts,runStatus,role,filters,setFilters,defaultFr
 function BottomNav({view,onView,counts,role,onLogout}) {
   const t=useText();
   const[moreOpen,setMoreOpen]=useState(false);
-  const primary=[['jobs',t('triage'),'jobs',counts.jobs],['analysis',t('analysis'),'review',null],['applications',t('applications'),'applications',counts.applications],['archived',t('archived'),'archive',null]];
+  const primary=[['jobs',t('triage'),'flux',null],['analysis',t('analysis'),'bookmark',counts.analysis],['applications',t('applications'),'send',null]];
   const choose=key=>{setMoreOpen(false);onView(key);};
-  const moreActive=['criteria','admin'].includes(view);
+  const moreActive=['archived','criteria','admin'].includes(view);
   return <>
     {moreOpen&&<button type="button" aria-label={t('closeMenu')} onClick={()=>setMoreOpen(false)} className="fixed inset-0 z-40 bg-slate-950/20 md:hidden"/>}
     {moreOpen&&<section aria-label={t('moreOptions')} className="safe-bottom fixed inset-x-3 bottom-[4.75rem] z-50 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl md:hidden">
+      <button type="button" onClick={()=>choose('archived')} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700"><Icon name="eyeOff"/> {t('archived')}</button>
       <button type="button" onClick={()=>choose('criteria')} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Icon name="criteria"/> {t('criteria')}</button>
       {role==='ADMIN'&&<button type="button" onClick={()=>choose('admin')} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Icon name="admin"/> {t('admin')}</button>}
       <div className="my-1 border-t border-slate-100"/>
@@ -211,8 +217,8 @@ function BottomNav({view,onView,counts,role,onLogout}) {
       <button type="button" onClick={onLogout} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50"><Icon name="logout"/> {t('logout')}</button>
     </section>}
     <nav aria-label={t('mainNav')} className="b-bottom-nav safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 px-1 pt-1 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden">
-      <div className="grid grid-cols-5 gap-1">
-        {primary.map(([key,label,icon,count])=><button key={key} type="button" onClick={()=>choose(key)} aria-current={view===key?'page':undefined} className={cx('relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold',view===key?'bg-blue-50 text-blue-700':'text-slate-500')}><Icon name={icon} className="h-5 w-5"/><span className="max-w-full truncate">{label}</span>{count!==null&&<span className="absolute right-1 top-1 min-w-4 rounded-full bg-slate-100 px-1 text-[9px] text-slate-600">{count}</span>}</button>)}
+      <div className="grid grid-cols-4 gap-1">
+        {primary.map(([key,label,icon,count])=><button key={key} type="button" onClick={()=>choose(key)} aria-current={view===key?'page':undefined} className={cx('relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold',view===key?'bg-blue-50 text-blue-700':'text-slate-500')}><Icon name={icon} className="h-5 w-5"/><span className="max-w-full truncate">{label}</span>{count!=null&&<span className="absolute right-1 top-1 min-w-4 rounded-full bg-slate-100 px-1 text-[9px] text-slate-600">{count}</span>}</button>)}
         <button type="button" onClick={()=>setMoreOpen(v=>!v)} aria-expanded={moreOpen} title={t('moreOptions')} aria-label={t('moreOptions')} aria-haspopup="true" className={cx('flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold',moreOpen||moreActive?'bg-blue-50 text-blue-700':'text-slate-500')}><span aria-hidden="true" className="text-xl leading-none">•••</span><span>{t('more')}</span></button>
       </div>
     </nav>
@@ -225,10 +231,10 @@ function ApplicationHeader({email,onLogout,onDeleteAccount,environment,view,onVi
   const t=useText();
   const {language}=React.useContext(LanguageContext);
   const date=new Intl.DateTimeFormat(language==='ro'?'ro-RO':'en-GB',{day:'numeric',month:'short',timeZone:'Europe/Bucharest'}).format(new Date()).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const navItems=[['jobs','triage','jobs',counts.jobs],['analysis','analysis','review',null],['applications','applications','applications',counts.applications],['archived','archived','archive',null],['criteria','criteria','criteria',null],...(role==='ADMIN'?[['admin','admin','admin',null]]:[])];
+  const navItems=[['jobs','triage','flux',null],['analysis','analysis','bookmark',counts.analysis],['applications','applications','send',null],['archived','archived','eyeOff',null],['criteria','criteria','criteria',null],...(role==='ADMIN'?[['admin','admin','admin',null]]:[])];
   return <header className="b-app-header safe-top sticky top-0 z-50 h-14 border-b border-slate-200 bg-white/95 backdrop-blur">
     <div className="mx-auto flex h-full w-full max-w-[1660px] items-center justify-between px-3 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2.5"><div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-600 text-sm font-bold text-white">S</div><span className="truncate font-display text-sm font-bold text-slate-950 sm:text-base">JSCC</span><EnvironmentMarker environment={environment}/></div>
+      <div className="flex min-w-0 items-center gap-2.5"><Brand className="text-xl"/><EnvironmentMarker environment={environment}/></div>
       <nav className="b-desktop-nav" aria-label={t('mainNav')}>{navItems.map(([key,label,icon,count])=><button type="button" key={key} aria-current={view===key?'page':undefined} onClick={()=>onView(key)}><Icon name={icon}/><span>{t(label)}</span>{count!=null&&<span className="b-nav-count">{count}</span>}</button>)}</nav><div className="flex items-center gap-2"><span className="b-version-date whitespace-nowrap text-xs text-slate-400">{date} · {APP_VERSION}</span><ProfileMenu email={email} onLogout={onLogout} onDeleteAccount={onDeleteAccount}/></div>
     </div>
   </header>;

@@ -334,3 +334,28 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
 .jscc-version-b .b-layout-switch{flex-wrap:wrap}.jscc-version-b .b-layout-switch button{padding-inline:12px;border-radius:10px}
 .jscc-version-b section[aria-label] button:focus-visible,.jscc-version-b nav button:focus-visible{outline:2px solid var(--b-accent);outline-offset:2px}
 @media(max-width:767px){.jscc-version-b .zapping-detail-actions{display:none!important}.zapping-detail-actions:empty{display:none}.zapping-deck .z-card h2{flex-shrink:0}.zapping-deck .z-card-head{flex-shrink:0}}
+
+/* JSCC approved rebranding foundation; component layouts are delivered in subsequent packages. */
+.jscc-version-b{--b-text:#F1F5F9;--b-muted:#94A3B8;--b-accent:#93C5FD;--b-active:#1E293B;--b-border:#334155;background:#0B1220;color:var(--b-text)}
+.jscc-version-b:has(.b-triage-table){background:#0B1220;color:var(--b-text)}
+.jscc-version-b .b-app-header{height:64px;background:#0B1220;border-color:#1E293B}
+.jscc-version-b .b-desktop-nav button{font-size:15px;color:#CBD5E1;font-weight:500;min-height:44px}
+.jscc-version-b .b-desktop-nav button[aria-current=page]{background:#1E293B;color:#F1F5F9;font-weight:600;box-shadow:none}
+.jscc-version-b .b-desktop-nav .b-nav-count{background:#FACC15;color:#422006;font-size:12px}
+.jscc-version-b .bg-white,.jscc-version-b .bg-white\/95{background:#111A2E}
+.jscc-version-b .bg-slate-50,.jscc-version-b .bg-slate-100{background:#16213A}
+.jscc-version-b .text-slate-400,.jscc-version-b .text-slate-500{color:#94A3B8}
+.jscc-version-b .text-blue-600,.jscc-version-b .text-blue-700{color:#93C5FD}
+.jscc-version-b .border-slate-100,.jscc-version-b .border-slate-200,.jscc-version-b .border-slate-300{border-color:#334155}
+.jscc-version-b .b-triage-table,.jscc-version-b .b-detail-drawer{background:#0B1220}
+.jscc-version-b .z-card,.jscc-version-b .z-facts,.jscc-version-b .z-queue-row,.jscc-version-b .z-sheet{background:#111A2E}
+.jscc-version-b .z-card h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+@media(min-width:768px){.jscc-version-b .b-app-header{padding-top:0}}
+@media(max-width:767px){
+ .jscc-version-b .b-app-header{height:calc(56px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+ .jscc-version-b .b-bottom-nav,.jscc-version-b:has(.b-triage-table) > nav{inset-inline:0;bottom:0;border:0;border-top:1px solid #1E293B;border-radius:0;background:#0B1220;min-height:calc(68px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom)}
+ .jscc-version-b .b-bottom-nav button{min-height:68px;font-size:12px;color:#CBD5E1}
+ .jscc-version-b .b-bottom-nav button[aria-current=page]{background:transparent;color:#F1F5F9;box-shadow:none}
+ .jscc-version-b .b-bottom-nav button:nth-child(2)[aria-current=page]{color:#FACC15}
+ .jscc-version-b:has(.zapping-deck) main{height:calc(100dvh - 56px - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}

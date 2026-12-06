@@ -1,5 +1,7 @@
-export function zappingGesture(dx,dy){
- if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)<65||Math.abs(dx)<=Math.abs(dy)*1.5)return null;
+export function zappingGesture(dx,dy,elapsedMs=Infinity){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)<=Math.abs(dy)*1.5)return null;
+ const fast=Number.isFinite(elapsedMs)&&elapsedMs>0&&Math.abs(dx)/elapsedMs>0.5;
+ if(Math.abs(dx)<72&&!fast)return null;
  return dx<0?'next':'previous';
 }
 export function appendUniqueCards(existing,incoming,excluded=new Set()){
@@ -18,7 +20,7 @@ export function quickInfo(job,t){
  const reason=reasonKey?t(reasonKey):job.eligibilityState==='ELIGIBLE'?t('eligible'):t('unknown');
  const criteria={compensation:'compensation',work_mode:'workMode',contract_type:'contract',industry:'industry',career:'career',company:'companyEnvironment'};
  const reasons={MISSING_DATA:'missingData',NO_MATCH:'noMatch',MATCH:'preferenceConfirmed',DISABLED:'criterionDisabled'};
- const matrix=(job.fitMatrix||[]).filter(row=>Number(row.weight)>0).slice().sort((a,b)=>Number(b.weight)-Number(a.weight)).slice(0,2).map(row=>t(criteria[row.criterion]||'unknown')+': '+t(reasons[row.reason]||'unknown'));
+ const matrix=(job.fitMatrix||[]).filter(row=>Number(row.weight)>0).slice().sort((a,b)=>(Number(b.points)||0)-(Number(a.points)||0)).slice(0,2).map(row=>t(criteria[row.criterion]||'unknown')+': '+t(reasons[row.reason]||'unknown'));
  const fit=(matrix.length?matrix:[...(job.pros||[]),...(job.risks||[])]).slice(0,2);
  return [
  [t('compensation'),fmt(job.compensation)],
