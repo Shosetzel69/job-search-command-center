@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "count": 166,
+  "count": 167,
   "sources": [
     {
       "id": "src-db8da20e",
@@ -2318,6 +2318,20 @@
       "approval_status": "pending",
       "last_validated_at": "2026-10-25",
       "validation_reason": "Outside Option A OSF-only pilot; activation not authorized",
+      "policy_excluded": false
+    },
+    {
+      "id": "src-95eb0c7f",
+      "category": "Agentii si recrutare",
+      "name": "NexDev",
+      "url": "https://www.nexdev.vip/",
+      "active": false,
+      "collection_method": "web",
+      "connector_available": true,
+      "validation_status": "pending",
+      "approval_status": "pending",
+      "last_validated_at": null,
+      "validation_reason": "Public mandate board; job extraction, freshness and collection permission pending technical validation.",
       "policy_excluded": false
     }
   ]
