@@ -46,6 +46,7 @@ import { adminDbPurge } from './admin-db-purge.js';
 import { devPurgeActive } from './runtime-gcp.js';
 import { advanceProfileEvaluation } from './evaluation-advance.js';
 import { listGlobalProfileJobs } from './global-job-listing.js';
+import {assertJobStateOwner} from './job-state-owner.js';
 
 import {emailAuthReady,executeEmailAuth} from './email-auth-service.js';
 
@@ -412,7 +413,8 @@ export async function handleAuthenticatedRoute(request, env, context) {
   const jobId = jobStateMatch(url);
   if (jobId && request.method === 'PUT') {
     requireSameOrigin(request, env);
-    return json(await setJobState(context, jobId, await request.json(), env));
+    const patch=await request.json();assertJobStateOwner(context,patch);
+    return json(await setJobState(context, jobId, patch, env));
   }
 
   if (request.method === 'GET' && url.pathname === '/admin/accounts') {

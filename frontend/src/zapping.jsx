@@ -2,36 +2,48 @@ import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react
 import {useText} from './ui-language-context.jsx';
 import {contractLabelKey} from './ui-language.mjs';
 import {zappingGesture,appendUniqueCards,cardPatch,quickInfo,nextCardDecision} from './zapping-model.mjs';
+import {readOutbox,queueOutboxPatch,ackOutboxPatch,ownerBinding,excludedOutboxIds} from './zapping-outbox.mjs';
 
-// Session-local outbox: no job text, tokens or cross-account storage.
+// Durable account-scoped outbox; server checks expected identity on every replay.
 export function useZappingOutbox(owner,token,send){
- const state=useRef({owner:null,items:new Map(),running:false,controller:null});
- const [status,setStatus]=useState({pending:0,error:false});
- useLayoutEffect(()=>{if(state.current.owner!==owner){state.current.controller?.abort();state.current={owner,items:new Map(),running:false,controller:null};setStatus({pending:0,error:false});}},[owner]);
+ const state=useRef({owner:null,items:[],running:false,controller:null});
+ const [status,setStatus]=useState({owner:null,items:[],ready:false,error:false});
+ const publish=useCallback((queue,items,error=false)=>{if(queue!==state.current)return;queue.items=items;setStatus({owner:queue.owner,items,ready:true,error});},[]);
  const flush=useCallback(async()=>{
   const queue=state.current;if(!owner||queue.owner!==owner||queue.running||navigator.onLine===false)return;
   queue.running=true;queue.controller=new AbortController();
-  try{
-   while(queue===state.current&&queue.items.size){
-    const [id,patch]=queue.items.entries().next().value;
-    try{await send('/me/jobs/'+encodeURIComponent(id)+'/state',token,{method:'PUT',body:JSON.stringify(patch),signal:queue.controller.signal});}
-    catch(error){if(queue===state.current)setStatus({pending:queue.items.size,error:true});return;}
-    if(queue!==state.current)return;
-    if(queue.items.get(id)===patch)queue.items.delete(id);
-    setStatus({pending:queue.items.size,error:false});
+  const work=async()=>{
+   if(queue!==state.current)return;
+   let items=await readOutbox(owner);publish(queue,items);
+   for(const item of items){
+    if(queue!==state.current||queue.controller.signal.aborted)return;
+    try{await send('/me/jobs/'+encodeURIComponent(item.jobId)+'/state',token,{method:'PUT',body:JSON.stringify({...item.patch,...ownerBinding(owner)}),signal:queue.controller.signal});}
+    catch(error){publish(queue,await readOutbox(owner),true);return;}
+    await ackOutboxPatch(owner,item.jobId,item.revision);
+    publish(queue,await readOutbox(owner));
    }
-  }finally{queue.running=false;queue.controller=null;}
- },[owner,token,send]);
- const enqueue=useCallback((id,patch)=>{
-  const queue=state.current;if(!owner||queue.owner!==owner)return;
-  queue.items.set(id,{...queue.items.get(id),...patch});
-  setStatus({pending:queue.items.size,error:false});void flush();
- },[owner,flush]);
- useEffect(()=>{if(!owner)return;const retry=()=>void flush();window.addEventListener('online',retry);const timer=window.setInterval(retry,2500);return()=>{window.removeEventListener('online',retry);clearInterval(timer);};},[owner,flush]);
- return {...status,enqueue};
+  };
+  try{if(navigator.locks?.request)await navigator.locks.request('jscc-outbox:'+owner,{mode:'exclusive',ifAvailable:true},lock=>lock?work():undefined);else await work();}
+  catch{if(queue===state.current)setStatus(s=>({...s,owner,error:true}));}
+  finally{queue.running=false;queue.controller=null;}
+ },[owner,token,send,publish]);
+ useLayoutEffect(()=>{
+  state.current.controller?.abort();const queue={owner,items:[],running:false,controller:null};state.current=queue;
+  setStatus({owner,items:[],ready:!owner,error:false});
+  if(owner)readOutbox(owner).then(items=>publish(queue,items)).catch(()=>{if(queue===state.current)setStatus({owner,items:[],ready:false,error:true});});
+  return()=>{queue.controller?.abort();if(state.current===queue)state.current={owner:null,items:[],running:false,controller:null};};
+ },[owner,publish]);
+ const enqueue=useCallback(async(id,patch)=>{
+  const queue=state.current;if(!owner||queue.owner!==owner)return false;
+  try{await queueOutboxPatch(owner,id,patch);if(queue!==state.current)return false;publish(queue,await readOutbox(owner));void flush();return queue===state.current;}
+  catch{if(queue===state.current)setStatus(s=>({...s,error:true}));return false;}
+ },[owner,flush,publish]);
+ useEffect(()=>{if(!owner)return;const retry=()=>void flush();retry();window.addEventListener('online',retry);const timer=window.setInterval(retry,2500);return()=>{window.removeEventListener('online',retry);clearInterval(timer);};},[owner,flush]);
+ const current=status.owner===owner;
+ return {pending:current?status.items.length:0,items:current?status.items:[],ready:current&&status.ready,error:current&&status.error,enqueue};
 }
 
-export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadPage,enqueue,syncPending,syncError,onDetails,onExit,threshold}){
+export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadPage,enqueue,syncPending,syncError,outboxReady,pendingItems=[],onDetails,onExit,threshold}){
  const t=useText();
  const [cards,setCards]=useState([]),[index,setIndex]=useState(0),[states,setStates]=useState({}),[message,setMessage]=useState(null),[info,setInfo]=useState(false),[drag,setDrag]=useState(0),[motion,setMotion]=useState(''),[loading,setLoading]=useState(false),[failed,setFailed]=useState(false),[end,setEnd]=useState(false);
  const seeded=useRef(false),cursor=useRef(null),fetching=useRef(false),live=useRef(true),pointer=useRef(null),lock=useRef(false),motionTimer=useRef(null),noticeTimer=useRef(null),infoStart=useRef(null),waiting=useRef(null),cardRef=useRef(null),infoRef=useRef(null),previousFocus=useRef(null);
@@ -40,8 +52,9 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  const stateRef=useRef(states);stateRef.current=states;
  const job=cards[index];
  const local=job?states[job.id]||{}:{};
+ const pendingRef=useRef(pendingItems);pendingRef.current=pendingItems;
  useEffect(()=>{live.current=true;return()=>{live.current=false;clearTimeout(motionTimer.current);clearTimeout(noticeTimer.current);};},[]);
- useEffect(()=>{if(!seedReady||seeded.current)return;if(!rows.length&&seedPending)return;seeded.current=true;cursor.current=seedCursor;setCards(appendUniqueCards([],rows));setEnd(!seedCursor&&!seedPending);},[rows,seedReady,seedPending,seedCursor]);
+ useEffect(()=>{if(!seedReady||!outboxReady||seeded.current)return;seeded.current=true;cursor.current=seedCursor;setCards(appendUniqueCards([],rows,excludedOutboxIds(pendingRef.current)));setEnd(!seedCursor&&!seedPending);},[rows,seedReady,seedPending,seedCursor,outboxReady]);
  const notify=useCallback((key,undo=null)=>{clearTimeout(noticeTimer.current);setMessage({key,undo});noticeTimer.current=setTimeout(()=>setMessage(null),7000);},[]);
  const refill=useCallback(async()=>{
   if(!seeded.current||fetching.current||end)return;if(navigator.onLine===false){setFailed(true);return;}
@@ -53,13 +66,13 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
    if(!live.current)return;
    cursor.current=result.nextCursor;
    const existing=cardsRef.current;
-   const combined=appendUniqueCards(existing,result.rows);
+   const combined=appendUniqueCards(existing,result.rows,excludedOutboxIds(pendingRef.current));
    setCards(combined);
    // A provisional empty page is not proof of end of list.
    setEnd(!result.nextCursor&&!result.provisional);
    const request=waiting.current,current=existing[indexRef.current];
    if(request&&current?.id===request.id&&combined.length>indexRef.current+1){
-    waiting.current=null;if(request.markSeen){setStates(s=>({...s,[current.id]:{...s[current.id],seen:true}}));enqueue(current.id,{seen:true});}setIndex(i=>i+1);
+    if(request.markSeen){if(!await enqueue(current.id,{seen:true})){waiting.current=null;notify('zStorageError');return;}if(!live.current||waiting.current!==request)return;setStates(s=>({...s,[current.id]:{...s[current.id],seen:true}}));}waiting.current=null;setIndex(i=>i+1);
    }else if(request&&!result.nextCursor&&!result.provisional){waiting.current=null;notify('zEnd');setMotion('bounce-left');clearTimeout(motionTimer.current);motionTimer.current=setTimeout(()=>setMotion(''),150);}
    if(combined.length===existing.length&&(result.nextCursor||result.provisional))setFailed(true);
   }catch{if(live.current)setFailed(true);}
@@ -68,9 +81,9 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  useEffect(()=>{if(seedReady&&seeded.current&&!end&&cards.length-index<=20&&!loading&&!failed)void refill();},[cards.length,index,seedReady,end,loading,failed,refill]);
  useEffect(()=>{if(!failed)return;const retry=()=>{if(navigator.onLine!==false){setFailed(false);void refill();}};window.addEventListener('online',retry);const timer=setTimeout(retry,3500);return()=>{window.removeEventListener('online',retry);clearTimeout(timer);};},[failed,refill,syncPending]);
  useEffect(()=>{if(!info)return;previousFocus.current=document.activeElement;infoRef.current?.focus();return()=>previousFocus.current?.focus?.();},[info]);
- const apply=(item,patch)=>{setStates(current=>({...current,[item.id]:{...current[item.id],...patch}}));enqueue(item.id,patch);};
+ const apply=async(item,patch)=>{if(!await enqueue(item.id,patch)){if(live.current)notify('zStorageError');return false;}if(!live.current)return false;setStates(current=>({...current,[item.id]:{...current[item.id],...patch}}));return true;};
  const vibrate=()=>{try{navigator.vibrate?.(10);}catch{}};
- const animate=(direction,done)=>{if(lock.current)return;lock.current=true;setDrag(0);setMotion(direction);vibrate();motionTimer.current=setTimeout(()=>{if(!live.current)return;done();setMotion('');lock.current=false;},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);};
+ const animate=(direction,done)=>{if(lock.current)return;lock.current=true;setDrag(0);setMotion(direction);vibrate();motionTimer.current=setTimeout(async()=>{if(!live.current)return;try{await done();}finally{if(live.current)setMotion('');lock.current=false;}},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:150);};
  const navigate=direction=>{
   if(!job||lock.current||info)return;
   const decision=nextCardDecision(direction,index,cards.length,end);
@@ -78,15 +91,15 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
   if(decision==='start'){animate('bounce-right',()=>notify('zStart'));return;}
   if(decision==='end'){animate('bounce-left',()=>notify('zEnd'));return;}
   if(decision==='refill'){waiting.current={id:job.id,markSeen:true};void refill();notify('zLoading');return;}
-  waiting.current=null;animate(direction,()=>{if(direction==='next')apply(job,{seen:true});setIndex(i=>i+(direction==='next'?1:-1));});
+  waiting.current=null;animate(direction,async()=>{if(direction==='next'&&!await apply(job,{seen:true}))return;if(live.current)setIndex(i=>i+(direction==='next'?1:-1));});
  };
  const mutate=action=>{
   if(!job||lock.current)return;
   waiting.current=null;
   const before={archived:!!local.archived,review_required:!!local.review_required,seen:!!local.seen};
   const patch=cardPatch(action,before);
-  animate(action==='hide'?'next':'previous',()=>{
-   apply(job,patch);
+  animate(action==='hide'?'next':'previous',async()=>{
+   if(!await apply(job,patch))return;
    notify(action==='hide'&&patch.archived?'zHidden':action==='save'&&patch.review_required?'zSaved':'zRestored',{job,before});
    if(index<cards.length-1)setIndex(i=>i+1);else if(!end){waiting.current={id:job.id,markSeen:false};void refill();}
   });
@@ -103,7 +116,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  const infoRows=job?quickInfo({...job,contractLabel:contractLabelKey(job.contractType)?t(contractLabelKey(job.contractType)):job.contractType},t):[];
  const label=local.archived?t('zHidden'):local.review_required?t('zSaved'):local.seen?t('zSeen'):null;
  return <section className="zapping-deck" aria-label={t('triage')}>
- <div className="zapping-top"><button type="button" className="z-list" onClick={onExit}>{t('list')}</button><span>{t('cardProgress')} {job?index+1:0}/{cards.length}{!end?' +':''}</span><span role="status">{syncPending?t(syncError?'zSyncError':'zSync')+' '+syncPending:''}</span></div>
+ <div className="zapping-top"><button type="button" className="z-list" onClick={onExit}>{t('list')}</button><span>{t('cardProgress')} {job?index+1:0}/{cards.length}{!end?' +':''}</span><span role="status">{syncPending?t(syncError?'zSyncError':'zSync')+' '+syncPending:syncError?t('zStorageError'):''}</span></div>
  <div className="zapping-grid">
  <aside className="z-queue"><h3>{t('upNext')}</h3>{cards.slice(index+1,index+6).map(item=><div key={item.id} className="z-queue-row"><div><strong>{item.title}</strong><small>{item.company}</small></div><b>{item.fit??'—'}%</b></div>)}</aside>
  <div className="zapping-center">
@@ -122,7 +135,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  <div className="z-actions"><button type="button" disabled={!job} onClick={()=>mutate('hide')} className="z-hide"><span>×</span>{t(local.archived?'zRestore':'zHide')}</button><button type="button" disabled={!job} onClick={()=>{waiting.current=null;setInfo(true);}} className="z-info"><span>ℹ</span>{t('zInfo')}</button><button type="button" disabled={!job} onClick={()=>{waiting.current=null;onDetails({...job,archivedAt:local.archived?'local':null,reviewRequired:!!local.review_required});}} className="z-details"><span>↑</span>{t('details')}</button><button type="button" disabled={!job} onClick={()=>mutate('save')} className="z-save"><span>✓</span>{t(local.review_required?'zUnsave':'zSave')}</button></div>
  </div><aside className="z-facts"><h3>{t('quickDetails')}</h3>{infoRows.map(([name,value])=><p key={name}><strong>{name}</strong><span>{value}</span></p>)}</aside>
  </div>
- {message&&<div className="z-snackbar" role="status">{t(message.key)} {message.undo&&<button type="button" onClick={()=>{apply(message.undo.job,message.undo.before);setMessage(null);}}>{t('undo')}</button>}</div>}
+ {message&&<div className="z-snackbar" role="status">{t(message.key)} {message.undo&&<button type="button" onClick={async()=>{if(lock.current)return;lock.current=true;try{if(await apply(message.undo.job,message.undo.before))setMessage(null);}finally{lock.current=false;}}}>{t('undo')}</button>}</div>}
  {failed&&<div role="status" className="z-network">{t('zNetwork')} <button type="button" onClick={()=>{setFailed(false);void refill();}}>{t('next')}</button></div>}
  {info&&job&&<div className="z-sheet-overlay" onClick={()=>setInfo(false)}><section ref={infoRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('zInfo')} className="z-sheet" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape')setInfo(false);if(e.key==='Tab'){e.preventDefault();e.currentTarget.querySelector('button')?.focus();}}} onTouchStart={e=>{infoStart.current=e.currentTarget.scrollTop===0?e.touches[0].clientY:null;}} onTouchEnd={e=>{if(infoStart.current!==null&&e.changedTouches[0].clientY-infoStart.current>65)setInfo(false);infoStart.current=null;}}><button type="button" onClick={()=>setInfo(false)}>{t('close')} ×</button>{infoRows.map(([name,value])=><p key={name}><strong>{name}:</strong> {value}</p>)}</section></div>}
  </section>;
