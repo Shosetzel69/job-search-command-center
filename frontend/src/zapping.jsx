@@ -80,7 +80,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
    const request=waiting.current,current=existing[indexRef.current];
    if(request&&current?.id===request.id&&combined.length>indexRef.current+1){
     if(request.markSeen){lock.current=true;try{if(!await enqueue(current.id,{seen:true})){waiting.current=null;notify('zStorageError');return;}if(!live.current||waiting.current!==request)return;setStates(s=>({...s,[current.id]:{...s[current.id],seen:true}}));}finally{lock.current=false;}}waiting.current=null;setIndex(i=>i+1);
-   }else if(request&&!result.nextCursor&&!result.provisional){waiting.current=null;notify('zEnd');setMotion('bounce-left');clearTimeout(motionTimer.current);motionTimer.current=setTimeout(()=>setMotion(''),200);}
+   }else if(request&&!result.nextCursor&&!result.provisional){waiting.current=null;if(current&&request.markSeen){lock.current=true;try{if(await enqueue(current.id,{seen:true})&&live.current){setStates(s=>({...s,[current.id]:{...s[current.id],seen:true}}));setSummary(true);}}finally{lock.current=false;}}else if(current)setSummary(true);notify('zEnd');setMotion('bounce-left');clearTimeout(motionTimer.current);motionTimer.current=setTimeout(()=>setMotion(''),200);}
    if(combined.length===existing.length&&(result.nextCursor||result.provisional))setFailed(true);
   }catch{if(live.current)setFailed(true);}
   finally{fetching.current=false;if(live.current)setLoading(false);}
@@ -96,7 +96,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
   const decision=nextCardDecision(direction,index,cards.length,end);
   if(direction==='previous')waiting.current=null;
   if(decision==='start'){animate('bounce-right',()=>notify('zStart'));return;}
-  if(decision==='end'){animate('bounce-left',()=>notify('zEnd'));return;}
+  if(decision==='end'){animate('bounce-left',async()=>{if(!local.seen&&!await apply(job,{seen:true}))return;notify('zEnd');setSummary(true);});return;}
   if(decision==='refill'){waiting.current={id:job.id,markSeen:true};void refill();notify('zLoading');return;}
   waiting.current=null;animate(direction,async()=>{if(direction==='next'&&!await apply(job,{seen:true}))return;if(live.current)setIndex(i=>i+(direction==='next'?1:-1));});
  };

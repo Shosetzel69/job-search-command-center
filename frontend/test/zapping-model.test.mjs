@@ -12,3 +12,5 @@ test('approved 72px or velocity gesture threshold preserves vertical dominance',
 
 test('FIT explanation uses points, not weight and reports grade/weight',()=>{const rows=fitReasons({fitMatrix:[{criterion:'career',weight:50,points:5,grade:1,reason:'NO_MATCH'},{criterion:'work_mode',weight:30,points:30,grade:5,reason:'MATCH'},{criterion:'industry',weight:20,points:15,grade:4,reason:'MATCH'}]},x=>x);assert.match(rows[0],/workMode.*5\/5.*30%/);assert.match(rows[1],/industry/);});
 test('session summary counts mutually exclusive actual states',()=>{assert.deepEqual(sessionCounts({a:{seen:true,review_required:true},b:{seen:true,archived:true},c:{seen:true},d:{seen:false}}),{saved:1,hidden:1,seen:1});});
+
+test('quick info preserves a hard budget even for long translated labels and reasons',()=>{const long='word '.repeat(100);const rows=quickInfo({compensation:long,seniority:long,contractType:long,remoteScope:long,eligibilityReason:'ROLE_FAMILY_UNKNOWN',pros:[long,long]},()=>long);assert.ok(rows.flat().join(' ').trim().split(/\s+/).length<=66);});

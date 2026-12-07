@@ -27,7 +27,7 @@ export function quickInfo(job,t){
  [t('remoteScope'),fmt(job.remoteScope)],
  [t('eligibility'),fmt(reason,8)],
  ['FIT',fmt(fit[0],8)+' · '+fmt(fit[1],8)],
- ].map(([label,value])=>[boundedWords(label,4),value]);
+ ].map(([label,value])=>[boundedWords(label,4),value]).map(([label,value])=>[label,boundedWords(value,Math.max(1,11-label.split(/\s+/).length))]);
 }
 
 export function nextCardDecision(direction,index,length,end){if(direction==='previous')return index===0?'start':'move';if(index<length-1)return 'move';return end?'end':'refill';}
