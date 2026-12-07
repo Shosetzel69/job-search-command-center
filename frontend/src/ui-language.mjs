@@ -3,6 +3,7 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ rbTagline1:['Less scrolling.','Mai putin scroll.'],rbTagline2:['Better shortlists.','Alegeri mai bune.'],rbLoginIntro:['Scan the market quickly and keep only the jobs that matter.','Treci rapid prin piata, pastreaza doar joburile care conteaza.'],rbLoginPrivate:['Your personal workspace is available only after sign-in.','Spatiul tau personal e disponibil doar dupa autentificare.'],rbExampleCompany:['Helix Banking Group','Helix Banking Group'],rbExampleRole:['Senior IT Project Manager','Senior IT Project Manager'],rbExampleLocation:['Bucharest','Bucuresti'],rbExampleOnly:['Illustration · example data','Ilustratie · date exemplificative'],
  rbDataUpdated:['Data updated','Date actualizate'],rbUpdatedHours:['Updated {n}h ago','Actualizat acum {n}h'],rbSync:['Synchronization','Sincronizare'],rbSynced:['Synced','Sincronizat'],rbVersion:['Version','Versiune'],rbAdminSections:['Administration sections','Sectiuni administrare'],rbTechnicalDetails:['Technical details','Detalii tehnice'],
  rbShowJobs:['Show {n} jobs','Arata {n} joburi'],rbSearchTab:['Search','Cautare'],rbDisplayTab:['Display','Afisare'],
  rbBackInFeed:['Back in feed','Readus in Flux'],
@@ -78,7 +79,7 @@ export const messages=Object.freeze({
  authOr:['or','sau'],
  upNext:['Up next','Urmeaza'],
  quickDetails:['Quick details','Detalii rapide'],
- emailSignIn:["Email login","Autentificare email"],
+ emailSignIn:["Sign in","Intra in cont"],
  emailRegister:["Create account","Creeaza cont"],
  emailForgot:["Forgot password?","Ai uitat parola?"],
  emailAddress:["Email address","Adresa de email"],
