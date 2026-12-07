@@ -23,6 +23,7 @@ import {
   listAccounts,
   listApplications,
   operationalHistory,
+  collectionFreshness,
   readCollectionPolicy,
   resolveOrProvisionGoogleIdentity,
   ownerBootstrapPending,
@@ -383,6 +384,9 @@ export async function handleAuthenticatedRoute(request, env, context) {
     ));
   }
 
+  if (request.method === 'GET' && url.pathname === '/me/collection-freshness') {
+    return json(await collectionFreshness(env));
+  }
   if (request.method === 'GET' && url.pathname === '/me/application-statuses') {
     const {payload}=await readNomenclatures(env);
     const values=payload.domains.application_statuses.values.filter(item=>item.active!==false).map(({code,label,sort_order})=>({code,label,sort_order}));

@@ -1415,6 +1415,12 @@ export async function nomenclatureReferenceCount(domain, code, env = process.env
   return crossTenantNomenclatureReferenceCount(domain, code, env, { db });
 }
 
+export async function collectionFreshness(env=process.env,{db=getPool(env)}={}) {
+  const result=await db.query("SELECT max(completed_at) AS updated_at FROM search_runs WHERE status='completed'");
+  const updated=result.rows?.[0]?.updated_at;
+  return {schema_version:'1.0',updated_at:updated?new Date(updated).toISOString():null};
+}
+
 export async function operationalHistory(authContext, env = process.env, { db = getPool(env) } = {}) {
   requireAdmin(authContext);
   const result = await db.query(

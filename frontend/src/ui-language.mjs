@@ -3,6 +3,7 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ rbDataUpdated:['Data updated','Date actualizate'],rbUpdatedHours:['Updated {n}h ago','Actualizat acum {n}h'],rbSync:['Synchronization','Sincronizare'],rbSynced:['Synced','Sincronizat'],rbVersion:['Version','Versiune'],rbAdminSections:['Administration sections','Sectiuni administrare'],rbTechnicalDetails:['Technical details','Detalii tehnice'],
  rbShowJobs:['Show {n} jobs','Arata {n} joburi'],rbSearchTab:['Search','Cautare'],rbDisplayTab:['Display','Afisare'],
  rbBackInFeed:['Back in feed','Readus in Flux'],
  rbIApplied:['I applied','Am aplicat'],rbHide:['Hide','Ascunde'],rbRestore:['Show again','Arata din nou'],rbSelected:['selected','selectate'],rbSelect:['Select','Selecteaza'],rbDayShort:['d','z'],rbBatchResult:['Processed','Procesate'],rbConfirmBatch:['Confirm selected jobs','Confirma joburile selectate'],rbConfirmAppliedBatch:['I confirm I have already applied to these jobs.','Confirm ca am aplicat deja la aceste joburi.'],rbConfirm:['Confirm','Confirma'],
