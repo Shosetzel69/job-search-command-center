@@ -71,7 +71,7 @@ test('P4 W2 review queue is manual and archived-only never includes active jobs'
  assert.notEqual(jobs.filter_hash,archived.filter_hash);
  const analysisSql=buildGlobalListingQuery(id,basis,analysis,anchor).sql;
  const archivedSql=buildGlobalListingQuery(id,basis,archived,anchor).sql;
- assert.match(analysisSql,/review_required_at IS NOT NULL/);
+ assert.match(analysisSql,/review_required_at IS NOT NULL AND NOT is_application/);
  assert.match(analysisSql,/archived_at IS NULL/);
  assert.doesNotMatch(analysisSql,/score IS NULL OR score </);
  assert.match(archivedSql,/archived_at IS NOT NULL/);
@@ -153,3 +153,5 @@ test('#659 model details are hydrated only after bounded page selection',()=>{
 test('seen membership is separate from ordinary Jobs and unseen triage',()=>{const q=view=>buildGlobalListingQuery(id,basis,normalizeGlobalQuery({sort:'fit',limit:20,result_view:view}),anchor).sql;assert.match(q('triage'),/NOT is_application AND seen_at IS NULL/);assert.match(q('seen'),/archived_at IS NULL AND seen_at IS NOT NULL/);assert.doesNotMatch(q('jobs'),/AND seen_at IS NOT NULL/);});
 
 test('seen SQL is opt-in and does not change general raw #659 page projection',()=>{for(const modelBuild of [null,id]){const build=view=>buildGlobalListingQuery(id,basis,normalizeGlobalQuery({sort:'fit',limit:20,result_view:view}),anchor,{modelBuild}).sql;assert.doesNotMatch(build('jobs'),/state\.seen_at|input_digest,seen_at/);assert.match(build('triage'),/state\.seen_at/);assert.match(build('seen'),/input_digest,seen_at,archived_at/);}});
+
+test('shortlist excludes historical linked applications on both serving paths and count; ordinary jobs stay unchanged',()=>{for(const modelBuild of [null,id])for(const count_only of [false,true]){const build=view=>buildGlobalListingQuery(id,basis,{...normalizeGlobalQuery({sort:'fit',limit:20,result_view:view}),count_only},anchor,{modelBuild}).sql;assert.match(build('analysis'),/review_required_at IS NOT NULL AND NOT is_application/);assert.match(build('analysis'),/FROM applications a WHERE a.tenant_id=\$1 AND a.job_id=/);assert.match(build('analysis'),/review_required_at,is_application,score/);assert.doesNotMatch(build('jobs'),/is_application/);}});

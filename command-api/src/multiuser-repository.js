@@ -1165,7 +1165,7 @@ export async function listProfileJobs(
     const foundation = await readEvaluationBasisTx(tx,nomenclatures);
     // Use the preferences captured with their version, not the caller's earlier read.
     preferences=foundation.preferences;
-    const basis=spec.result_view?await resultCountBasis(tx,foundation,spec.result_view==='triage'):null;
+    const basis=spec.result_view?await resultCountBasis(tx,foundation,['triage','analysis'].includes(spec.result_view)):null;
     if(spec.count_only&&(!basis||basis.active||basis.key!==spec.count_basis))throw httpError('Count basis changed or Retrieve active',409);
     const params = [tx.tenantId, anchor, foundation.search_profile_id,foundation.preference_digest];
     const where = [
@@ -1181,7 +1181,7 @@ export async function listProfileJobs(
     if(spec.quick==='b2b')where.push("lower(COALESCE(j.contract_type,'unknown')) IN ('contract','freelance')");
     if(spec.empty_modes||spec.empty_role_subfamilies||spec.empty_contract_types)where.push('false');
     if(spec.result_view==='unclassified')where.push("j.role_family='UNKNOWN'");
-    if(spec.result_view==='analysis')where.push("state.state->>'review_required_at' IS NOT NULL");
+    if(spec.result_view==='analysis')where.push("state.state->>'review_required_at' IS NOT NULL",'NOT EXISTS (SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=j.job_id)');
     if(spec.result_view==='triage')where.push("state.state->>'review_required_at' IS NULL",'state.seen_at IS NULL','NOT EXISTS (SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=j.job_id)');
     if(spec.result_view==='seen')where.push('state.seen_at IS NOT NULL');
     if(spec.result_view==='archived')where.push('state.archived_at IS NOT NULL');
@@ -1381,7 +1381,7 @@ export async function listProfileJobs(
     const hasMore = Boolean(cursorRow)
       && (!exhaustedWindow || pageEndIndex < rows.length - 1);
     const nextCursor = hasMore ? encodeJobCursor({ ...cursorRow, anchor }) : null;
-    const after=spec.result_view?await resultCountBasis(tx,foundation,spec.result_view==='triage'):null;
+    const after=spec.result_view?await resultCountBasis(tx,foundation,['triage','analysis'].includes(spec.result_view)):null;
     const stable=Boolean(basis&&!basis.active&&after&&!after.active&&basis.key===after.key);
     if(spec.count_only&&!stable)throw httpError('Count basis changed',409);
 
@@ -1413,6 +1413,18 @@ export async function listProfileJobs(
 
 export async function nomenclatureReferenceCount(domain, code, env = process.env, { db = getPool(env) } = {}) {
   return crossTenantNomenclatureReferenceCount(domain, code, env, { db });
+}
+
+export async function navigationCounts(authContext,env=process.env,{db=getPool(env),now=new Date()}={}) {
+  return withTenantTransaction(authContext,async tx=>{
+    const result=await tx.query(`SELECT count(*) FILTER(WHERE s.archived_at IS NULL AND s.state->>'review_required_at' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=s.job_id))::integer AS analysis,
+      count(*) FILTER(WHERE s.archived_at IS NOT NULL)::integer AS archived
+      FROM profile_job_state s JOIN canonical_jobs j ON j.job_id=s.job_id
+      WHERE s.tenant_id=$1 AND (j.lifecycle_status <> 'INACTIVE' OR j.retention_until IS NULL OR j.retention_until > $2)
+      AND EXISTS(SELECT 1 FROM source_postings sp WHERE sp.job_id=j.job_id)`,[tx.tenantId,now]);
+    const row=result.rows?.[0];if(!row)throw httpError('Navigation counts unavailable',503);
+    return {schema_version:'1.0',analysis:Number(row.analysis),archived:Number(row.archived)};
+  },{env,db});
 }
 
 export async function collectionFreshness(env=process.env,{db=getPool(env)}={}) {
@@ -2176,7 +2188,7 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   const structural=[];
   if(spec.result_view==='archived')structural.push('archived_at IS NOT NULL');
   else if(!spec.include_archived)structural.push('archived_at IS NULL');
-  if(spec.result_view==='analysis')structural.push('review_required_at IS NOT NULL');
+  if(spec.result_view==='analysis')structural.push('review_required_at IS NOT NULL','NOT is_application');
   if(spec.result_view==='triage')structural.push('review_required_at IS NULL','NOT is_application','seen_at IS NULL');
   if(spec.result_view==='seen')structural.push('seen_at IS NOT NULL');
   if(spec.empty_modes||spec.empty_role_subfamilies||spec.empty_contract_types)structural.push('false');
@@ -2217,10 +2229,10 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   // The model path shares every filter, KPI, watermark and cursor with legacy.
   // Readiness and live profile/policy checks are part of the same SQL statement.
   const modelParam=modelBuild===null?null:add(modelBuild);
-  // Only the explicit triage scope reads application membership; other views keep the existing query shape.
+  // Only triage and shortlist read application membership; ordinary jobs keep the existing query shape.
   const seenColumn=['triage','seen'].includes(spec.result_view)?'state.seen_at, ':'';
   const pageSeenColumn=spec.result_view==='seen'?'seen_at,':'';
-  const applicationColumn=alias=>spec.result_view==='triage'?`, EXISTS(SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=${alias}.job_id) AS is_application`:'';
+  const applicationColumn=alias=>['triage','analysis'].includes(spec.result_view)?`, EXISTS(SELECT 1 FROM applications a WHERE a.tenant_id=$1 AND a.job_id=${alias}.job_id) AS is_application`:'';
   const modelGuard=modelParam===null?'':` AND EXISTS(
     SELECT 1 FROM profile_job_model_pointer ptr
     JOIN profile_job_model_build mb ON mb.tenant_id=ptr.tenant_id AND mb.search_profile_id=ptr.search_profile_id AND mb.build_id=ptr.build_id
@@ -2272,7 +2284,7 @@ ${modelParam===null?`   SELECT ${EVALUATION_FIELDS_SQL}, ${seenColumn}state.arch
   ), summary AS (
    SELECT COUNT(*) FILTER(WHERE NOT current_evaluation)::integer AS pending,
     encode(sha256(convert_to(COALESCE(string_agg(
-      jsonb_build_array(job_id,input_digest,current_evaluation,archived_at,review_required_at${spec.result_view==='triage'?',is_application':''},score${['triage','seen'].includes(spec.result_view)?',seen_at':''},
+      jsonb_build_array(job_id,input_digest,current_evaluation,archived_at,review_required_at${['triage','analysis'].includes(spec.result_view)?',is_application':''},score${['triage','seen'].includes(spec.result_view)?',seen_at':''},
         sort_title,display_country,display_work_mode,display_contract_type,
         publication_at,retrieve_at,eligibility_state,eligibility_reason_code,b2b,is_remote,is_repost)::text,
       E'\\n' ORDER BY job_id),''),'UTF8')),'hex') AS watermark

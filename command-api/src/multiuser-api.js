@@ -24,6 +24,7 @@ import {
   listApplications,
   operationalHistory,
   collectionFreshness,
+  navigationCounts,
   readCollectionPolicy,
   resolveOrProvisionGoogleIdentity,
   ownerBootstrapPending,
@@ -384,6 +385,9 @@ export async function handleAuthenticatedRoute(request, env, context) {
     ));
   }
 
+  if (request.method === 'GET' && url.pathname === '/me/navigation-counts') {
+    return json(await navigationCounts(context,env));
+  }
   if (request.method === 'GET' && url.pathname === '/me/collection-freshness') {
     return json(await collectionFreshness(env));
   }
