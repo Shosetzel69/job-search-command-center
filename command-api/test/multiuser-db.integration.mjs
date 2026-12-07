@@ -380,6 +380,12 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
       status:'applied',
     }, env, { db:runtimeDb });
 
+    const updatedApplication=await updateApplication(ownerA,ownerApplication.id,{status:'interview',notes:'Interview preparation',next_status_check:'2026-12-10'},env,{db:runtimeDb});
+    assert.equal(updatedApplication.notes,'Interview preparation');
+    assert.equal(updatedApplication.status,'interview');
+    const preservedApplication=await updateApplication(ownerA,ownerApplication.id,{status:'offer'},env,{db:runtimeDb});
+    assert.equal(preservedApplication.notes,'Interview preparation');
+    assert.equal((await listApplications(ownerA,env,{db:runtimeDb})).applications.find(item=>item.id===ownerApplication.id).notes,'Interview preparation');
     await assert.rejects(
       updateApplication(user, ownerApplication.id, { status:'interview' }, env, { db:runtimeDb }),
       error => error?.status === 404,

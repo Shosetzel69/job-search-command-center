@@ -1442,6 +1442,7 @@ export async function setJobState(authContext, jobId, patch, env = process.env, 
     await guardDevProjectionWrite(tx,env);
     const exists = await tx.query('SELECT 1 FROM canonical_jobs WHERE job_id = $1', [jobId]);
     if (!exists.rows?.length) throw httpError('Job not found', 404);
+    const previous=patch?.return_previous===true?await tx.query(`SELECT seen_at,archived_at,state->>'review_required_at' AS review_required_at FROM profile_job_state WHERE tenant_id=$1 AND job_id=$2 FOR UPDATE`,[authContext.profile_id,jobId]):null;
     const result = await tx.query(
       `INSERT INTO profile_job_state(tenant_id, job_id, seen_at, archived_at, state, updated_at)
        VALUES ($1, $2,
@@ -1464,6 +1465,7 @@ export async function setJobState(authContext, jobId, patch, env = process.env, 
        RETURNING job_id, seen_at, archived_at, state->>'review_required_at' AS review_required_at`,
       [authContext.profile_id, jobId, seen ?? null, archived ?? null, reviewRequired ?? null],
     );
+    if(previous){const row=previous.rows?.[0]||{};return {...result.rows[0],previous:{seen:!!row.seen_at,archived:!!row.archived_at,review_required:!!row.review_required_at}};}
     return result.rows[0];
   }, { env, db });
 }
@@ -1538,6 +1540,7 @@ export async function createApplication(authContext, input, env = process.env, {
       ],
     );
     if (!result.rows?.length) throw httpError('Application already recorded for this job',409);
+    if(value.job_id)await tx.query(`UPDATE profile_job_state SET state=state-'review_required_at', updated_at=now() WHERE tenant_id=$1 AND job_id=$2 AND state->>'review_required_at' IS NOT NULL`,[authContext.profile_id,value.job_id]);
     return result.rows[0];
   }, { env, db });
 }
