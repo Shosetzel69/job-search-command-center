@@ -84,7 +84,7 @@ test('G2 R1/R2: backdrop and X both bind to discard, not Apply',()=>{
     assert.ok(!button.includes('onClick={apply}'));
   }
   requireSource(mobile,'onClick={reset} className="min-h-11 rounded-xl border border-slate-200 font-semibold text-slate-600">{t(\'reset\')}</button>','Reset binding');
-  requireSource(mobile,'onClick={apply} className="min-h-11 rounded-xl bg-blue-600 font-semibold text-white">{t(\'applyFilters\')}</button>','Apply binding');
+  requireSource(mobile,'onClick={apply} className="min-h-11 rounded-xl bg-blue-600 font-semibold text-white">{preview==null?t(\'applyFilters\'):t(\'rbShowJobs\').replace(\'{n}\',preview)}</button>','Apply binding with exact preview');
 });
 
 test('G2 R3/R5: actual mobile handlers discard, stage reset, and commit only on Apply',()=>{

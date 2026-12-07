@@ -598,7 +598,7 @@ function App(){
     setView(defaultUi.view);
     setFilters(defaultUi.filters);
     setKpiFilter('all');
-    setDetailJob(null);setConfirmAppliedJob(null);
+    setDetailJob(null);setConfirmAppliedJob(null);setToast(null);
     restoredScrollRef.current=true;
     restoredJobRef.current=true;
     detailScrollRef.current=0;
