@@ -23,6 +23,8 @@ import {
   listAccounts,
   listApplications,
   operationalHistory,
+  collectionFreshness,
+  navigationCounts,
   readCollectionPolicy,
   resolveOrProvisionGoogleIdentity,
   ownerBootstrapPending,
@@ -46,6 +48,7 @@ import { adminDbPurge } from './admin-db-purge.js';
 import { devPurgeActive } from './runtime-gcp.js';
 import { advanceProfileEvaluation } from './evaluation-advance.js';
 import { listGlobalProfileJobs } from './global-job-listing.js';
+import {assertJobStateOwner} from './job-state-owner.js';
 
 import {emailAuthReady,executeEmailAuth} from './email-auth-service.js';
 
@@ -382,6 +385,17 @@ export async function handleAuthenticatedRoute(request, env, context) {
     ));
   }
 
+  if (request.method === 'GET' && url.pathname === '/me/navigation-counts') {
+    return json(await navigationCounts(context,env));
+  }
+  if (request.method === 'GET' && url.pathname === '/me/collection-freshness') {
+    return json(await collectionFreshness(env));
+  }
+  if (request.method === 'GET' && url.pathname === '/me/application-statuses') {
+    const {payload}=await readNomenclatures(env);
+    const values=payload.domains.application_statuses.values.filter(item=>item.active!==false).map(({code,label,sort_order})=>({code,label,sort_order}));
+    return json({schema_version:'1.0',values});
+  }
   if (request.method === 'GET' && url.pathname === '/applications') {
     return json(await listApplications(context, env));
   }
@@ -412,7 +426,8 @@ export async function handleAuthenticatedRoute(request, env, context) {
   const jobId = jobStateMatch(url);
   if (jobId && request.method === 'PUT') {
     requireSameOrigin(request, env);
-    return json(await setJobState(context, jobId, await request.json(), env));
+    const patch=await request.json();assertJobStateOwner(context,patch);
+    return json(await setJobState(context, jobId, patch, env));
   }
 
   if (request.method === 'GET' && url.pathname === '/admin/accounts') {

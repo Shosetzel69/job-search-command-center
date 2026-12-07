@@ -102,12 +102,12 @@ test('database-held reference alone blocks deactivate and delete', () => {
 
 test('extensible application statuses allow add edit deactivate and unreferenced delete', () => {
   const value = catalog();
-  addNomenclatureValue(value, 'application_statuses', { code:'interview', label:'Interviu' });
-  updateNomenclatureValue(value, 'application_statuses', 'interview', { label:'Interviu programat', active:false, sort_order:20 }, baseContext);
-  const item = value.domains.application_statuses.values.find(entry => entry.code === 'interview');
-  assert.deepEqual(item, { code:'interview', label:'Interviu programat', active:false, sort_order:20 });
-  deleteNomenclatureValue(value, 'application_statuses', 'interview', baseContext);
-  assert.equal(value.domains.application_statuses.values.some(entry => entry.code === 'interview'), false);
+  addNomenclatureValue(value, 'application_statuses', { code:'custom_screening', label:'Screening personalizat' });
+  updateNomenclatureValue(value, 'application_statuses', 'custom_screening', { label:'Screening programat', active:false, sort_order:20 }, baseContext);
+  const item = value.domains.application_statuses.values.find(entry => entry.code === 'custom_screening');
+  assert.deepEqual(item, { code:'custom_screening', label:'Screening programat', active:false, sort_order:20 });
+  deleteNomenclatureValue(value, 'application_statuses', 'custom_screening', baseContext);
+  assert.equal(value.domains.application_statuses.values.some(entry => entry.code === 'custom_screening'), false);
 });
 
 test('duplicate labels are rejected case and trim insensitive', () => {

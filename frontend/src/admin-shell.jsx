@@ -74,7 +74,7 @@ function Pill({ children, tone='slate' }) {
     amber:'bg-amber-50 text-amber-700',
     red:'bg-red-50 text-red-700',
   };
-  return <span className={cx('inline-flex rounded-full px-2 py-1 text-[11px] font-semibold', tones[tone])}>{children}</span>;
+  return <span className={cx('rb-status-chip inline-flex rounded-full px-2 py-1 text-[11px] font-semibold', tones[tone])} data-tone={tone} title={typeof children==='string'?children:undefined}>{children}</span>;
 }
 
 function Panel({ title, note, children, className='' }) {
@@ -86,12 +86,12 @@ function Panel({ title, note, children, className='' }) {
 }
 
 function Tabs({ value, onChange, items }) {
-  return <div className="b-admin-tabs flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+  return <nav aria-label={useText()('rbAdminSections')} className="b-admin-tabs flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
     {items.map(([key,label]) => <button key={key} aria-pressed={value===key} onClick={() => onChange(key)} className={cx(
       'shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-base font-semibold transition',
       value === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
     )}>{label}</button>)}
-  </div>;
+  </nav>;
 }
 
 function Overview({ sources, runStatus, onNavigate }) {
@@ -661,13 +661,14 @@ export default function AdminShell({
   const props = { sources:governedSources, setSources, categories:sourceCategories, setCategories:setSourceCategories, token, notify };
   return <div className="space-y-5">
     <Tabs value={section} onChange={setSection} items={ADMIN_SECTIONS.map(key => [key, t(({overview:'adminOverview',update:'adminUpdate',sources:'adminSources',nomenclatures:'adminNomenclatures',coverage:'adminCoverage',users:'adminUsers',logs:'adminLogs'})[key])])}/>
-    {statusPanels}
+    {runStatus&&<div className="rb-admin-band"><span>{t('adminLastRun')}</span><Pill tone={runStatus.status==='completed'?'green':runStatus.status==='failed'?'red':runStatus.status==='completed_with_errors'?'amber':'blue'}>{t(runStatusKey(runStatus.status))}</Pill><span>{formatTime(runStatus.completed_at||runStatus.started_at)}</span></div>}
     {section === 'overview' && <Overview sources={governedSources} runStatus={runStatus} onNavigate={setSection}/>} 
     {section === 'update' && <UpdateData runStatus={runStatus} running={running} onRun={onRun} environment={environment} token={token} notify={notify} onPurged={onPurged}/>} 
     {section === 'sources' && <SourcesAdmin {...props}/>} 
     {section === 'nomenclatures' && <NomenclaturesAdmin token={token} notify={notify}/>} 
     {section === 'coverage' && <CoverageAdmin token={token} notify={notify}/>} 
     {section === 'users' && <UsersAdmin token={token} notify={notify} currentEmail={currentEmail}/>} 
-    {section === 'logs' && <Logs runs={runHistory}/>} 
+    {section === 'logs' && <Logs runs={runHistory}/>}
+    <details className="rb-admin-technical"><summary>{t('rbTechnicalDetails')}</summary>{statusPanels}</details> 
   </div>;
 }

@@ -8,4 +8,4 @@ export function LanguageProvider({children}){
   return <LanguageContext.Provider value={{language,setLanguage}}>{children}</LanguageContext.Provider>;
 }
 export function useText(){const {language}=React.useContext(LanguageContext);return key=>translate(language,key);}
-export function LanguageSelector(){const {language,setLanguage}=React.useContext(LanguageContext);const t=useText();return <label className="flex min-h-11 items-center gap-2 text-sm"><span>{t('language')}</span><select aria-label={t('language')} value={language} onChange={e=>setLanguage(e.target.value)} className="rounded border border-slate-300 bg-white px-2 py-2 text-slate-800"><option value="en">English</option><option value="ro">Romana</option></select></label>;}
+export function LanguageSelector(){const {language,setLanguage}=React.useContext(LanguageContext);const t=useText();return <div role="group" aria-label={t('language')} className="rb-language-selector">{['ro','en'].map(code=><button type="button" key={code} aria-pressed={language===code} onClick={()=>setLanguage(code)}>{code.toUpperCase()}</button>)}</div>;}
