@@ -3,6 +3,7 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ rbShowJobs:['Show {n} jobs','Arata {n} joburi'],rbSearchTab:['Search','Cautare'],rbDisplayTab:['Display','Afisare'],
  rbBackInFeed:['Back in feed','Readus in Flux'],
  rbIApplied:['I applied','Am aplicat'],rbHide:['Hide','Ascunde'],rbRestore:['Show again','Arata din nou'],rbSelected:['selected','selectate'],rbSelect:['Select','Selecteaza'],rbDayShort:['d','z'],rbBatchResult:['Processed','Procesate'],rbConfirmBatch:['Confirm selected jobs','Confirma joburile selectate'],rbConfirmAppliedBatch:['I confirm I have already applied to these jobs.','Confirm ca am aplicat deja la aceste joburi.'],rbConfirm:['Confirm','Confirma'],
  rbInterview:['Interview','Interviu'],rbOffer:['Offer','Oferta'],rbDecision:['Decision','Decizie'],rbRejected:['Rejected','Respins'],rbWithdrawn:['Withdrawn','Retras'],rbAccepted:['Accepted','Acceptat'],rbActive:['Active','Active'],rbClosed:['Closed','Inchise'],rbNextStep:['Next step','Urmatorul pas'],rbNotes:['Notes','Note'],rbChangeStage:['Change stage','Schimba etapa'],rbStatusesUnavailable:['Application stages unavailable','Etapele aplicarii sunt indisponibile'],rbUpdateFailed:['Update failed. Please retry.','Actualizarea a esuat. Reincearca.'],
