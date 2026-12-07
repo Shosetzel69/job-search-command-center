@@ -777,6 +777,42 @@
           "label": "Aplicat",
           "active": true,
           "sort_order": 10
+        },
+        {
+          "code": "interview",
+          "label": "Interviu",
+          "active": true,
+          "sort_order": 20
+        },
+        {
+          "code": "offer",
+          "label": "Oferta",
+          "active": true,
+          "sort_order": 30
+        },
+        {
+          "code": "decision",
+          "label": "Decizie",
+          "active": true,
+          "sort_order": 40
+        },
+        {
+          "code": "rejected",
+          "label": "Respins",
+          "active": true,
+          "sort_order": 50
+        },
+        {
+          "code": "withdrawn",
+          "label": "Retras",
+          "active": true,
+          "sort_order": 60
+        },
+        {
+          "code": "accepted",
+          "label": "Acceptat",
+          "active": true,
+          "sort_order": 70
         }
       ]
     },

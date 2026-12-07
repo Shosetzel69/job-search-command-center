@@ -1471,7 +1471,7 @@ export async function listApplications(authContext, env = process.env, { db = ge
   return withTenantTransaction(authContext, async tx => {
     const result = await tx.query(
       `SELECT application_id AS id, job_id, company, title, location, countries,
-              reference, status, applied_at, next_status_check, source_url AS url
+              reference, status, applied_at, next_status_check, source_url AS url, snapshot->>'notes' AS notes
          FROM applications
         WHERE tenant_id = $1
         ORDER BY applied_at DESC NULLS LAST, created_at DESC`,
@@ -1491,6 +1491,10 @@ function applicationInput(input, { partial = false } = {}) {
   const output = {};
   for (const key of ['company','title','location','reference','status','applied_at','next_status_check','url','job_id']) {
     if (Object.hasOwn(source, key)) output[key] = source[key] == null ? null : String(source[key]).trim();
+  }
+  if (Object.hasOwn(source,'notes')) {
+    if(source.notes!==null&&(typeof source.notes!=='string'||source.notes.length>4000))throw httpError('Invalid application notes (maximum 4000 characters)',400);
+    output.notes=source.notes;
   }
   if (Object.hasOwn(source, 'countries')) {
     if (!Array.isArray(source.countries)) throw httpError('countries must be a list', 400);
@@ -1525,7 +1529,7 @@ export async function createApplication(authContext, input, env = process.env, {
         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13::jsonb)
         ON CONFLICT(tenant_id, application_id) DO NOTHING
         RETURNING application_id AS id, job_id, company, title, location, countries,
-                  reference, status, applied_at, next_status_check, source_url AS url`,
+                  reference, status, applied_at, next_status_check, source_url AS url, snapshot->>'notes' AS notes`,
       [
         authContext.profile_id, id, value.job_id || null, value.company, value.title,
         value.location || null, JSON.stringify(value.countries || []), value.reference || null,
@@ -1564,15 +1568,15 @@ export async function updateApplication(authContext, applicationId, input, env =
       `UPDATE applications
           SET job_id=$1, company=$2, title=$3, location=$4, countries=$5::jsonb,
               reference=$6, status=$7, applied_at=$8, next_status_check=$9,
-              source_url=$10, updated_at=now()
+              source_url=$10, updated_at=now(), snapshot=CASE WHEN $13::boolean THEN jsonb_set(COALESCE(snapshot,'{}'::jsonb),'{notes}',COALESCE(to_jsonb($14::text),'null'::jsonb),true) ELSE snapshot END
         WHERE tenant_id=$11 AND application_id=$12
         RETURNING application_id AS id, job_id, company, title, location, countries,
-                  reference, status, applied_at, next_status_check, source_url AS url`,
+                  reference, status, applied_at, next_status_check, source_url AS url, snapshot->>'notes' AS notes`,
       [
         next.job_id || null, next.company, next.title, next.location || null,
         JSON.stringify(next.countries || []), next.reference || null, next.status,
         next.applied_at || null, next.next_status_check || null, next.url || null,
-        authContext.profile_id, applicationId,
+        authContext.profile_id, applicationId, Object.hasOwn(value,'notes'), value.notes??null,
       ],
     );
     return result.rows[0];
