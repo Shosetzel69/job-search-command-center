@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {encodeCalendar,decodeCalendar,nextCalendarSlot,schedulerCalendarView} from '../src/scheduler-calendar.js';
+test('calendar is canonical and fits existing schedule expression contract',()=>{
+ const c={days:[7,1],times:['18:00','08:00']};
+ assert.deepEqual(decodeCalendar(encodeCalendar(c)),{days:[1,7],times:['08:00','18:00']});
+ assert.equal(decodeCalendar('0 8 * * *'),null);
+ for(const bad of [{days:[0],times:['08:00']},{days:[1],times:['24:00']},{days:[1,1],times:['08:00']},{days:[1],times:[]}]) assert.throws(()=>encodeCalendar(bad),{status:400});
+});
+test('weekday and strictly future local slot',()=>{
+ const c={days:[1,5],times:['08:00','18:00']};
+ assert.equal(nextCalendarSlot(c,new Date('2026-12-07T06:00:00Z')),'2026-12-07T16:00:00.000Z');
+ assert.equal(nextCalendarSlot(c,new Date('2026-12-07T16:00:00Z')),'2026-12-11T06:00:00.000Z');
+});
+test('Bucharest DST: skip nonexistent slot, do not repeat duplicated slot',()=>{
+ const c={days:[7],times:['03:30']};
+ assert.equal(nextCalendarSlot(c,new Date('2026-03-29T00:00:00Z')),'2026-04-05T00:30:00.000Z');
+ assert.equal(nextCalendarSlot(c,new Date('2026-10-25T00:00:00Z')),'2026-10-25T00:30:00.000Z');
+ assert.equal(nextCalendarSlot(c,new Date('2026-10-25T00:30:00Z')),'2026-11-01T01:30:00.000Z');
+});
+test('disabled configuration has preview but no actual next execution',()=>{
+ const result=schedulerCalendarView({enabled:false,timezone:'Europe/Bucharest',schedule_expression:encodeCalendar({days:[1],times:['08:00']}),state:{}},new Date('2026-12-06T12:00:00Z'));
+ assert.equal(result.activation_allowed,false);
+ assert.equal(result.next_run_at,null);
+ assert.equal(result.next_calendar_slot_at,'2026-12-07T06:00:00.000Z');
+});
