@@ -496,3 +496,15 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
  .jscc-version-b:has(.zapping-deck) .rb-toolbar-layout button{min-width:44px;padding-inline:8px}
  .jscc-version-b:has(.zapping-deck) .rb-toolbar{gap:6px}
 }
+
+/* Isolated Chromium exposed the existing mobile network notice covering the
+   action row when offline. Notices reserve space instead of intercepting
+   controls; the card's line budget recalculates through ResizeObserver. */
+@media(max-width:767px){
+ .jscc-version-b .zapping-deck>.z-network,.jscc-version-b .zapping-deck>.z-snackbar{
+  position:static;inset:auto;flex:none;min-height:44px;max-width:100%;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:0 8px;font-size:12px;overflow-wrap:anywhere
+ }
+ .jscc-version-b .zapping-deck>.z-network button,.jscc-version-b .zapping-deck>.z-snackbar button{flex:none}
+}

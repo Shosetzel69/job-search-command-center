@@ -39,6 +39,12 @@ try:
                     assert page.locator(".rb-mobile-flux-heading").is_visible()
                     assert page.locator(".b-mobile-refresh").is_visible()
                 trigger=page.locator(".z-info")
+                # No force-click: assert that normal/connection notices do not
+                # intercept the action target in the network-isolated browser.
+                assert trigger.evaluate("""el => {
+                  const r=el.getBoundingClientRect();
+                  return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                }"""), "Mini Info is occluded"
                 trigger.click()
                 dialog=page.get_by_role("dialog")
                 dialog.wait_for()
