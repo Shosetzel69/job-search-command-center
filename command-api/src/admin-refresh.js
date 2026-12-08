@@ -1,3 +1,4 @@
+import { SCHEDULER_ACTIVATION_ALLOWED } from './scheduler-calendar.js';
 import { BUILD_IDENTITY } from './build-identity.generated.js';
 import { assertEnvironmentConfig, manualSearchExecutionMode } from './environment-config.js';
 import { activeWorkflowRun, dispatchWorkflow } from './runtime-backend.js';
@@ -76,10 +77,26 @@ export function decideAdminRefresh({ state, coverage, runtime, activeRun, aggreg
   return { outcome:'STARTED_RUN', reason:null, execution_mode:executionMode, ...metadata(state, coverage, aggregate, request) };
 }
 
-export async function adminRefresh(
-  authContext,
-  env = process.env,
-  {
+export async function adminRefresh(authContext, env = process.env, options = {}) {
+  if (!authContext?.user_id || authContext?.status !== 'ACTIVE') {
+    throw Object.assign(new Error('Authenticated active user is required'), {status:401});
+  }
+  if (authContext.role !== 'ADMIN') {
+    throw Object.assign(new Error('ADMIN role required'), {status:403});
+  }
+  return globalRefresh(env, options, 'admin-ui');
+}
+
+// Internal system entry; no synthetic user identity and no public route.
+export async function scheduledRefresh(env = process.env, options = {}) {
+  if (!SCHEDULER_ACTIVATION_ALLOWED || env.APP_ENV !== 'dev' ||
+      env.JSCC_RUNTIME_BACKEND !== 'gcp') {
+    return {outcome:'BLOCKED_BY_POLICY',reason:'SCHEDULER_NOT_AUTHORIZED'};
+  }
+  return globalRefresh(env,{...options,intent:'coverage'},'scheduled');
+}
+
+async function globalRefresh(env, {
     aggregateScopes = aggregateAdminRefreshScopes,
     readState = sharedCorpusRefreshState,
     readCoverage = coverageStateForScopes,
@@ -89,18 +106,10 @@ export async function adminRefresh(
     readCatalog = loadSourceCatalogForRefresh,
     buildIdentity = BUILD_IDENTITY,
     intent = 'coverage',
-  } = {},
-) {
-  if (!authContext?.user_id || authContext?.status !== 'ACTIVE') {
-    throw Object.assign(new Error('Authenticated active user is required'), { status:401 });
-  }
-  if (authContext?.role !== 'ADMIN') {
-    throw Object.assign(new Error('ADMIN role required'), { status:403 });
-  }
-
+  } = {}, origin) {
   const runtime = assertEnvironmentConfig(env, buildIdentity);
   // Manual intent is enabled only in DEV; scope and policy remain server-owned.
-  const manual = runtime.appEnv === 'dev' && intent === 'manual';
+  const manual = origin === 'admin-ui' && runtime.appEnv === 'dev' && intent === 'manual';
   let sourceSnapshot = await readCatalog(env, runtime);
   let catalogOption = sourceSnapshot ? {
     sourceCatalog:sourceSnapshot.catalog,
@@ -141,7 +150,7 @@ export async function adminRefresh(
   if (decision.outcome !== 'STARTED_RUN') return decision;
 
   try {
-    const operation = await dispatch(env, runtime, 'admin-ui', true, decision.execution_mode, request);
+    const operation = await dispatch(env, runtime, origin, true, origin === 'scheduled' ? 'policy' : decision.execution_mode, request);
     return {
       ...decision,
       run_id:String(operation?.run_id || '').trim() || null,
