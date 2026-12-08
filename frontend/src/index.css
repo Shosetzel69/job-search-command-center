@@ -465,3 +465,34 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
  .jscc-version-b .z-card h2{font-size:21px}
  .jscc-version-b .z-card .z-description{-webkit-line-clamp:2}
 }
+
+/* RB09 review V2: optional description consumes only complete lines. Required
+   facts are measured before its allocation, not shrunk by the flex algorithm. */
+.jscc-version-b .z-card .z-description{flex:0 0 auto;min-height:0;line-height:1.4;max-height:calc(var(--rb-description-lines,0) * 1.4em);-webkit-line-clamp:var(--rb-description-lines,0);overflow:hidden}
+.jscc-version-b .z-card .z-description[data-lines="0"]{display:none}
+.jscc-version-b .z-card>h2,.jscc-version-b .z-card>.z-card-head,.jscc-version-b .z-card>.z-state{flex-shrink:0}
+.jscc-version-b .z-card[data-density=compact]{padding:10px;gap:4px}
+.jscc-version-b .z-card[data-density=compact] h2{font-size:20px;line-height:1.15}
+.jscc-version-b .z-card[data-density=compact] .z-why{padding:6px 8px}
+.jscc-version-b .z-card[data-density=compact] .z-why p{font-size:12px;margin-top:1px}
+.jscc-version-b .z-card[data-density=compact] .z-chips{gap:3px}
+.jscc-version-b .z-card[data-density=compact] .z-chips span{padding:3px 6px;font-size:12px}
+.jscc-version-b .b-bottom-nav button[data-active=false]{background:transparent;color:#94A3B8;box-shadow:none}
+.jscc-version-b .b-bottom-nav button[data-active=true]{background:transparent;color:#F1F5F9;box-shadow:none}
+.jscc-version-b .b-bottom-nav button:nth-child(2)[data-active=true]{color:#FACC15}
+@media(min-width:1200px){
+ .jscc-version-b .zapping-grid{grid-template-rows:minmax(0,1fr) repeat(3,auto);row-gap:8px}
+ .jscc-version-b .zapping-center{display:contents}
+ .jscc-version-b .zapping-center>.z-card{grid-column:2;grid-row:1;height:100%;min-height:0}
+ .jscc-version-b .zapping-grid>.z-queue{grid-column:1;grid-row:1}
+ .jscc-version-b .zapping-grid>.z-facts{grid-column:3;grid-row:1}
+ .jscc-version-b .zapping-center>.z-actions{grid-column:2;grid-row:2}
+ .jscc-version-b .zapping-center>.z-arrows{grid-column:2;grid-row:3}
+ .jscc-version-b .zapping-center>.z-summary-link{grid-column:2;grid-row:4}
+}
+@media(max-width:767px){
+ .jscc-version-b:has(.zapping-deck) .rb-mobile-flux-heading{display:block;flex:1;min-width:0;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .jscc-version-b:has(.zapping-deck) .rb-toolbar .b-mobile-refresh{display:inline-flex!important;flex:none}
+ .jscc-version-b:has(.zapping-deck) .rb-toolbar-layout button{min-width:44px;padding-inline:8px}
+ .jscc-version-b:has(.zapping-deck) .rb-toolbar{gap:6px}
+}

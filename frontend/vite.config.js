@@ -10,6 +10,8 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(packageVersion),
+    // Fixed UTC calendar date at artifact build; never the viewer's date.
+    __APP_BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
   build: {
     outDir: 'dist',

@@ -14,7 +14,7 @@ export const messages=Object.freeze({
  rbFullDetails:['Full details','Detalii extinse'],rbAdministrator:['Administrator','Administrator'],
  rbRoleTitleUnconfirmed:['Role classification is not confirmed by the title','Clasificarea rolului nu este confirmata de titlu'],
  rbEligibilityUnconfirmed:['Eligibility unconfirmed','Eligibilitate neconfirmata'],
- rbWorldwide:['Worldwide','Global'],rbCountryScope:['Country-specific','La nivel de tara'],
+ rbWorldwide:['Worldwide','Global'],rbCountryScope:['Country-specific','La nivel de tara'],rbOtherValue:['Other','Altul'],rbBuildDate:['Build date (UTC)','Data buildului (UTC)'],
  rbSeniorJunior:['Junior','Junior'],rbSeniorMid:['Mid-level','Nivel mediu'],rbSeniorSenior:['Senior','Senior'],
  rbSeniorLead:['Lead','Coordonator'],rbSeniorExecutive:['Executive','Conducere executiva'],rbSeniorEntry:['Entry-level','Nivel incepator'],
  rbSeniorDirector:['Director','Director'],rbSeniorManager:['Manager','Manager'],rbSeniorIntern:['Intern','Stagiar'],
@@ -570,11 +570,11 @@ export function displayJobFact(value,t,domain='generic'){
   if(['eu','europe','european union','eu only','europe only','within europe','across europe'].includes(key))return 'EU';
   if(key==='emea')return 'EMEA';
   if(['country','country only','national','specific country'].includes(key))return t('rbCountryScope');
-  return t('unknown');
+  return t('rbOtherValue')+': '+raw;
  }
  if(domain==='seniority'){
   const levels={junior:'rbSeniorJunior',mid:'rbSeniorMid','mid level':'rbSeniorMid',middle:'rbSeniorMid',senior:'rbSeniorSenior',lead:'rbSeniorLead',executive:'rbSeniorExecutive',entry:'rbSeniorEntry','entry level':'rbSeniorEntry',director:'rbSeniorDirector',manager:'rbSeniorManager',intern:'rbSeniorIntern',internship:'rbSeniorIntern'};
-  return t(levels[key]||'unknown');
+  return levels[key]?t(levels[key]):t('rbOtherValue')+': '+raw;
  }
  return /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(raw)?t('unknown'):raw;
 }

@@ -5,6 +5,7 @@ function useGestureHelp(){const [show,setShow]=useState(true);useEffect(()=>{try
 import {contractLabelKey} from './ui-language.mjs';
 import {zappingGesture,appendUniqueCards,cardPatch,quickInfo,nextCardDecision,fitReasons,sessionCounts,formattedPublication} from './zapping-model.mjs';
 import {readOutbox,queueOutboxPatch,ackOutboxPatch,ownerBinding,excludedOutboxIds} from './zapping-outbox.mjs';
+import {fitCardDescription} from './rb09-ui-model.mjs';
 
 // Durable account-scoped outbox; server checks expected identity on every replay.
 export function useZappingOutbox(owner,token,send){
@@ -105,6 +106,18 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
   }
   return()=>{window.removeEventListener('resize',measure);observer?.disconnect();};
  },[]);
+ useLayoutEffect(()=>{
+  const card=cardRef.current;if(!card||summary)return;
+  let active=true;
+  const measure=()=>{if(active)fitCardDescription(card);};
+  measure();
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
+  observer?.observe(card);
+  for(const node of card.children)if(!node.classList.contains('z-description'))observer?.observe(node);
+  window.addEventListener('resize',measure);
+  document.fonts?.ready.then(measure);
+  return()=>{active=false;observer?.disconnect();window.removeEventListener('resize',measure);};
+ },[job,summary,local.archived,local.review_required,local.seen,t('zWhy')]);
  const openInfo=()=>{waiting.current=null;previousFocus.current=infoTrigger.current||document.activeElement;setInfo(true);};
  useLayoutEffect(()=>{if(info){infoRef.current?.focus();}else if(previousFocus.current){if(previousFocus.current.isConnected)previousFocus.current.focus();previousFocus.current=null;}},[info]);
  const apply=async(item,patch)=>{if(!await enqueue(item.id,patch)){if(live.current)notify('zStorageError');return false;}if(!live.current)return false;setStates(current=>({...current,[item.id]:{...current[item.id],...patch}}));return true;};
@@ -162,7 +175,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  {label&&<span className="z-state" data-saved={!!local.review_required}>{label}</span>}
  <h2>{titleLink?<a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a>:job.title}</h2><div className="z-chips"><span>{job.location||t('unspecified')}</span><span>{t(({Remote:'remote',Hybrid:'hybrid',Onsite:'onsite'})[job.mode]||'unknown')}</span><span>{contractLabelKey(job.contractType)?t(contractLabelKey(job.contractType)):t('unspecified')}</span></div>
  <p className="z-eligibility">{t('eligibility')}: {t(job.eligibilityState==='ELIGIBLE'?'eligible':job.eligibilityState==='INELIGIBLE'?'ineligible':'unknown')}</p>
- <div className="z-why"><span>{t('zWhy').replace('{n}',job.fit??'—')}</span><div className="z-why-reasons">{why.length?why.map((reason,i)=><p key={i}>{reason}</p>):<p>{t('fitUnavailable')}</p>}</div></div><p className="z-description">{job.description}</p><small className="z-source">{t('source')}: {job.source||t('unspecified')} · {t('published')} {formattedPublication(job.publicationDate)}</small></article>:<div role="status" className="z-card">{end?t('triageDone'):t('loadingJobs')}</div>}
+ <div className="z-why"><span>{t('zWhy').replace('{n}',job.fit??'—')}</span><div className="z-why-reasons">{why.length?why.map((reason,i)=><p key={i}>{reason}</p>):<p>{t('fitUnavailable')}</p>}</div></div><p className="z-description" data-lines="0">{job.description}</p><small className="z-source">{t('source')}: {job.source||t('unspecified')} · {t('published')} {formattedPublication(job.publicationDate)}</small></article>:<div role="status" className="z-card">{end?t('triageDone'):t('loadingJobs')}</div>}
  {!summary&&job&&<>
  <div className="z-actions"><button type="button" disabled={!job} onClick={()=>mutate('hide')} className="z-hide" aria-label={t(local.archived?'zRestore':'zHide')} title={t(local.archived?'zRestore':'zHide')+' (H)'}><RoundIcon name="hide"/><span className="sr-only">{t(local.archived?'zRestore':'zHide')}</span></button><button type="button" disabled={!job} ref={infoTrigger} onClick={openInfo} className="z-info" aria-label={t('zInfo')} title={t('zInfo')+' (I)'}><RoundIcon name="info"/><span className="sr-only">{t('zInfo')}</span></button><button type="button" disabled={!job} onClick={showDetails} className="z-details" aria-label={t('rbFullDetails')} title={t('rbFullDetails')}><RoundIcon name="details"/><span className="sr-only">{t('rbFullDetails')}</span></button><button type="button" disabled={!job} onClick={()=>mutate('save')} className="z-save" data-saved={!!local.review_required} aria-label={t(local.review_required?'zUnsave':'zSave')} title={t(local.review_required?'zUnsave':'zSave')+' (S)'}><RoundIcon name="save"/><span className="sr-only">{t(local.review_required?'zUnsave':'zSave')}</span></button></div>
  <div className="z-arrows" data-help={showHelp}><button type="button" disabled={!job} onClick={()=>navigate('previous')} aria-label={t('zPrevious')}>← {t('zPrevious')}</button><button type="button" disabled={!job} onClick={()=>navigate('next')} aria-label={t('zNext')}>{t('zNext')} →</button></div>

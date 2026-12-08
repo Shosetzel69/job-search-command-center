@@ -581,6 +581,21 @@ jobs:
           print("SEARCH_IMAGE_SMOKE=PASS")
           '
           docker run --rm --network none --entrypoint node lot1-search:local --input-type=module -e "import('./command-api/src/optimized-nile-orchestrator.js').then(m=>{if(typeof m.refreshAfterRetrieve!=='function')process.exit(1);console.log('P659_WORKER_IMPORT_SMOKE=PASS')})"
+      - name: Build RB09 isolated frontend fixture
+        if: github.event.pull_request.head.ref == 'fix/rb09-d1-d10'
+        working-directory: frontend
+        shell: bash
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          node test/rb09-build-fixture.mjs "$RUNNER_TEMP/rb09-fixture"
+      - name: RB09 real Chromium component geometry and focus (no network)
+        if: github.event.pull_request.head.ref == 'fix/rb09-d1-d10'
+        shell: bash
+        run: |
+          docker run --rm --network none --entrypoint python3 \
+            -v "$RUNNER_TEMP/rb09-fixture:/fixture:ro" \
+            -v "$PWD/frontend/test/rb09-browser.py:/rb09-browser.py:ro" \
+            lot1-search:local /rb09-browser.py
       - name: Service image startup and anonymous protection (no network)
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}

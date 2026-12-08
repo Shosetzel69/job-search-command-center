@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translate,displayJobFact,displayEvaluationText} from '../src/ui-language.mjs';
 import {quickInfo} from '../src/zapping-model.mjs';
+import {mobileNavState,formatBuildDate,wholeDescriptionLines} from '../src/rb09-ui-model.mjs';
 import {buildJobsPath,archivedBadgePath,exactArchivedBadge} from '../src/job-page-model.mjs';
 const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
 const deck=readFileSync(new URL('../src/zapping.jsx',import.meta.url),'utf8');
@@ -13,8 +14,8 @@ test('D3 generated evidence is localized without changing the model',()=>{
  assert.equal(displayEvaluationText('contract_type: preferinta confirmata',en),'Contract type: Preference confirmed');
  assert.equal(displayEvaluationText('Eligibilitate neconfirmata: ROLE_FAMILY_UNKNOWN',en),'Eligibility unconfirmed: Role classification uncertain');
  assert.equal(displayEvaluationText('Clasificarea rolului nu este confirmata de titlu',en),'Role classification is not confirmed by the title');
- const rows=quickInfo({seniority:'unknown',remoteScope:'Unknown',contractType:'unknown',description:'Lead teams. Deliver projects.',fitMatrix:[{criterion:'contract_type',weight:30,points:30,reason:'MATCH'},{criterion:'work_mode',weight:20,points:20,reason:'MATCH'}]},ro);
- assert.match(rows.at(-1)[1],/Tip contract.*Mod de lucru.*Lead teams/);
+ const rows=quickInfo({seniority:'unknown',remoteScope:'Unknown',contractType:'unknown',description:'Lead teams. Deliver projects.',fitMatrix:[{criterion:'contract_type',weight:30,points:30,grade:5,reason:'MATCH'},{criterion:'work_mode',weight:20,points:20,grade:4,reason:'MATCH'}]},ro);
+ assert.match(rows.at(-1)[1],/Tip contract.*5\/5.*30%.*Mod de lucru.*4\/5.*20%.*Lead teams/);
  assert.ok(rows.flat().join(' ').split(/\s+/).length<=66);
 });
 test('D7 archived count uses the same filters and does not display partial counts',()=>{
@@ -47,4 +48,40 @@ test('D5 desktop grid is bounded by the actual viewport below the toolbar',()=>{
  assert.match(deck,/window\.innerHeight-top-16/);
  assert.match(css,/height:clamp\(420px,var\(--rb-grid-available,/);
  assert.match(css,/\.zapping-grid>\.z-queue,\.jscc-version-b \.zapping-grid>\.z-facts\{min-height:0;height:100%/);
+});
+
+test('R01 numeric evidence survives both locales and long source descriptions',()=>{
+ const job={description:'Lead teams across several markets. Deliver projects on time. '+ 'word '.repeat(100),fitMatrix:[{criterion:'contract_type',weight:30,points:30,grade:5,reason:'MATCH'},{criterion:'work_mode',weight:20,points:15,grade:3,reason:'NO_MATCH'},{criterion:'career',weight:50,points:5,grade:1,reason:'NO_MATCH'}]};
+ for(const locale of ['ro','en']){
+  const rows=quickInfo(job,key=>translate(locale,key));
+  assert.match(rows.at(-1)[1],/5\/5 · 30%.*3\/5 · 20%/);
+  assert.doesNotMatch(rows.at(-1)[1],/1\/5 · 50%/);
+  assert.ok(rows.flat().join(' ').split(/\s+/).length<=66);
+ }
+});
+test('N2 unknown sentinel is localized without losing known non-enumerated values',()=>{
+ for(const [locale,other,unknown] of [['ro','Altul','Necunoscut'],['en','Other','Unknown']]){
+  const t=key=>translate(locale,key);
+  assert.equal(displayJobFact('principal',t,'seniority'),other+': principal');
+  assert.equal(displayJobFact('US only',t,'remoteScope'),other+': US only');
+  assert.equal(displayJobFact('unknown',t,'remoteScope'),unknown);
+ }
+});
+test('R02 overlay selects More visually while preserving underlying page semantics',()=>{
+ for(const view of ['jobs','analysis','applications','archived','criteria','admin']){
+  const page=['archived','criteria','admin'].includes(view)?'more':view;
+  assert.deepEqual(mobileNavState(view,false),{page,active:page});
+  assert.deepEqual(mobileNavState(view,true),{page,active:'more'});
+ }
+});
+test('R03 explicit immutable UTC build date, never substituted with access time',()=>{
+ assert.match(formatBuildDate('2026-12-08','en'),/8 Dec 2026/);
+ assert.match(formatBuildDate('2026-12-08','ro'),/2026/);
+ assert.equal(formatBuildDate(null,'en'),'—');
+ assert.equal(formatBuildDate('2026-02-31','en'),'—');
+});
+test('N1 whole-line budget prioritizes facts and never allocates a fractional line',()=>{
+ for(const [available,expected] of [[-1,0],[0,0],[19.6,0],[20.6,1],[59,2],[60,3],[150,4]])assert.equal(wholeDescriptionLines(available,19.6),expected);
+ assert.equal(wholeDescriptionLines(150,19.6,2),2);
+ assert.equal(wholeDescriptionLines(100,0),0);
 });
