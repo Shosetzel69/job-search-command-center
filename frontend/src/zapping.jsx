@@ -52,7 +52,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  const showHelp=useGestureHelp();
  const [help,setHelp]=useState(false);
  const [cards,setCards]=useState([]),[index,setIndex]=useState(0),[states,setStates]=useState({}),[message,setMessage]=useState(null),[info,setInfo]=useState(false),[drag,setDrag]=useState(0),[motion,setMotion]=useState(''),[loading,setLoading]=useState(false),[failed,setFailed]=useState(false),[end,setEnd]=useState(false),[summary,setSummary]=useState(false),[sessionTotal,setSessionTotal]=useState(null);
- const seeded=useRef(false),cursor=useRef(null),fetching=useRef(false),live=useRef(true),pointer=useRef(null),lock=useRef(false),motionTimer=useRef(null),noticeTimer=useRef(null),infoStart=useRef(null),waiting=useRef(null),cardRef=useRef(null),infoRef=useRef(null),previousFocus=useRef(null),infoTrigger=useRef(null);
+ const seeded=useRef(false),cursor=useRef(null),fetching=useRef(false),live=useRef(true),pointer=useRef(null),lock=useRef(false),motionTimer=useRef(null),noticeTimer=useRef(null),infoStart=useRef(null),waiting=useRef(null),cardRef=useRef(null),infoRef=useRef(null),previousFocus=useRef(null),infoTrigger=useRef(null),gridRef=useRef(null);
  const cardsRef=useRef(cards);cardsRef.current=cards;
  const indexRef=useRef(index);indexRef.current=index;
  const stateRef=useRef(states);stateRef.current=states;
@@ -87,6 +87,24 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  },[loadPage,end,enqueue,notify]);
  useEffect(()=>{if(seedReady&&seeded.current&&!end&&cards.length-index<=20&&!loading&&!failed)void refill();},[cards.length,index,seedReady,end,loading,failed,refill]);
  useEffect(()=>{if(!failed)return;const retry=()=>{if(navigator.onLine!==false){setFailed(false);void refill();}};window.addEventListener('online',retry);const timer=setTimeout(retry,3500);return()=>{window.removeEventListener('online',retry);clearTimeout(timer);};},[failed,refill,syncPending]);
+ useLayoutEffect(()=>{
+  const grid=gridRef.current;if(!grid)return;
+  const desktop=window.matchMedia('(min-width:1200px)');
+  const measure=()=>{
+   if(!desktop.matches){grid.style.removeProperty('--rb-grid-available');return;}
+   const top=grid.getBoundingClientRect().top+window.scrollY;
+   const available=Math.max(0,Math.floor(window.innerHeight-top-16))+'px';
+   if(grid.style.getPropertyValue('--rb-grid-available')!==available)grid.style.setProperty('--rb-grid-available',available);
+  };
+  measure();window.addEventListener('resize',measure);
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):null;
+  if(observer){
+   const main=grid.closest('main');
+   if(main)observer.observe(main);
+   for(const node of main?.querySelectorAll('.rb-page-heading,.b-filter-bar,.b-run-progress,.zapping-top,.rb-progress')||[])observer.observe(node);
+  }
+  return()=>{window.removeEventListener('resize',measure);observer?.disconnect();};
+ },[]);
  const openInfo=()=>{waiting.current=null;previousFocus.current=infoTrigger.current||document.activeElement;setInfo(true);};
  useLayoutEffect(()=>{if(info){infoRef.current?.focus();}else if(previousFocus.current){if(previousFocus.current.isConnected)previousFocus.current.focus();previousFocus.current=null;}},[info]);
  const apply=async(item,patch)=>{if(!await enqueue(item.id,patch)){if(live.current)notify('zStorageError');return false;}if(!live.current)return false;setStates(current=>({...current,[item.id]:{...current[item.id],...patch}}));return true;};
@@ -132,7 +150,7 @@ export default function ZappingDeck({rows,seedCursor,seedReady,seedPending,loadP
  return <section className="zapping-deck" aria-label={t('triage')}>
  <div className="zapping-top"><button type="button" className="z-list" onClick={onExit}>{t('list')}</button><span>{t('rbNewCount').replace('{n}',String(summary?completed:job?index+1:0)).replace('{total}',String(total??'—'))}</span><span role="status">{syncPending?t(syncError?'zSyncError':'zSync')+' '+syncPending:syncError?t('zStorageError'):outboxReady?t('rbSynced'):t('loadingJobs')}</span></div>
  <div className="rb-progress" role="progressbar" aria-label={t('cardProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={total?Math.min(100,Math.round(completed*100/total)):undefined}><span style={{width:total?Math.min(100,completed*100/total)+'%':'0%'}}/></div>
- <div className="zapping-grid">
+ <div ref={gridRef} className="zapping-grid">
  <aside className="z-queue"><h3>{t('upNext')}</h3>{cards.slice(index+1,index+6).map((item,n)=><button type="button" key={item.id} className="z-queue-row" onClick={()=>{if(!lock.current){waiting.current=null;setSummary(false);setIndex(index+n+1);}}}><div><strong>{item.title}</strong><small>{item.company}</small></div><b data-high={item.fit!=null&&item.fit>=threshold}>{item.fit??'—'}</b></button>)}</aside>
  <div className="zapping-center">
  {summary||(!job&&end)?<div className="z-card z-end"><div className="z-end-art"><BrandMark className="h-16 w-16"/></div><h2>{end&&completed>=cards.length?t('zDoneTitle'):t('zSummary')}</h2><p>{t('zDoneBody')}</p><div className="z-end-counts">{[['saved','zSavedCount'],['hidden','zHiddenCount'],['seen','zSeenCount']].map(([key,label])=><div key={key}><strong>{currentCount[key]}</strong><small>{t(label)}</small></div>)}</div><button type="button" onClick={onShortlist} className="z-end-primary">{t('zOpenShortlist')}</button><button type="button" onClick={onSeen} className="z-end-secondary">{t('zReviewSeen')}</button>{job&&<button type="button" onClick={()=>setSummary(false)} className="z-end-secondary">{t('back')}</button>}</div>:job?<article ref={cardRef} data-testid="triage-card" tabIndex={0} className="z-card" data-motion={motion||undefined} style={drag?{transform:'translateX('+Math.max(-90,Math.min(90,drag))+'px) rotate('+Math.max(-6,Math.min(6,drag/15))+'deg)',transition:'none'}:undefined}

@@ -426,7 +426,7 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
  .jscc-version-b .rb-page-heading{flex-direction:row;align-items:center;justify-content:space-between}
  .jscc-version-b .rb-page-heading .b-page-header{flex:1;min-width:0}
  .jscc-version-b .rb-page-heading .b-kpi-grid{flex:0 1 54%}
- .jscc-version-b .zapping-grid{height:clamp(420px,calc(100dvh - 285px),650px);align-items:stretch}
+ .jscc-version-b .zapping-grid{height:clamp(420px,var(--rb-grid-available,calc(100dvh - 285px)),650px);align-items:stretch}
  .jscc-version-b .zapping-grid>.z-queue,.jscc-version-b .zapping-grid>.z-facts{min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain}
  .jscc-version-b .zapping-center{height:100%;min-height:0;justify-content:flex-start}
  .jscc-version-b .zapping-center>.z-card{min-height:0;flex:1;padding:16px;gap:8px}

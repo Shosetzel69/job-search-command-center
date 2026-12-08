@@ -40,3 +40,11 @@ test('D2/D4/D8/D10 source contracts: action order, explicit focus restoration, s
  assert.ok(main.indexOf('className="rb-criteria-save')<main.indexOf('t("retrieveCriteria")'));
  assert.match(main,/<Icon name="more"/);
 });
+
+test('D5 desktop grid is bounded by the actual viewport below the toolbar',()=>{
+ const css=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
+ assert.match(deck,/grid\.getBoundingClientRect\(\)\.top\+window\.scrollY/);
+ assert.match(deck,/window\.innerHeight-top-16/);
+ assert.match(css,/height:clamp\(420px,var\(--rb-grid-available,/);
+ assert.match(css,/\.zapping-grid>\.z-queue,\.jscc-version-b \.zapping-grid>\.z-facts\{min-height:0;height:100%/);
+});

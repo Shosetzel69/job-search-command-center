@@ -507,7 +507,7 @@ jobs:
 
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
-    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile' || github.event.pull_request.head.ref == 'lot2/premigration-package-b' || github.event.pull_request.head.ref == 'lot1/jscc-rebranding-v1')
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile' || github.event.pull_request.head.ref == 'lot2/premigration-package-b' || github.event.pull_request.head.ref == 'lot1/jscc-rebranding-v1' || github.event.pull_request.head.ref == 'fix/rb09-d1-d10')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
