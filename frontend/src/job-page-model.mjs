@@ -136,3 +136,12 @@ export async function scanResultCount({load,basis,anchor,isCurrent=()=>true,maxB
   }
   return null;
 }
+
+// Hidden badge predicts the view reached by navigation; the active view uses its exact listing total.
+export function archivedBadgePath(filters,view){
+ const target=view==='archived'?filters:{...filters,minFit:'',quick:'all',seenOnly:false};
+ return buildJobsPath({filters:target,view:'archived',countOnly:true,prefetch:0,limit:40});
+}
+export function exactArchivedBadge(payload){
+ return payload?.count_only===true&&payload.count_status==='EXACT'&&payload.order_status==='GLOBAL'&&payload.next_cursor==null&&Number.isSafeInteger(payload.results)&&payload.results>=0?payload.results:null;
+}

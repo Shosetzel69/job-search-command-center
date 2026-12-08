@@ -14,27 +14,31 @@ export function cardPatch(action,state={}){
  throw Error('Invalid zapping action');
 }
 export function boundedWords(value,max){const words=String(value??'').trim().split(/\s+/).filter(Boolean);return words.slice(0,max).join(' ')+(words.length>max?'…':'');}
+import {displayJobFact,displayEvaluationText,eligibilityReasonLabel,evaluationCriterionKeys,evaluationReasonKeys} from './ui-language.mjs';
 export function quickInfo(job,t){
  const fmt=(value,max=7)=>boundedWords(value||t('unspecified'),max);
- const reasonKey=({ROLE_FAMILY_UNKNOWN:'zRoleUnknown',ROLE_FAMILY_EXCLUDED:'zRoleExcluded',ROLE_SUBFAMILY_UNKNOWN:'zRoleUnknown',ROLE_SUBFAMILY_EXCLUDED:'zRoleExcluded',ROLE_EXCLUDED:'zRoleExcluded',GEOGRAPHY_EXCLUDED:'zGeoExcluded',REMOTE_SCOPE_EXCLUDED:'zGeoExcluded',OUTSIDE_TARGET_GEOGRAPHY:'zGeoExcluded',GEOGRAPHY_UNKNOWN:'zGeoUnknown',GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN:'zGeoUnknown',REMOTE_AUTHORIZATION_INCOMPATIBLE:'zAuthExcluded',REMOTE_AUTHORIZATION_SCOPE_UNKNOWN:'zAuthUnknown',REMOTE_AUTHORIZATION_UNKNOWN:'zAuthUnknown',HARD_EXCLUSION_MATCH:'zHardExcluded',HARD_EXCLUSION_RULE_INVALID:'zRuleInvalid',HARD_EXCLUSION_EVIDENCE_UNKNOWN:'zRuleUnknown',REPOST_EXCLUDED:'zRepostExcluded'})[job.eligibilityReason];
- const reason=reasonKey?t(reasonKey):job.eligibilityState==='ELIGIBLE'?t('eligible'):t('unknown');
- const matrix=fitReasons(job,t);
- const fit=(matrix.length?matrix:[...(job.pros||[]),...(job.risks||[])]).slice(0,2);
- return [
- [t('compensation'),fmt(job.compensation)],
- [t('zSenior'),fmt(job.seniority)],
- [t('contract'),fmt(job.contractLabel||job.contractType)],
- [t('remoteScope'),fmt(job.remoteScope)],
+ const reason=job.eligibilityReason?eligibilityReasonLabel(job.eligibilityReason,t):t(job.eligibilityState==='ELIGIBLE'?'eligible':job.eligibilityState==='INELIGIBLE'?'ineligible':'unknown');
+ const matrix=(job.fitMatrix||[]).filter(row=>Number(row.weight)>0).slice().sort((a,b)=>(Number(b.points)||0)-(Number(a.points)||0)).slice(0,2).map(row=>t(evaluationCriterionKeys[row.criterion]||'unknown')+': '+t(evaluationReasonKeys[row.reason]||'unknown'));
+ const evidence=(matrix.length?matrix:[...(job.pros||[]),...(job.risks||[])].slice(0,2).map(value=>displayEvaluationText(value,t))).slice(0,2).map(value=>fmt(value,6)).join(' · ');
+ const description=String(job.description||'').trim().match(/[^.!?]+[.!?]?/g)||[];
+ const excerpt=description.slice(0,2).join(' ').trim();
+ const facts=[
+ [t('compensation'),fmt(displayJobFact(job.compensation,t))],
+ [t('zSenior'),fmt(displayJobFact(job.seniority,t,'seniority'))],
+ [t('contract'),fmt(job.contractLabel||displayJobFact(job.contractType,t,'contract'))],
+ [t('remoteScope'),fmt(displayJobFact(job.remoteScope,t,'remoteScope'))],
  [t('eligibility'),fmt(reason,8)],
- ['FIT',fmt(fit[0],8)+' · '+fmt(fit[1],8)],
- ].map(([label,value])=>[boundedWords(label,4),value]).map(([label,value])=>[label,boundedWords(value,Math.max(1,11-label.split(/\s+/).length))]);
+ ].map(([label,value])=>[boundedWords(label,4),value]).map(([label,value])=>[label,boundedWords(value,Math.max(1,8-label.split(/\s+/).length))]);
+ // 40 words for facts, 24 for FIT evidence and description, plus sheet controls.
+ const fit=[evidence||t('fitUnavailable'),excerpt?boundedWords(excerpt,10):''].filter(Boolean).join('. ');
+ return [...facts,['FIT',boundedWords(fit,24)]];
 }
-
+ 
 export function nextCardDecision(direction,index,length,end){if(direction==='previous')return index===0?'start':'move';if(index<length-1)return 'move';return end?'end':'refill';}
 
 export function fitReasons(job,t){
- const criteria={compensation:'compensation',work_mode:'workMode',contract_type:'contract',industry:'industry',career:'career',company:'companyEnvironment'};
- const reasons={MISSING_DATA:'missingData',NO_MATCH:'noMatch',MATCH:'preferenceConfirmed',DISABLED:'criterionDisabled'};
+ const criteria=evaluationCriterionKeys;
+ const reasons=evaluationReasonKeys;
  return (job.fitMatrix||[]).filter(row=>Number(row.weight)>0).slice().sort((a,b)=>(Number(b.points)||0)-(Number(a.points)||0)).slice(0,2).map(row=>t(criteria[row.criterion]||'unknown')+': '+t(reasons[row.reason]||'unknown')+' · '+Number(row.grade)+'/5 · '+Number(row.weight)+'%');
 }
 export function sessionCounts(states){const counts={saved:0,hidden:0,seen:0};for(const item of Object.values(states)){if(item.archived)counts.hidden++;else if(item.review_required)counts.saved++;else if(item.seen)counts.seen++;}return counts;}

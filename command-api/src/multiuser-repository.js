@@ -1428,7 +1428,7 @@ export async function navigationCounts(authContext,env=process.env,{db=getPool(e
 }
 
 export async function collectionFreshness(env=process.env,{db=getPool(env)}={}) {
-  const result=await db.query("SELECT max(completed_at) AS updated_at FROM search_runs WHERE status='completed'");
+  const result=await db.query("SELECT max(completed_at) AS updated_at FROM search_runs WHERE status IN ('completed','completed_with_errors') AND completed_at IS NOT NULL");
   const updated=result.rows?.[0]?.updated_at;
   return {schema_version:'1.0',updated_at:updated?new Date(updated).toISOString():null};
 }
