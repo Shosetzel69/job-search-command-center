@@ -35,7 +35,8 @@ export function fitCardDescription(card){
  let budget=measure();
  // Read line-height while the paragraph is hidden: computed line-height remains available.
  const lineHeight=parseFloat(win.getComputedStyle(description).lineHeight);
- const targetLines=win.innerWidth>=390&&win.innerWidth<768&&win.innerHeight>=844&&description.textContent.trim()?2:0;
+ const acViewport=(win.innerWidth>=390&&win.innerWidth<768&&win.innerHeight>=844)||(win.innerWidth>=1200&&win.innerHeight>=900);
+ const targetLines=acViewport&&description.textContent.trim()?2:0;
  if(budget.available<0||wholeDescriptionLines(budget.available-budget.gap,lineHeight)<targetLines){
   card.dataset.density='compact';budget=measure();
  }

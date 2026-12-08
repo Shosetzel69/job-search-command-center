@@ -41,6 +41,8 @@ def geometry(page,width,height,language,online,stress):
     }""")
     print(f"RB09_REAL_CHROME {width}x{height} {language} online={online} stress={stress}: {g}",flush=True)
     assert g["fontCount"]>=2,g
+    for selector in [".z-card-head","h2",".z-chips",".z-eligibility",".z-why",".z-source",".z-description"]:
+        assert page.locator("[data-testid=triage-card] "+selector).is_visible(), (selector,g)
     assert not g["clipped"] and g["overflow"]<=1,g
     assert g["sourceBottom"]<=g["bottom"]+1,g
     ratio=g["descriptionHeight"]/g["lineHeight"]
