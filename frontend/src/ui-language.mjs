@@ -3,6 +3,15 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ schedulerDisabledNote:['Calendar configuration only. Automatic execution remains disabled.','Doar configurarea calendarului. Executia automata ramane dezactivata.'],
+ schedulerDays:['Execution days','Zile de executie'],schedulerTimes:['Execution times','Ore de executie'],schedulerTime:['Time','Ora'],
+ schedulerAddTime:['Add time','Adauga ora'],schedulerRemoveTime:['Remove','Elimina'],
+ schedulerPreview:['Next configured slot (preview)','Urmatorul interval configurat (previzualizare)'],
+ schedulerLastSkipped:['Last skipped slot','Ultimul interval omis'],schedulerLoading:['Loading calendar','Se incarca calendarul'],
+ schedulerSaved:['Calendar saved. No Retrieve started.','Calendar salvat. Nu s-a pornit Retrieve.'],
+ schedulerError:['Calendar unavailable or save failed. Retry.','Calendar indisponibil sau salvare esuata. Reincearca.'],
+ schedulerLegacyNote:['Existing schedule is not in calendar format. Saving replaces it.','Programarea existenta nu este in format calendar. Salvarea o inlocuieste.'],
+ schedulerUnexpectedEnabled:['Unexpected enabled state; save to disable','Stare activa neasteptata; salveaza pentru dezactivare'],
  rbCards:['Cards','Carduri'],rbPerPage:['/page','/pag'],rbHoursAgo:['{n}h ago','acum {n} ore'],rbDaysAgo:['{n}d ago','acum {n} zile'],
  rbTagline1:['Less scrolling.','Mai putin scroll.'],rbTagline2:['Better shortlists.','Alegeri mai bune.'],rbLoginIntro:['Scan the market quickly and keep only the jobs that matter.','Treci rapid prin piata, pastreaza doar joburile care conteaza.'],rbLoginPrivate:['Your personal workspace is available only after sign-in.','Spatiul tau personal e disponibil doar dupa autentificare.'],rbExampleCompany:['Helix Banking Group','Helix Banking Group'],rbExampleRole:['Senior IT Project Manager','Senior IT Project Manager'],rbExampleLocation:['Bucharest','Bucuresti'],rbExampleOnly:['Illustration · example data','Ilustratie · date exemplificative'],
  rbDataUpdated:['Data updated','Date actualizate'],rbUpdatedHours:['Updated {n}h ago','Actualizat acum {n}h'],rbSync:['Synchronization','Sincronizare'],rbSynced:['Synced','Sincronizat'],rbVersion:['Version','Versiune'],rbAdminSections:['Administration sections','Sectiuni administrare'],rbTechnicalDetails:['Technical details','Detalii tehnice'],
