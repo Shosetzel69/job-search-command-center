@@ -1,3 +1,4 @@
+import { SCHEDULER_ACTIVATION_ALLOWED } from './scheduler-calendar.js';
 import { randomUUID } from 'node:crypto';
 import { devProductRuntime } from './dev-installation.js';
 import { CANDIDATE_MANAGED_DATA_FILES } from '../../shared/runtime-data.mjs';
@@ -323,7 +324,11 @@ function fullRunArgs(dev = false) {
 export async function dispatchWorkflow(env, runtime, runTrigger = 'manual-ui', checkActive = true, executionMode = 'policy', retrieveRequest = null) {
   if (!['manual-ui','admin-ui','scheduled','system'].includes(runTrigger)) throw runtimeError('Invalid run trigger', 400);
   if (!['policy','manual-full'].includes(executionMode)) throw runtimeError('Invalid execution mode', 400);
-  const scoped = ['manual-ui','admin-ui'].includes(runTrigger);
+  if (runTrigger === 'scheduled' && (!SCHEDULER_ACTIVATION_ALLOWED || runtime?.appEnv !== 'dev' ||
+      env.APP_ENV !== 'dev' || executionMode !== 'policy' || checkActive !== true)) {
+    throw runtimeError('Scheduled Retrieve is not authorized', 403);
+  }
+  const scoped = ['manual-ui','admin-ui','scheduled'].includes(runTrigger);
   const requestSignature = String(retrieveRequest?.request_signature || '').trim().toLowerCase();
   const retrieveScope = retrieveRequest?.retrieve_scope;
   if (scoped && (!/^[0-9a-f]{64}$/.test(requestSignature) || !retrieveScope
