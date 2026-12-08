@@ -1,3 +1,4 @@
+import { SCHEDULER_TIMEZONE, encodeCalendar, schedulerCalendarView } from './scheduler-calendar.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { getPool, withTransaction } from './db/pool.js';
 import {collectDevSchemaInventory,collectDevRuntimeHealth} from './db/dev-schema-inventory.js';
@@ -1802,52 +1803,32 @@ export async function schedulerConfig(authContext, env = process.env, { db = get
        LEFT JOIN scheduler_state s ON s.singleton = true
       WHERE c.singleton = true`,
   );
-  return result.rows?.[0] || {
-    enabled:false,
-    schedule_expression:null,
-    timezone:'Europe/Bucharest',
-    last_triggered_at:null,
-    last_run_id:null,
-    state:{},
-  };
+  return schedulerCalendarView(result.rows?.[0] || {
+    enabled:false, schedule_expression:null, timezone:SCHEDULER_TIMEZONE,
+    last_triggered_at:null,last_run_id:null,state:{},
+  });
 }
 
 export async function saveSchedulerConfig(authContext, input, env = process.env, { db = getPool(env) } = {}) {
   requireAdmin(authContext);
+  if (String(env.APP_ENV || '').toLowerCase() !== 'dev') throw httpError('Scheduler configuration is DEV only',403);
   const source = jsonObject(input);
-  const enabled = source.enabled;
-  const expression = source.schedule_expression;
-  const timezone = source.timezone;
-
-  if (enabled != null && typeof enabled !== 'boolean') throw httpError('enabled must be boolean', 400);
-  if (expression != null && (typeof expression !== 'string' || expression.length > 200)) {
-    throw httpError('schedule_expression is invalid', 400);
-  }
-  if (timezone != null && (typeof timezone !== 'string' || timezone.length > 100)) {
-    throw httpError('timezone is invalid', 400);
-  }
-
-  const current = await schedulerConfig(authContext, env, { db });
-  const next = {
-    enabled:enabled == null ? Boolean(current.enabled) : enabled,
-    schedule_expression:Object.hasOwn(source, 'schedule_expression') ? (expression || null) : current.schedule_expression,
-    timezone:timezone == null ? (current.timezone || 'Europe/Bucharest') : timezone,
-  };
+  if (source.enabled !== false) throw httpError('Scheduler activation is not authorized',409);
+  if (source.timezone !== SCHEDULER_TIMEZONE || !Object.hasOwn(source,'calendar') ||
+      Object.hasOwn(source,'schedule_expression')) throw httpError('Invalid scheduler calendar configuration',400);
+  const expression = encodeCalendar(source.calendar);
   await withTransaction(async tx => {
     await tx.query('SELECT singleton FROM scheduler_config WHERE singleton=true FOR UPDATE');
     if (await devPurgeActive(env)) throw httpError('DEV DB Purge in progress',409);
     await tx.query(
-    `INSERT INTO scheduler_config(singleton, enabled, schedule_expression, timezone, updated_at)
-     VALUES (true, $1, $2, $3, now())
-     ON CONFLICT(singleton)
-     DO UPDATE SET enabled=EXCLUDED.enabled,
-                   schedule_expression=EXCLUDED.schedule_expression,
-                   timezone=EXCLUDED.timezone,
-                   updated_at=now()`,
-    [next.enabled, next.schedule_expression, next.timezone],
+      `INSERT INTO scheduler_config(singleton,enabled,schedule_expression,timezone,updated_at)
+       VALUES (true,false,$1,$2,now())
+       ON CONFLICT(singleton) DO UPDATE SET enabled=false,
+         schedule_expression=EXCLUDED.schedule_expression,timezone=EXCLUDED.timezone,updated_at=now()`,
+      [expression,SCHEDULER_TIMEZONE],
     );
-  }, {env,db});
-  return next;
+  },{env,db});
+  return schedulerConfig(authContext,env,{db});
 }
 
 export async function capacityStatus(authContext, env = process.env, { db = getPool(env) } = {}) {
