@@ -40,3 +40,9 @@ test('manual operational history does not masquerade as scheduled history',()=>{
  assert.equal(schedulerCalendarView(row).last_run_id,'scheduled');
  assert.equal(schedulerCalendarView({...row,state:{status:'completed'}}).last_run_id,null);
 });
+
+test('weekly DST gap can put the next or previous eligible slot beyond eight days',()=>{
+ const calendar={days:[7],times:['03:30']};
+ assert.equal(nextCalendarSlot(calendar,new Date('2026-03-22T02:00:00Z')),'2026-04-05T00:30:00.000Z');
+ assert.equal(latestCalendarSlot(calendar,new Date('2026-04-04T20:00:00Z')),'2026-03-22T01:30:00.000Z');
+});
