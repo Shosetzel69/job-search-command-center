@@ -40,7 +40,7 @@ export function nextCalendarSlot(value, now=new Date()) {
   const start=now.getTime();
   if (!Number.isFinite(start)) invalid();
   const first=(Math.floor(start/60000)+1)*60000;
-  for(let ms=first;ms<=first+8*86400000;ms+=60000) {
+  for(let ms=first;ms<=first+15*86400000;ms+=60000) {
     const p=localParts(ms);
     if(!days.includes(p.day)||!times.includes(p.time)) continue;
     const previous=localParts(ms-3600000);
@@ -56,7 +56,7 @@ export function latestCalendarSlot(value, now=new Date()) {
   const end=now.getTime();
   if (!Number.isFinite(end)) invalid();
   const first=Math.floor(end/60000)*60000;
-  for(let ms=first;ms>=first-8*86400000;ms-=60000) {
+  for(let ms=first;ms>=first-15*86400000;ms-=60000) {
     const p=localParts(ms);
     if(!days.includes(p.day)||!times.includes(p.time)) continue;
     const previous=localParts(ms-3600000);
