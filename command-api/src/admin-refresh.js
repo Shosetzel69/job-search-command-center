@@ -34,11 +34,13 @@ function metadata(state, coverage, aggregate, request = null) {
   };
 }
 
-export function decideAdminRefresh({ state, coverage, runtime, activeRun, aggregate, request, manual = false }) {
+export function decideAdminRefresh({ state, coverage, runtime, activeRun, aggregate, request, manual = false, scheduled = false }) {
   if (runtime?.appEnv === 'prod') {
     return { outcome:'BLOCKED_BY_POLICY', reason:'PROD_NOT_AUTHORIZED', ...metadata(state, coverage, aggregate, request) };
   }
-  const executionMode = manualSearchExecutionMode(runtime?.appEnv, runtime?.searchMode);
+  const executionMode = scheduled
+    ? (runtime?.appEnv === 'dev' && runtime?.searchMode === 'disabled' ? 'policy' : null)
+    : manualSearchExecutionMode(runtime?.appEnv, runtime?.searchMode);
   if (!executionMode) {
     return { outcome:'BLOCKED_BY_POLICY', reason:'RETRIEVE_NOT_ALLOWED', ...metadata(state, coverage, aggregate, request) };
   }
@@ -125,11 +127,11 @@ async function globalRefresh(env, {
     ...catalogOption,
   });
 
-  let decision = decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun:null, aggregate, request, manual });
+  let decision = decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun:null, aggregate, request, manual, scheduled:origin === 'scheduled' });
   if (decision.outcome !== 'STARTED_RUN') return decision;
 
   const activeRun = await getActive(env, runtime);
-  if (activeRun) return decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun, aggregate, request, manual });
+  if (activeRun) return decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun, aggregate, request, manual, scheduled:origin === 'scheduled' });
 
   // Re-read before signing the final request. A concurrent ADMIN edit must
   // change the source generation/signature or fail closed at Job admission.
@@ -146,11 +148,11 @@ async function globalRefresh(env, {
     postingMaxAgeHours:currentState.policy?.posting_max_age_hours,
     ...catalogOption,
   });
-  decision = decideAdminRefresh({ state:currentState, coverage:currentCoverage, runtime, activeRun:null, aggregate, request, manual });
+  decision = decideAdminRefresh({ state:currentState, coverage:currentCoverage, runtime, activeRun:null, aggregate, request, manual, scheduled:origin === 'scheduled' });
   if (decision.outcome !== 'STARTED_RUN') return decision;
 
   try {
-    const operation = await dispatch(env, runtime, origin, true, origin === 'scheduled' ? 'policy' : decision.execution_mode, request);
+    const operation = await dispatch(env, runtime, origin, true, decision.execution_mode, request);
     return {
       ...decision,
       run_id:String(operation?.run_id || '').trim() || null,
