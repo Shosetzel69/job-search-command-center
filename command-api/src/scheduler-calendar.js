@@ -1,4 +1,5 @@
-// #523: Calendar configuration only. No dispatch or provider dependency.
+// #523: Calendar configuration and activation boundary.
+export const SCHEDULER_ACTIVATION_ALLOWED = false;
 export const SCHEDULER_TIMEZONE = 'Europe/Bucharest';
 const PREFIX = 'calendar:v1:';
 const WEEKDAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -48,9 +49,39 @@ export function nextCalendarSlot(value, now=new Date()) {
   }
   return null;
 }
+// Latest eligible slot only: a downtime gap never expands into a catch-up queue.
+export function latestCalendarSlot(value, now=new Date()) {
+  if (!value) return null;
+  const {days,times}=normalizeCalendar(value);
+  const end=now.getTime();
+  if (!Number.isFinite(end)) invalid();
+  const first=Math.floor(end/60000)*60000;
+  for(let ms=first;ms>=first-8*86400000;ms-=60000) {
+    const p=localParts(ms);
+    if(!days.includes(p.day)||!times.includes(p.time)) continue;
+    const previous=localParts(ms-3600000);
+    if(previous.date===p.date&&previous.time===p.time) continue;
+    return new Date(ms).toISOString();
+  }
+  return null;
+}
+export function evaluateSchedulerTick(row, now=new Date(), activationAllowed=SCHEDULER_ACTIVATION_ALLOWED) {
+  if(row?.enabled!==true) return {outcome:'NO_OP',reason:'OFF'};
+  if(!activationAllowed) return {outcome:'NO_OP',reason:'ACTIVATION_BLOCKED'};
+  const calendar=decodeCalendar(row.schedule_expression);
+  if(!calendar||row.timezone!==SCHEDULER_TIMEZONE) return {outcome:'NO_OP',reason:'INVALID_CONFIG'};
+  const slot=latestCalendarSlot(calendar,now);
+  const updated=new Date(row.updated_at??NaN).getTime();
+  const claimed=new Date(row.state?.scheduler_control?.last_claimed_slot??NaN).getTime();
+  if(!Number.isFinite(updated)||!slot||Date.parse(slot)<updated||
+     (Number.isFinite(claimed)&&Date.parse(slot)<=claimed)) return {outcome:'NO_OP',reason:'NOT_DUE'};
+  return {outcome:'DUE',slot};
+}
 export function schedulerCalendarView(row, now=new Date()) {
   const calendar=decodeCalendar(row.schedule_expression);
   return {...row,calendar,activation_allowed:false,next_run_at:null,
     next_calendar_slot_at:row.timezone===SCHEDULER_TIMEZONE?nextCalendarSlot(calendar,now):null,
-    last_skipped_at:row.state?.last_skipped_at??null};
+    last_triggered_at:row.state?.scheduler_control?.last_started_at??null,
+    last_run_id:row.state?.scheduler_control?.last_run_id??null,
+    last_skipped_at:row.state?.scheduler_control?.last_skipped_at??null};
 }
