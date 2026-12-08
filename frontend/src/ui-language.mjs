@@ -10,10 +10,18 @@ export const messages=Object.freeze({
  rbBackInFeed:['Back in feed','Readus in Flux'],
  rbIApplied:['I applied','Am aplicat'],rbHide:['Hide','Ascunde'],rbRestore:['Show again','Arata din nou'],rbSelected:['selected','selectate'],rbSelect:['Select','Selecteaza'],rbDayShort:['d','z'],rbBatchResult:['Processed','Procesate'],rbConfirmBatch:['Confirm selected jobs','Confirma joburile selectate'],rbConfirmAppliedBatch:['I confirm I have already applied to these jobs.','Confirm ca am aplicat deja la aceste joburi.'],rbConfirm:['Confirm','Confirma'],
  rbInterview:['Interview','Interviu'],rbOffer:['Offer','Oferta'],rbDecision:['Decision','Decizie'],rbRejected:['Rejected','Respins'],rbWithdrawn:['Withdrawn','Retras'],rbAccepted:['Accepted','Acceptat'],rbActive:['Active','Active'],rbClosed:['Closed','Inchise'],rbNextStep:['Next step','Urmatorul pas'],rbNotes:['Notes','Note'],rbChangeStage:['Change stage','Schimba etapa'],rbStatusesUnavailable:['Application stages unavailable','Etapele aplicarii sunt indisponibile'],rbUpdateFailed:['Update failed. Please retry.','Actualizarea a esuat. Reincearca.'],
+ rbNewCount:['{n} / {total} new','{n} / {total} noi'],
+ rbFullDetails:['Full details','Detalii extinse'],rbAdministrator:['Administrator','Administrator'],
+ rbRoleTitleUnconfirmed:['Role classification is not confirmed by the title','Clasificarea rolului nu este confirmata de titlu'],
+ rbEligibilityUnconfirmed:['Eligibility unconfirmed','Eligibilitate neconfirmata'],
+ rbWorldwide:['Worldwide','Global'],rbCountryScope:['Country-specific','La nivel de tara'],rbOtherValue:['Other','Altul'],rbBuildDate:['Source date (UTC)','Data sursei (UTC)'],zOffline:['Offline','Offline'],zRetry:['Retry','Reincearca'],zSyncShort:['Pending sync','Sincronizare in asteptare'],
+ rbSeniorJunior:['Junior','Junior'],rbSeniorMid:['Mid-level','Nivel mediu'],rbSeniorSenior:['Senior','Senior'],
+ rbSeniorLead:['Lead','Coordonator'],rbSeniorExecutive:['Executive','Conducere executiva'],rbSeniorEntry:['Entry-level','Nivel incepator'],
+ rbSeniorDirector:['Director','Director'],rbSeniorManager:['Manager','Manager'],rbSeniorIntern:['Intern','Stagiar'],
  zWhy:['Why {n}%','De ce {n}%'],zDoneTitle:['You have seen everything.','Ai trecut prin tot.'],zDoneBody:['New jobs appear here after the next refresh.','Joburile noi apar aici dupa urmatoarea actualizare.'],zSummary:['Session summary','Rezumatul sesiunii'],zSavedCount:['saved','salvate'],zHiddenCount:['hidden','ascunse'],zSeenCount:['seen','vazute'],zOpenShortlist:['Open shortlist','Deschide lista scurta'],zReviewSeen:['Review seen jobs','Revezi joburile vazute'],
  zStorageError:['Local changes could not be saved. Retry before continuing.','Modificarile locale nu au fost salvate. Reincearca inainte de a continua.'],
  zRoleUnknown:['Role classification uncertain','Clasificare rol incerta'],zRoleExcluded:['Role outside selection','Rol in afara selectiei'],zGeoExcluded:['Geography outside selection','Geografie in afara selectiei'],zGeoUnknown:['Geography uncertain','Geografie incerta'],zAuthExcluded:['Authorization incompatible','Autorizare incompatibila'],zAuthUnknown:['Authorization uncertain','Autorizare incerta'],zHardExcluded:['Exclusion rule matched','Regula de excludere aplicata'],zRuleInvalid:['Invalid exclusion rule','Regula de excludere invalida'],zRuleUnknown:['Exclusion evidence uncertain','Dovezi de excludere incerte'],zRepostExcluded:['Repost excluded','Repostare exclusa'],
- zPrevious:['Previous card','Cardul anterior'],zNext:['Next card','Cardul urmator'],zStart:['Start of list','Inceputul listei'],zEnd:['End of list','Sfarsitul listei'],zSave:['Save','Salveaza'],zHide:['Hide','Nu mai arata'],zInfo:['Info','Informatii'],zHidden:['Hidden','Ascuns'],zSaved:['Saved','Salvat'],zSeen:['Seen','Vazut'],zSeenOnly:['Seen jobs','Joburi vazute'],zRestored:['Restored','Restaurat'],zRestore:['Restore','Restaureaza'],zUnsave:['Unsave','Elimina salvarea'],zSync:['Pending sync','Sincronizare in asteptare'],zSyncError:['Sync pending: retrying','Sincronizare in asteptare: reincercare'],zLoading:['Loading next card','Se incarca urmatorul card'],zNetwork:['Connection unavailable or queue updating','Conexiune indisponibila sau coada in actualizare'],zSenior:['Seniority','Senioritate'],zInstructions:['Swipe left: next · right: previous','Stanga: urmatorul · dreapta: precedentul'],
+ zPrevious:['Previous card','Cardul anterior'],zNext:['Next card','Cardul urmator'],zStart:['Start of list','Inceputul listei'],zEnd:['End of list','Sfarsitul listei'],zSave:['Save','Salveaza'],zHide:['Don’t show again','Nu-l mai arata'],zInfo:['Quick info','Mini informatii'],zHidden:['Hidden','Ascuns'],zSaved:['Saved','Salvat'],zSeen:['Seen','Vazut'],zSeenOnly:['Seen jobs','Joburi vazute'],zRestored:['Restored','Restaurat'],zRestore:['Restore','Restaureaza'],zUnsave:['Unsave','Elimina salvarea'],zSync:['Pending sync','Sincronizare in asteptare'],zSyncError:['Sync pending: retrying','Sincronizare in asteptare: reincercare'],zLoading:['Loading next card','Se incarca urmatorul card'],zNetwork:['Connection unavailable or queue updating','Conexiune indisponibila sau coada in actualizare'],zSenior:['Seniority','Senioritate'],zInstructions:['Swipe left: next · right: previous','Stanga: urmatorul · dreapta: precedentul'],
  scopeDisplayLabel:['Display','Afisare'],
  scopeProfileLabel:['Profile','Profil'],
  scopeRetrieveLabel:['Collection','Colectare'],
@@ -546,3 +554,37 @@ export function triageProgress(keys,seen){const all=new Set([...keys,...seen]);c
 
 const roleFamilyLabels=Object.freeze({PROJECT_DELIVERY_MANAGEMENT:['Project & Delivery Management','Management de proiect si livrare'],SERVICE_OPERATIONS_MANAGEMENT:['Service & Operations Management','Management servicii si operatiuni'],PRODUCT_AGILE:['Product & Agile','Produs si Agile'],BUSINESS_ANALYSIS_TRANSFORMATION:['Business Analysis & Transformation','Analiza de afaceri si transformare'],CUSTOMER_PROFESSIONAL_SERVICES:['Customer & Professional Services','Clienti si servicii profesionale'],TECHNICAL_LEADERSHIP_ARCHITECTURE:['Technical Leadership & Architecture','Conducere tehnica si arhitectura'],UNKNOWN:['Unknown','Necunoscut']});
 export function roleFamilyLabel(code,language){return roleFamilyLabels[code]?.[normalizeLanguage(language)==='ro'?1:0]||code||'—';}
+
+// RB09 D3: localize system-generated facts, not employer-authored source text.
+export const evaluationCriterionKeys=Object.freeze({compensation:'compensation',work_mode:'workMode',contract_type:'contract',industry:'industry',career:'career',company:'companyEnvironment'});
+export const evaluationReasonKeys=Object.freeze({MISSING_DATA:'missingData',NO_MATCH:'noMatch',MATCH:'preferenceConfirmed',DISABLED:'criterionDisabled'});
+const eligibilityReasonKeys=Object.freeze({ROLE_FAMILY_UNKNOWN:'zRoleUnknown',ROLE_FAMILY_EXCLUDED:'zRoleExcluded',ROLE_SUBFAMILY_UNKNOWN:'zRoleUnknown',ROLE_SUBFAMILY_EXCLUDED:'zRoleExcluded',ROLE_EXCLUDED:'zRoleExcluded',ROLE_TITLE_UNCONFIRMED:'rbRoleTitleUnconfirmed',GEOGRAPHY_EXCLUDED:'zGeoExcluded',REMOTE_SCOPE_EXCLUDED:'zGeoExcluded',OUTSIDE_TARGET_GEOGRAPHY:'zGeoExcluded',GEOGRAPHY_UNKNOWN:'zGeoUnknown',GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN:'zGeoUnknown',REMOTE_AUTHORIZATION_INCOMPATIBLE:'zAuthExcluded',REMOTE_AUTHORIZATION_SCOPE_UNKNOWN:'zAuthUnknown',REMOTE_AUTHORIZATION_UNKNOWN:'zAuthUnknown',HARD_EXCLUSION_MATCH:'zHardExcluded',HARD_EXCLUSION_RULE_INVALID:'zRuleInvalid',HARD_EXCLUSION_EVIDENCE_UNKNOWN:'zRuleUnknown',REPOST_EXCLUDED:'zRepostExcluded'});
+export function eligibilityReasonLabel(value,t){return t(eligibilityReasonKeys[String(value||'').toUpperCase()]||'unknown');}
+export function displayJobFact(value,t,domain='generic'){
+ const raw=String(value??'').trim(),key=raw.toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');
+ if(!raw||['unknown','nespecificat','nespecificata','not specified','necunoscut','null','undefined'].includes(key))return t('unknown');
+ if(['n/a','not applicable','nu se aplica'].includes(key))return t('na');
+ if(domain==='contract')return t(contractLabelKey(raw)||'unknown');
+ if(domain==='remoteScope'){
+  if(['worldwide','global','global remote','anywhere','work from anywhere','anywhere in the world'].includes(key))return t('rbWorldwide');
+  if(['eu','europe','european union','eu only','europe only','within europe','across europe'].includes(key))return 'EU';
+  if(key==='emea')return 'EMEA';
+  if(['country','country only','national','specific country'].includes(key))return t('rbCountryScope');
+  return t('rbOtherValue')+': '+raw;
+ }
+ if(domain==='seniority'){
+  const levels={junior:'rbSeniorJunior',mid:'rbSeniorMid','mid level':'rbSeniorMid',middle:'rbSeniorMid',senior:'rbSeniorSenior',lead:'rbSeniorLead',executive:'rbSeniorExecutive',entry:'rbSeniorEntry','entry level':'rbSeniorEntry',director:'rbSeniorDirector',manager:'rbSeniorManager',intern:'rbSeniorIntern',internship:'rbSeniorIntern'};
+  return levels[key]?t(levels[key]):t('rbOtherValue')+': '+raw;
+ }
+ return /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(raw)?t('unknown'):raw;
+}
+export function displayEvaluationText(value,t){
+ const raw=String(value??'').trim();
+ if(raw==='Clasificarea rolului nu este confirmata de titlu')return t('rbRoleTitleUnconfirmed');
+ const eligibility=raw.match(/^Eligibilitate neconfirmata:\s*(.*)$/i);
+ if(eligibility)return t('rbEligibilityUnconfirmed')+': '+eligibilityReasonLabel(eligibility[1],t);
+ const criterion=raw.match(/^([a-z_]+):\s*(preferinta confirmata|date lipsa)$/i);
+ if(criterion)return t(evaluationCriterionKeys[criterion[1]]||'unknown')+': '+t(criterion[2].toLowerCase()==='preferinta confirmata'?'preferenceConfirmed':'missingData');
+ if(/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(raw))return eligibilityReasonLabel(raw,t);
+ return displayJobFact(raw,t);
+}

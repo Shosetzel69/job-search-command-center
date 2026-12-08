@@ -7,6 +7,7 @@ import { EVALUATION_VERSION, FIT_ALGORITHM_VERSION, evaluateSharedJob, materiali
 import { evaluateEligibility } from '../src/eligibility.js';
 import { classifyCanonicalJob } from '../../shared/job-classification.mjs';
 import {
+  collectionFreshness,
   decodeJobCursor,
   deterministicTenantEntityUuid,
   encodeJobCursor,
@@ -857,4 +858,16 @@ test('P4 W2 manual queue and archive are independent of FIT, eligibility and leg
  const archivedSpec=normalizeJobSearchQuery({result_view:'archived'});
  assert.equal(archivedSpec.include_archived,true);
  assert.throws(()=>normalizeJobSearchQuery({result_view:'unknown-view'}),/Invalid result view/);
+});
+
+test('RB09 D6 collection freshness uses completed and completed_with_errors only, and projects a date only',async()=>{
+ const completed=new Date('2026-12-05T21:42:00.000Z');
+ const db={query:async(sql)=>{
+  assert.match(sql,/SELECT max\(completed_at\) AS updated_at FROM search_runs/);
+  assert.match(sql,/status IN \('completed','completed_with_errors'\) AND completed_at IS NOT NULL/);
+  assert.doesNotMatch(sql,/'failed'|'running'|'cancelled'/);
+  return {rows:[{updated_at:completed,run_id:'not exposed',payload:{internal:true}}]};
+ }};
+ assert.deepEqual(await collectionFreshness({}, {db}),{schema_version:'1.0',updated_at:completed.toISOString()});
+ assert.deepEqual(await collectionFreshness({}, {db:{query:async()=>({rows:[{updated_at:null}]})}}),{schema_version:'1.0',updated_at:null});
 });

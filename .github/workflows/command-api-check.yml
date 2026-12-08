@@ -507,7 +507,7 @@ jobs:
 
   lot1-product-image-smoke:
     name: LOT1 product image build and isolated smoke
-    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile' || github.event.pull_request.head.ref == 'lot2/premigration-package-b' || github.event.pull_request.head.ref == 'lot1/jscc-rebranding-v1')
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'lot1/dev-portability' || github.event.pull_request.head.ref == 'lot1/659-optimized-nile' || github.event.pull_request.head.ref == 'lot2/premigration-package-b' || github.event.pull_request.head.ref == 'lot1/jscc-rebranding-v1' || github.event.pull_request.number == 755)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -555,7 +555,7 @@ jobs:
             context="$STANDALONE_OUT/product"
           fi
           docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-search:local -f "$context/Dockerfile" "$context"
-          docker build --build-arg GIT_SHA="$EXPECTED_SHA" -t lot1-service:local -f "$context/Dockerfile.service" "$context"
+          docker build --build-arg GIT_SHA="$EXPECTED_SHA" --build-arg SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$EXPECTED_SHA")" -t lot1-service:local -f "$context/Dockerfile.service" "$context"
           for image in lot1-search:local lot1-service:local; do
             test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$EXPECTED_SHA"
             docker image inspect --format 'IMAGE={{.Id}} BYTES={{.Size}}' "$image"
@@ -607,3 +607,45 @@ jobs:
           console.log(\"SERVICE_IMAGE_SMOKE=PASS\");
           "
           '
+
+  # Permanent component regression: every relevant PR/main push, not branch names.
+  rb09-browser-regression:
+    name: RB09 real Chromium regression
+    if: github.event_name != 'workflow_dispatch' || !inputs.nile_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Build RB09 fixture with pinned local fonts and source date
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          npm install --ignore-scripts --no-audit --no-fund --no-save --package-lock=false @fontsource/inter@5.2.5 @fontsource/space-grotesk@5.2.5
+          node test/rb09-build-fixture.mjs "$RUNNER_TEMP/rb09-fixture"
+          node test/rb09-build-fixture.mjs "$RUNNER_TEMP/rb09-rebuild"
+          diff -qr "$RUNNER_TEMP/rb09-fixture" "$RUNNER_TEMP/rb09-rebuild"
+          echo RB09_REPRODUCIBLE_FIXTURE=PASS
+      - name: Prepare disposable browser runner
+        shell: bash
+        run: |
+          docker build -t rb09-browser:local - <<'DOCKER'
+          FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
+          RUN python3 -m pip install --no-cache-dir --disable-pip-version-check playwright==1.55.0
+          DOCKER
+      - name: Real Chromium component, seed and offline regressions (no network)
+        shell: bash
+        run: |
+          docker run --rm --network none --entrypoint python3 \
+            -v "$RUNNER_TEMP/rb09-fixture:/fixture:ro" \
+            -v "$PWD/frontend/test/rb09-browser.py:/rb09-browser.py:ro" \
+            rb09-browser:local /rb09-browser.py
