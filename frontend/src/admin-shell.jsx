@@ -132,6 +132,68 @@ function DevPurgePanel({token,running,notify,onPurged}) {
   </Panel>;
 }
 
+function SchedulerCalendar({token}) {
+  const t=useText();
+  const {language}=React.useContext(LanguageContext);
+  const [snapshot,setSnapshot]=useState(null);
+  const [days,setDays]=useState([]);
+  const [times,setTimes]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(false);
+  const [saved,setSaved]=useState(false);
+  const apply=s=>{setSnapshot(s);setDays(s.calendar?.days||[]);setTimes(s.calendar?.times||[]);};
+  useEffect(()=>{
+    let active=true;
+    setSnapshot(null);setError(false);setSaved(false);
+    api('/admin/scheduler',token).then(p=>{if(active)apply(p.scheduler);})
+      .catch(()=>{if(active)setError(true);});
+    return()=>{active=false;};
+  },[token]);
+  const valid=days.length>0&&times.length>0&&times.length<=24&&new Set(times).size===times.length&&times.every(x=>/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x));
+  const guard=useRef(false);
+  const save=async()=>{
+    if(!valid||!snapshot||guard.current)return;
+    guard.current=true;setBusy(true);setError(false);setSaved(false);
+    try {
+      const result=await api('/admin/scheduler',token,{method:'PUT',body:JSON.stringify({enabled:false,timezone:'Europe/Bucharest',calendar:{days,times}})});
+      apply(result.scheduler);setSaved(true);
+    } catch {setError(true);}
+    finally{guard.current=false;setBusy(false);}
+  };
+  const dayLabel=i=>new Intl.DateTimeFormat(language==='ro'?'ro-RO':'en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i)));
+  const edit=fn=>{setSaved(false);fn();};
+  const control='min-h-11 rounded-xl border border-slate-200 px-3 text-sm disabled:opacity-50';
+  return <Panel title={t('adminAutomation')} note={t('schedulerDisabledNote')}>
+    <div className="space-y-3 text-sm text-slate-600">
+      <div>{t('adminStatus')}: <strong>{snapshot?.enabled===true?t('schedulerUnexpectedEnabled'):'OFF'}</strong></div>
+      <div>Europe/Bucharest</div>
+      {snapshot&&<>
+        {snapshot.schedule_expression&&!snapshot.calendar&&<p role="alert">{t('schedulerLegacyNote')}</p>}
+        <fieldset disabled={busy} className="space-y-2"><legend>{t('schedulerDays')}</legend>
+          <div className="flex flex-wrap gap-2">{Array.from({length:7},(_,i)=><label key={i} className="flex min-h-11 items-center gap-1 rounded-lg border px-2">
+            <input type="checkbox" checked={days.includes(i+1)} onChange={()=>edit(()=>setDays(old=>old.includes(i+1)?old.filter(d=>d!==i+1):[...old,i+1]))}/>{dayLabel(i)}
+          </label>)}</div>
+        </fieldset>
+        <fieldset disabled={busy} className="space-y-2"><legend>{t('schedulerTimes')}</legend>
+          {times.map((time,i)=><div className="flex items-center gap-2" key={i}>
+            <input type="time" aria-label={t('schedulerTime')+' '+(i+1)} className={control} value={time} onChange={e=>edit(()=>setTimes(old=>old.map((v,j)=>j===i?e.target.value:v)))}/>
+            <button type="button" className={control} onClick={()=>edit(()=>setTimes(old=>old.filter((_,j)=>j!==i)))}>{t('schedulerRemoveTime')}</button>
+          </div>)}
+          <button type="button" disabled={busy||times.length>=24} className={control} onClick={()=>edit(()=>setTimes(old=>[...old,'']))}>{t('schedulerAddTime')}</button>
+        </fieldset>
+        <div>{t('schedulerPreview')}: {formatTime(snapshot.next_calendar_slot_at)}</div>
+        <div>{t('adminNextRun')}: —</div>
+        <div>{t('adminLastRun')}: {formatTime(snapshot.last_triggered_at)}</div>
+        <div>{t('schedulerLastSkipped')}: {formatTime(snapshot.last_skipped_at)}</div>
+        <button type="button" disabled={busy||!valid} onClick={save} className="min-h-11 rounded-xl bg-blue-600 px-4 font-semibold text-white disabled:opacity-50">{t(busy?'saving':'save')}</button>
+      </>}
+      {!snapshot&&!error&&<p role="status">{t('schedulerLoading')}</p>}
+      {error&&<p role="alert">{t('schedulerError')}</p>}
+      {saved&&<p role="status">{t('schedulerSaved')}</p>}
+    </div>
+  </Panel>;
+}
+
 function UpdateData({ runStatus, running, onRun, environment, token, notify, onPurged }) {
   const t=useText();
   return <div className="grid gap-5 lg:grid-cols-2">
@@ -143,13 +205,13 @@ function UpdateData({ runStatus, running, onRun, environment, token, notify, onP
         <button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button>
       </div>
     </Panel>
-    <Panel title={t('adminAutomation')} note={t('adminSchedulerNote')}>
+    {String(environment||'').toLowerCase()==='dev' ? <SchedulerCalendar token={token}/> : <Panel title={t('adminAutomation')} note={t('adminSchedulerNote')}>
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-400">{t('adminAutomation')}</div><div className="mt-1 font-bold text-slate-800">OFF</div></div>
         <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-400">{t('adminNextRun')}</div><div className="mt-1 font-bold text-slate-800">—</div></div>
       </div>
       <p className="mt-3 text-xs text-slate-500">{t('adminChangesNote')}</p>
-    </Panel>
+    </Panel>}
     {String(environment||'').toLowerCase()==='dev'&&<DevPurgePanel token={token} running={running} notify={notify} onPurged={onPurged}/>}
   </div>;
 }
