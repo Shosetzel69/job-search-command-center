@@ -29,14 +29,26 @@ export function fitCardDescription(card){
   },0)+Math.max(0,blocks.length-1)*gap;
   return {available:card.clientHeight-(parseFloat(css.paddingTop)||0)-(parseFloat(css.paddingBottom)||0)-required,gap};
  };
+ // C5 includes the description. Compact required blocks before giving up its
+ // two-line budget at AC3 (never invent text for a short/empty JD).
  card.dataset.density='normal';
  let budget=measure();
- if(budget.available<0){card.dataset.density='compact';budget=measure();}
  // Read line-height while the paragraph is hidden: computed line-height remains available.
  const lineHeight=parseFloat(win.getComputedStyle(description).lineHeight);
+ const targetLines=win.innerWidth>=390&&win.innerWidth<768&&win.innerHeight>=844&&description.textContent.trim()?2:0;
+ if(budget.available<0||wholeDescriptionLines(budget.available-budget.gap,lineHeight)<targetLines){
+  card.dataset.density='compact';budget=measure();
+ }
  const max=win.innerWidth<768&&win.innerHeight<=740?2:4;
  const lines=description.textContent.trim()?wholeDescriptionLines(budget.available-budget.gap,lineHeight,max):0;
  if(description.dataset.lines!==String(lines))description.dataset.lines=String(lines);
  if(description.style.getPropertyValue('--rb-description-lines')!==String(lines))description.style.setProperty('--rb-description-lines',String(lines));
  return {lines,requiredFits:budget.available>=0};
 }
+
+ // Deterministic UTC source date; missing provenance is displayed as unknown.
+ export function sourceDateFromEpoch(value){
+  if(typeof value!=='string'||!/^\d{1,12}$/.test(value))return null;
+  const seconds=Number(value),date=new Date(seconds*1000);
+  return Number.isSafeInteger(seconds)&&Number.isFinite(date.getTime())&&date.getUTCFullYear()>=1970&&date.getUTCFullYear()<=9999?date.toISOString().slice(0,10):null;
+ }

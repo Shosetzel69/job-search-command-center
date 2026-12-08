@@ -508,3 +508,17 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
  }
  .jscc-version-b .zapping-deck>.z-network button,.jscc-version-b .zapping-deck>.z-snackbar button{flex:none}
 }
+
+/* RB09 V3: network state is part of the existing progress header, not a row
+   competing with C5. A real retry is an ordinary accessible target. */
+.z-connectivity{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+.z-connectivity>span{font-size:12px;line-height:1.2;text-align:right;overflow-wrap:anywhere}
+.z-connectivity>span[data-state=offline],.z-connectivity>span[data-state=pending],.z-connectivity>span[data-state=error]{color:#FCD34D}
+.jscc-version-b .zapping-top .z-retry{min-width:44px;min-height:44px;padding:4px 8px;font-size:12px;flex:none}
+@media(max-width:767px){
+ .jscc-version-b .zapping-top{justify-content:space-between}
+ .jscc-version-b .zapping-top>span{flex:none}
+ .jscc-version-b .zapping-deck>.z-snackbar{min-height:44px;padding:0 6px}
+ .jscc-version-b .z-card[data-density=compact] .z-card-head .rb-fit-ring{width:50px;height:50px}
+ .jscc-version-b .z-card[data-density=compact] .z-company-block{gap:8px}
+}

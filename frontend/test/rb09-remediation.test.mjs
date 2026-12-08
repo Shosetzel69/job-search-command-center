@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translate,displayJobFact,displayEvaluationText} from '../src/ui-language.mjs';
 import {quickInfo} from '../src/zapping-model.mjs';
-import {mobileNavState,formatBuildDate,wholeDescriptionLines} from '../src/rb09-ui-model.mjs';
+import {mobileNavState,formatBuildDate,wholeDescriptionLines,sourceDateFromEpoch} from '../src/rb09-ui-model.mjs';
 import {buildJobsPath,archivedBadgePath,exactArchivedBadge} from '../src/job-page-model.mjs';
 const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
 const deck=readFileSync(new URL('../src/zapping.jsx',import.meta.url),'utf8');
@@ -84,4 +84,16 @@ test('N1 whole-line budget prioritizes facts and never allocates a fractional li
  for(const [available,expected] of [[-1,0],[0,0],[19.6,0],[20.6,1],[59,2],[60,3],[150,4]])assert.equal(wholeDescriptionLines(available,19.6),expected);
  assert.equal(wholeDescriptionLines(150,19.6,2),2);
  assert.equal(wholeDescriptionLines(100,0),0);
+});
+
+test('N7 source date is deterministic, missing provenance is unknown and invalid input rejected',()=>{
+ assert.equal(sourceDateFromEpoch('1796688000'),'2026-12-08');
+ for(const value of [undefined,null,'','invalid','-1','1.5','999999999999'])assert.equal(sourceDateFromEpoch(value),null);
+ assert.equal(sourceDateFromEpoch('0'),'1970-01-01');
+});
+test('N8 seed barrier uses committed render state for both prefetch and refill, not the synchronous ref',()=>{
+ assert.match(deck,/setEnd\(!seedCursor&&!seedPending\);setSeedCommitted\(true\)/);
+ assert.match(deck,/if\(!seedCommitted\|\|fetching.current\|\|end\)return/);
+ assert.match(deck,/if\(seedReady&&seedCommitted&&!end/);
+ assert.doesNotMatch(deck,/seedReady&&seeded.current&&!end/);
 });

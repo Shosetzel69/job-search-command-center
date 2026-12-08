@@ -14,7 +14,7 @@ export const messages=Object.freeze({
  rbFullDetails:['Full details','Detalii extinse'],rbAdministrator:['Administrator','Administrator'],
  rbRoleTitleUnconfirmed:['Role classification is not confirmed by the title','Clasificarea rolului nu este confirmata de titlu'],
  rbEligibilityUnconfirmed:['Eligibility unconfirmed','Eligibilitate neconfirmata'],
- rbWorldwide:['Worldwide','Global'],rbCountryScope:['Country-specific','La nivel de tara'],rbOtherValue:['Other','Altul'],rbBuildDate:['Build date (UTC)','Data buildului (UTC)'],
+ rbWorldwide:['Worldwide','Global'],rbCountryScope:['Country-specific','La nivel de tara'],rbOtherValue:['Other','Altul'],rbBuildDate:['Source date (UTC)','Data sursei (UTC)'],zOffline:['Offline','Offline'],zRetry:['Retry','Reincearca'],zSyncShort:['Pending sync','Sincronizare in asteptare'],
  rbSeniorJunior:['Junior','Junior'],rbSeniorMid:['Mid-level','Nivel mediu'],rbSeniorSenior:['Senior','Senior'],
  rbSeniorLead:['Lead','Coordonator'],rbSeniorExecutive:['Executive','Conducere executiva'],rbSeniorEntry:['Entry-level','Nivel incepator'],
  rbSeniorDirector:['Director','Director'],rbSeniorManager:['Manager','Manager'],rbSeniorIntern:['Intern','Stagiar'],
