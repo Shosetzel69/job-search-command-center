@@ -27,7 +27,7 @@ test('disabled configuration has preview but no actual next execution',()=>{
 
 test('OFF, activation hold, not due, and latest missed slot are deterministic',()=>{
  const row={enabled:true,timezone:'Europe/Bucharest',schedule_expression:encodeCalendar({days:[1,2],times:['08:00','18:00']}),updated_at:'2026-12-06T00:00:00Z',state:{}};
- const now=new Date('2026-12-08T17:00:00Z');
+ const now=new Date('2026-12-08T16:05:00Z');
  assert.equal(evaluateSchedulerTick({...row,enabled:false},now,true).reason,'OFF');
  assert.equal(evaluateSchedulerTick(row,now).reason,'ACTIVATION_BLOCKED');
  assert.deepEqual(evaluateSchedulerTick(row,now,true),{outcome:'DUE',slot:'2026-12-08T16:00:00.000Z'});
@@ -45,4 +45,17 @@ test('weekly DST gap can put the next or previous eligible slot beyond eight day
  const calendar={days:[7],times:['03:30']};
  assert.equal(nextCalendarSlot(calendar,new Date('2026-03-22T02:00:00Z')),'2026-04-05T00:30:00.000Z');
  assert.equal(latestCalendarSlot(calendar,new Date('2026-04-04T20:00:00Z')),'2026-03-22T01:30:00.000Z');
+});
+
+
+test('F03: grace boundary is inclusive; old slots are skipped and never re-claimed',()=>{
+ const slot='2026-12-07T06:00:00.000Z';
+ const row={enabled:true,timezone:'Europe/Bucharest',schedule_expression:encodeCalendar({days:[1],times:['08:00']}),updated_at:'2026-12-06T00:00:00Z',state:{}};
+ assert.deepEqual(evaluateSchedulerTick(row,new Date('2026-12-07T06:05:00.000Z'),true),{outcome:'DUE',slot});
+ for(const now of ['2026-12-07T06:05:00.001Z','2026-12-13T20:00:00Z']) {
+   const time=new Date(now);
+   assert.deepEqual(evaluateSchedulerTick(row,time,true),{outcome:'SKIPPED_STALE',reason:'GRACE_EXPIRED',slot});
+   assert.equal(evaluateSchedulerTick({...row,state:{scheduler_control:{last_claimed_slot:slot}}},time,true).reason,'NOT_DUE');
+ }
+ assert.equal(evaluateSchedulerTick(row,new Date('2026-12-14T06:00:00Z'),true).outcome,'DUE');
 });
