@@ -426,6 +426,9 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
  .jscc-version-b .rb-page-heading{flex-direction:row;align-items:center;justify-content:space-between}
  .jscc-version-b .rb-page-heading .b-page-header{flex:1;min-width:0}
  .jscc-version-b .rb-page-heading .b-kpi-grid{flex:0 1 54%}
+ .jscc-version-b .rb-page-heading:has(>.b-kpi-grid){flex-direction:column;align-items:stretch}
+ .jscc-version-b .rb-page-heading:has(>.b-kpi-grid)>.b-page-header{flex:none;width:100%}
+ .jscc-version-b .rb-page-heading>.b-kpi-grid{flex:none;width:54%;align-self:center}
  .jscc-version-b .zapping-grid{height:clamp(420px,var(--rb-grid-available,calc(100dvh - 285px)),650px);align-items:stretch}
  .jscc-version-b .zapping-grid>.z-queue,.jscc-version-b .zapping-grid>.z-facts{min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain}
  .jscc-version-b .zapping-center{height:100%;min-height:0;justify-content:flex-start}
@@ -525,3 +528,6 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
 
 /* Preserve the desktop title hierarchy while recovering the description budget. */
 @media(min-width:1200px){.jscc-version-b .z-card[data-density=compact] h2{font-size:30px;line-height:1.15}}
+
+/* #758: keep the Feed counters centered and readable on narrow screens. */
+@media(max-width:767px){.jscc-version-b .rb-page-heading>.b-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-self:center;width:100%}}
