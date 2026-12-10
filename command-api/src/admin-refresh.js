@@ -108,6 +108,7 @@ async function globalRefresh(env, {
     readCatalog = loadSourceCatalogForRefresh,
     buildIdentity = BUILD_IDENTITY,
     intent = 'coverage',
+    onDispatchStart = () => {},
   } = {}, origin) {
   const runtime = assertEnvironmentConfig(env, buildIdentity);
   // Manual intent is enabled only in DEV; scope and policy remain server-owned.
@@ -152,6 +153,7 @@ async function globalRefresh(env, {
   if (decision.outcome !== 'STARTED_RUN') return decision;
 
   try {
+    if(origin==='scheduled') onDispatchStart();
     const operation = await dispatch(env, runtime, origin, true, decision.execution_mode, request);
     return {
       ...decision,
