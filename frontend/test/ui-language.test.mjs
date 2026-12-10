@@ -71,3 +71,14 @@ test('scheduler R01 F02 weekday labels are ordered and Romanian labels are ASCII
  assert.deepEqual(keys.map(key=>translate('en',key)),['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
  assert.deepEqual(keys.map(key=>translate('ro',key)),['Lun','Mar','Mie','Joi','Vin','Sam','Dum']);
 });
+
+
+test('REC-04: recurring mode controls have localized EN/RO labels',()=>{
+ const pairs={schedulerMode:['Schedule mode','Mod programare'],schedulerFixed:['Fixed times','Ore fixe'],schedulerInterval:['Recurring interval','Interval recurent'],schedulerRunEvery:['Run every','Executa la fiecare'],schedulerStartTime:['Start time','Ora de inceput'],schedulerEndTime:['End time','Ora de sfarsit']};
+ for(const [key,[en,ro]] of Object.entries(pairs)){
+   assert.equal(translate('en',key),en);
+   assert.equal(translate('ro',key),ro);
+ }
+ assert.match(translate('en','schedulerIntervalHint'),/00:00–23:59/);
+ assert.match(translate('ro','schedulerIntervalHint'),/00:00–23:59/);
+});
