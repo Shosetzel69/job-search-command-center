@@ -22,7 +22,7 @@ test('one committed slot invokes shared refresh once; repeat does not dispatch',
 });
 test('unknown dispatch is recorded without retry',async()=>{
  let finished;
- const result=await executeSchedulerTick({claim:async()=>({outcome:'DUE',slot:'slot'}),refresh:async()=>{throw Error('ambiguous dispatch');},finish:async(_,r)=>{finished=r;}});
+ const result=await executeSchedulerTick({claim:async()=>({outcome:'DUE',slot:'slot'}),refresh:async markDispatchStarted=>{markDispatchStarted();throw Error('ambiguous dispatch');},finish:async(_,r)=>{finished=r;}});
  assert.equal(result.outcome,'DISPATCH_UNKNOWN');
  assert.equal(finished.reason,'RECONCILIATION_REQUIRED');
 });
@@ -31,4 +31,22 @@ test('scheduled control remains disabled and PROD is rejected before database ac
  assert.equal((await runSchedulerTick({APP_ENV:'prod',JSCC_RUNTIME_BACKEND:'gcp'},{db:{query:bomb,connect:bomb}})).reason,'ENVIRONMENT_NOT_AUTHORIZED');
  assert.equal((await scheduledRefresh({APP_ENV:'dev',JSCC_RUNTIME_BACKEND:'gcp'},{aggregateScopes:bomb,dispatch:bomb})).reason,'SCHEDULER_NOT_AUTHORIZED');
  await assert.rejects(dispatchWorkflow({APP_ENV:'dev'},{appEnv:'dev'},'scheduled',true,'policy',null),{status:403});
+});
+
+
+test('F03: an atomically recorded stale skip never refreshes or finishes a second time',async()=>{
+ const decision={outcome:'SKIPPED_STALE',reason:'GRACE_EXPIRED',slot:'2026-12-07T06:00:00.000Z'};
+ const result=await executeSchedulerTick({claim:async()=>decision,refresh:async()=>{throw Error('must not dispatch');},finish:async()=>{throw Error('already recorded');}});
+ assert.deepEqual(result,decision);
+});
+test('F04: planning failure is distinct from uncertain dispatch and consumes the slot',async()=>{
+ let finished;
+ const result=await executeSchedulerTick({claim:async()=>({outcome:'DUE',slot:'slot'}),refresh:async()=>{throw Error('planning failed');},finish:async(_,r)=>{finished=r;}});
+ assert.equal(result.outcome,'FAILED_PRE_DISPATCH');
+ assert.equal(finished.reason,'REFRESH_PREPARATION_FAILED');
+});
+test('F05: OFF tick reads without row locks or maintenance network access',async()=>{
+ const db={query:async sql=>{assert.doesNotMatch(sql,/FOR UPDATE/i);return {rows:[{enabled:false}]};},connect:async()=>{throw Error('must not lock rows');}};
+ const result=await runSchedulerTick({APP_ENV:'dev',JSCC_RUNTIME_BACKEND:'gcp'},{db});
+ assert.deepEqual(result,{outcome:'NO_OP',reason:'OFF'});
 });
