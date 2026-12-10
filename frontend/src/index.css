@@ -531,3 +531,7 @@ html:has(.b-triage-table),body:has(.b-triage-table),#root:has(.b-triage-table){o
 
 /* #758: keep the Feed counters centered and readable on narrow screens. */
 @media(max-width:767px){.jscc-version-b .rb-page-heading>.b-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-self:center;width:100%}}
+
+/* #757: native controls retain keyboard and pointer access; only their visible faces change. */
+.jscc-version-b .rb-scheduler-calendar label>input:checked+span{background:var(--b-active);color:var(--b-accent);box-shadow:inset 0 0 0 1px var(--b-accent)}
+.jscc-version-b .rb-scheduler-calendar label>input:focus-visible+span{outline:2px solid var(--b-accent);outline-offset:2px}
