@@ -234,13 +234,14 @@ function SchedulerCalendar({token}) {
 function UpdateData({ runStatus, running, onRun, environment, token, notify, onPurged }) {
   const t=useText();
   const isDev=String(environment||'').toLowerCase()==='dev';
+  const runButton=<button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button>;
   return <div className={cx('grid gap-5 lg:grid-cols-2',isDev&&'items-start')}>
     <Panel title={t('adminManualRun')} note={t('adminManualRunNote')}>
       <div className={cx('text-sm text-slate-600',isDev?'space-y-2':'space-y-3')}>
         <div><span className="text-slate-400">{t('adminStatus')}:</span> {runStatus?.status ? t(runStatusKey(runStatus.status)) : '—'}</div>
         <div><span className="text-slate-400">{t('adminLastRun')}:</span> {formatTime(runStatus?.completed_at || runStatus?.started_at)}</div>
         <div><span className="text-slate-400">{t('adminSourcesProcessed')}:</span> {runStatus?.sources_processed ?? 0}</div>
-        <div className={isDev?'flex justify-end border-t border-slate-200 pt-2':'contents'}><button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button></div>
+        {isDev?<div className="flex justify-end border-t border-slate-200 pt-2">{runButton}</div>:runButton}
       </div>
     </Panel>
     {String(environment||'').toLowerCase()==='dev' ? <SchedulerCalendar token={token}/> : <Panel title={t('adminAutomation')} note={t('adminSchedulerNote')}>
