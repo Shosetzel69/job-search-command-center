@@ -4,6 +4,8 @@ export function readLanguage(storage){try{return normalizeLanguage(storage?.getI
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
  schedulerDisabledNote:['Calendar configuration only. Automatic execution remains disabled.','Doar configurarea calendarului. Executia automata ramane dezactivata.'],
+ save:['Save','Salveaza'],
+ schedulerMon:['Mon','Lun'],schedulerTue:['Tue','Mar'],schedulerWed:['Wed','Mie'],schedulerThu:['Thu','Joi'],schedulerFri:['Fri','Vin'],schedulerSat:['Sat','Sam'],schedulerSun:['Sun','Dum'],
  schedulerDays:['Execution days','Zile de executie'],schedulerTimes:['Execution times','Ore de executie'],schedulerTime:['Time','Ora'],
  schedulerAddTime:['Add time','Adauga ora'],schedulerRemoveTime:['Remove','Elimina'],
  schedulerPreview:['Next configured slot (preview)','Urmatorul interval configurat (previzualizare)'],
