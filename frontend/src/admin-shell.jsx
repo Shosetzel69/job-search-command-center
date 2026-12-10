@@ -179,20 +179,20 @@ function SchedulerCalendar({token}) {
   const dayLabel=i=>t(['schedulerMon','schedulerTue','schedulerWed','schedulerThu','schedulerFri','schedulerSat','schedulerSun'][i]);
   const edit=fn=>{setSaved(false);fn();};
   const control='min-h-11 rounded-xl border border-slate-200 px-3 text-sm disabled:opacity-50';
-  return <Panel className="min-w-0" title={<span className="flex flex-wrap items-center justify-between gap-2"><span>{t('adminAutomation')}</span><span className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600">{t('adminStatus')}: {snapshot?.enabled===true?t('schedulerUnexpectedEnabled'):'OFF'}</span></span>} note={<>{t('schedulerDisabledNote')}<span className="block">Europe/Bucharest</span></>}>
+  return <Panel className="rb-scheduler-calendar min-w-0" title={<span className="flex flex-wrap items-center justify-between gap-2"><span>{t('adminAutomation')}</span><span className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600">{t('adminStatus')}: {snapshot?.enabled===true?t('schedulerUnexpectedEnabled'):'OFF'}</span></span>} note={<>{t('schedulerDisabledNote')}<span className="block">Europe/Bucharest</span></>}>
     <div className="space-y-3 text-sm text-slate-600">
       {snapshot&&<>
         {snapshot.schedule_expression&&!snapshot.calendar&&<p role="alert">{t('schedulerLegacyNote')}</p>}
         <fieldset disabled={busy} className="min-w-0 space-y-1"><legend>{t('schedulerDays')}</legend>
-          <div className="flex flex-wrap gap-1">{Array.from({length:7},(_,i)=><label key={i} className="min-w-0 cursor-pointer">
-            <input className="peer sr-only" type="checkbox" checked={days.includes(i+1)} onChange={()=>edit(()=>setDays(old=>old.includes(i+1)?old.filter(d=>d!==i+1):[...old,i+1]))}/>
-            <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-semibold peer-checked:border-sky-400 peer-checked:bg-blue-50 peer-checked:text-sky-400 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-sky-400 peer-disabled:opacity-50">{dayLabel(i)}</span>
+          <div className="flex flex-wrap gap-1">{Array.from({length:7},(_,i)=><label key={i} className="relative min-w-0 cursor-pointer">
+            <input className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0" type="checkbox" checked={days.includes(i+1)} onChange={()=>edit(()=>setDays(old=>old.includes(i+1)?old.filter(d=>d!==i+1):[...old,i+1]))}/>
+            <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-200 px-3 text-xs font-semibold peer-checked:border-sky-400 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-sky-400 peer-disabled:opacity-50">{dayLabel(i)}</span>
           </label>)}</div>
         </fieldset>
         <fieldset disabled={busy} className="min-w-0 space-y-1">
           <legend>{t('schedulerMode')}</legend>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-50 p-1">
-            {[['fixed','schedulerFixed'],['interval','schedulerInterval']].map(([value,label])=><label key={value} className="min-w-0 cursor-pointer"><input className="peer sr-only" type="radio" name="scheduler-mode" checked={mode===value} onChange={()=>edit(()=>setMode(value))}/><span className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold peer-checked:bg-blue-50 peer-checked:text-sky-400 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-sky-400 peer-disabled:opacity-50">{t(label)}</span></label>)}
+            {[['fixed','schedulerFixed'],['interval','schedulerInterval']].map(([value,label])=><label key={value} className="relative min-w-0 cursor-pointer"><input className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0" type="radio" name="scheduler-mode" checked={mode===value} onChange={()=>edit(()=>setMode(value))}/><span className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-sky-400 peer-disabled:opacity-50">{t(label)}</span></label>)}
           </div>
         </fieldset>
         {mode==='fixed'?<fieldset disabled={busy} className="min-w-0 space-y-1"><legend>{t('schedulerTimes')}</legend>
@@ -240,7 +240,7 @@ function UpdateData({ runStatus, running, onRun, environment, token, notify, onP
         <div><span className="text-slate-400">{t('adminStatus')}:</span> {runStatus?.status ? t(runStatusKey(runStatus.status)) : '—'}</div>
         <div><span className="text-slate-400">{t('adminLastRun')}:</span> {formatTime(runStatus?.completed_at || runStatus?.started_at)}</div>
         <div><span className="text-slate-400">{t('adminSourcesProcessed')}:</span> {runStatus?.sources_processed ?? 0}</div>
-        <div className={isDev?'flex justify-end border-t border-slate-200 pt-2':undefined}><button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button></div>
+        <div className={isDev?'flex justify-end border-t border-slate-200 pt-2':'contents'}><button disabled={running} onClick={onRun} className="mt-2 h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">{t(running?'adminRunning':'adminRunNow')}</button></div>
       </div>
     </Panel>
     {String(environment||'').toLowerCase()==='dev' ? <SchedulerCalendar token={token}/> : <Panel title={t('adminAutomation')} note={t('adminSchedulerNote')}>
