@@ -1,5 +1,6 @@
 // #523: Calendar configuration and activation boundary.
 export const SCHEDULER_ACTIVATION_ALLOWED = false;
+export const SCHEDULER_GRACE_MS = 5 * 60 * 1000;
 export const SCHEDULER_TIMEZONE = 'Europe/Bucharest';
 const PREFIX = 'calendar:v1:';
 const WEEKDAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -75,6 +76,7 @@ export function evaluateSchedulerTick(row, now=new Date(), activationAllowed=SCH
   const claimed=new Date(row.state?.scheduler_control?.last_claimed_slot??NaN).getTime();
   if(!Number.isFinite(updated)||!slot||Date.parse(slot)<updated||
      (Number.isFinite(claimed)&&Date.parse(slot)<=claimed)) return {outcome:'NO_OP',reason:'NOT_DUE'};
+  if(now.getTime()-Date.parse(slot)>SCHEDULER_GRACE_MS) return {outcome:'SKIPPED_STALE',reason:'GRACE_EXPIRED',slot};
   return {outcome:'DUE',slot};
 }
 export function schedulerCalendarView(row, now=new Date()) {
