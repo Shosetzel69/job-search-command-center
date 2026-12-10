@@ -1856,7 +1856,7 @@ def persist_operational_run(
                 ON CONFLICT(singleton)
                 DO UPDATE SET last_triggered_at = EXCLUDED.last_triggered_at,
                               last_run_id = EXCLUDED.last_run_id,
-                              state = EXCLUDED.state,
+                              state = scheduler_state.state || EXCLUDED.state,
                               updated_at = now()
                 """,
                 (

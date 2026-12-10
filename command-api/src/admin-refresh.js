@@ -1,3 +1,4 @@
+import { SCHEDULER_ACTIVATION_ALLOWED } from './scheduler-calendar.js';
 import { BUILD_IDENTITY } from './build-identity.generated.js';
 import { assertEnvironmentConfig, manualSearchExecutionMode } from './environment-config.js';
 import { activeWorkflowRun, dispatchWorkflow } from './runtime-backend.js';
@@ -33,11 +34,13 @@ function metadata(state, coverage, aggregate, request = null) {
   };
 }
 
-export function decideAdminRefresh({ state, coverage, runtime, activeRun, aggregate, request, manual = false }) {
+export function decideAdminRefresh({ state, coverage, runtime, activeRun, aggregate, request, manual = false, scheduled = false }) {
   if (runtime?.appEnv === 'prod') {
     return { outcome:'BLOCKED_BY_POLICY', reason:'PROD_NOT_AUTHORIZED', ...metadata(state, coverage, aggregate, request) };
   }
-  const executionMode = manualSearchExecutionMode(runtime?.appEnv, runtime?.searchMode);
+  const executionMode = scheduled
+    ? (runtime?.appEnv === 'dev' && runtime?.searchMode === 'disabled' ? 'policy' : null)
+    : manualSearchExecutionMode(runtime?.appEnv, runtime?.searchMode);
   if (!executionMode) {
     return { outcome:'BLOCKED_BY_POLICY', reason:'RETRIEVE_NOT_ALLOWED', ...metadata(state, coverage, aggregate, request) };
   }
@@ -76,10 +79,26 @@ export function decideAdminRefresh({ state, coverage, runtime, activeRun, aggreg
   return { outcome:'STARTED_RUN', reason:null, execution_mode:executionMode, ...metadata(state, coverage, aggregate, request) };
 }
 
-export async function adminRefresh(
-  authContext,
-  env = process.env,
-  {
+export async function adminRefresh(authContext, env = process.env, options = {}) {
+  if (!authContext?.user_id || authContext?.status !== 'ACTIVE') {
+    throw Object.assign(new Error('Authenticated active user is required'), {status:401});
+  }
+  if (authContext.role !== 'ADMIN') {
+    throw Object.assign(new Error('ADMIN role required'), {status:403});
+  }
+  return globalRefresh(env, options, 'admin-ui');
+}
+
+// Internal system entry; no synthetic user identity and no public route.
+export async function scheduledRefresh(env = process.env, options = {}) {
+  if (!SCHEDULER_ACTIVATION_ALLOWED || env.APP_ENV !== 'dev' ||
+      env.JSCC_RUNTIME_BACKEND !== 'gcp') {
+    return {outcome:'BLOCKED_BY_POLICY',reason:'SCHEDULER_NOT_AUTHORIZED'};
+  }
+  return globalRefresh(env,{...options,intent:'coverage'},'scheduled');
+}
+
+async function globalRefresh(env, {
     aggregateScopes = aggregateAdminRefreshScopes,
     readState = sharedCorpusRefreshState,
     readCoverage = coverageStateForScopes,
@@ -89,18 +108,11 @@ export async function adminRefresh(
     readCatalog = loadSourceCatalogForRefresh,
     buildIdentity = BUILD_IDENTITY,
     intent = 'coverage',
-  } = {},
-) {
-  if (!authContext?.user_id || authContext?.status !== 'ACTIVE') {
-    throw Object.assign(new Error('Authenticated active user is required'), { status:401 });
-  }
-  if (authContext?.role !== 'ADMIN') {
-    throw Object.assign(new Error('ADMIN role required'), { status:403 });
-  }
-
+    onDispatchStart = () => {},
+  } = {}, origin) {
   const runtime = assertEnvironmentConfig(env, buildIdentity);
   // Manual intent is enabled only in DEV; scope and policy remain server-owned.
-  const manual = runtime.appEnv === 'dev' && intent === 'manual';
+  const manual = origin === 'admin-ui' && runtime.appEnv === 'dev' && intent === 'manual';
   let sourceSnapshot = await readCatalog(env, runtime);
   let catalogOption = sourceSnapshot ? {
     sourceCatalog:sourceSnapshot.catalog,
@@ -116,11 +128,11 @@ export async function adminRefresh(
     ...catalogOption,
   });
 
-  let decision = decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun:null, aggregate, request, manual });
+  let decision = decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun:null, aggregate, request, manual, scheduled:origin === 'scheduled' });
   if (decision.outcome !== 'STARTED_RUN') return decision;
 
   const activeRun = await getActive(env, runtime);
-  if (activeRun) return decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun, aggregate, request, manual });
+  if (activeRun) return decideAdminRefresh({ state:initialState, coverage:initialCoverage, runtime, activeRun, aggregate, request, manual, scheduled:origin === 'scheduled' });
 
   // Re-read before signing the final request. A concurrent ADMIN edit must
   // change the source generation/signature or fail closed at Job admission.
@@ -137,11 +149,12 @@ export async function adminRefresh(
     postingMaxAgeHours:currentState.policy?.posting_max_age_hours,
     ...catalogOption,
   });
-  decision = decideAdminRefresh({ state:currentState, coverage:currentCoverage, runtime, activeRun:null, aggregate, request, manual });
+  decision = decideAdminRefresh({ state:currentState, coverage:currentCoverage, runtime, activeRun:null, aggregate, request, manual, scheduled:origin === 'scheduled' });
   if (decision.outcome !== 'STARTED_RUN') return decision;
 
   try {
-    const operation = await dispatch(env, runtime, 'admin-ui', true, decision.execution_mode, request);
+    if(origin==='scheduled') onDispatchStart();
+    const operation = await dispatch(env, runtime, origin, true, decision.execution_mode, request);
     return {
       ...decision,
       run_id:String(operation?.run_id || '').trim() || null,

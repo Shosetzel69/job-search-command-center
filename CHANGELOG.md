@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### #523 — DEV Retrieve calendar (candidate; automatic execution disabled)
+
+- ADMIN calendar supports weekdays and local times using the existing global scheduler tables. A dormant internal tick claims the latest eligible slot, reuses the bounded global Refresh planner and preserves scheduler history separately from manual runs. Activation remains hard-disabled; no Cloud Scheduler, external control endpoint, IAM, schema migration or live execution is included.
+
 ### ADR-009 — Cloud Run Admin API v2-only (PR #603, candidate)
 
 - Owner approved v2 as the sole Cloud Run Admin REST/SDK integration contract for JSCC; pre-merge guard and fixture tests were added. Legacy Google CLI output-schema dependencies remain tracked separately in #604; no runtime or IAM deployment is implied.

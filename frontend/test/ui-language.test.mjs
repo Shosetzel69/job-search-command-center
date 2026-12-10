@@ -58,3 +58,27 @@ test('triage progress treats removed archive and review rows consistently',()=>{
 });
 
 test('known scope and family labels are localized without changing codes',()=>{assert.equal(roleFamilyLabel('PRODUCT_AGILE','ro'),'Produs si Agile');assert.equal(roleFamilyLabel('PRODUCT_AGILE','en'),'Product & Agile');assert.equal(roleFamilyLabel('CUSTOM','ro'),'CUSTOM');assert.equal(translate('ro','scopeRetrieveLabel'),'Colectare');});
+
+
+test('scheduler R01 F01 save and busy labels resolve in EN and RO',()=>{
+ assert.equal(translate('en','save'),'Save');
+ assert.equal(translate('ro','save'),'Salveaza');
+ assert.equal(translate('en','saving'),'Saving...');
+ assert.equal(translate('ro','saving'),'Se salveaza...');
+});
+test('scheduler R01 F02 weekday labels are ordered and Romanian labels are ASCII',()=>{
+ const keys=['schedulerMon','schedulerTue','schedulerWed','schedulerThu','schedulerFri','schedulerSat','schedulerSun'];
+ assert.deepEqual(keys.map(key=>translate('en',key)),['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
+ assert.deepEqual(keys.map(key=>translate('ro',key)),['Lun','Mar','Mie','Joi','Vin','Sam','Dum']);
+});
+
+
+test('REC-04: recurring mode controls have localized EN/RO labels',()=>{
+ const pairs={schedulerMode:['Schedule mode','Mod programare'],schedulerFixed:['Fixed times','Ore fixe'],schedulerInterval:['Recurring interval','Interval recurent'],schedulerRunEvery:['Run every','Executa la fiecare'],schedulerStartTime:['Start time','Ora de inceput'],schedulerEndTime:['End time','Ora de sfarsit']};
+ for(const [key,[en,ro]] of Object.entries(pairs)){
+   assert.equal(translate('en',key),en);
+   assert.equal(translate('ro',key),ro);
+ }
+ assert.match(translate('en','schedulerIntervalHint'),/00:00–23:59/);
+ assert.match(translate('ro','schedulerIntervalHint'),/00:00–23:59/);
+});
