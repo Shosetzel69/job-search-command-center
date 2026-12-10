@@ -59,3 +59,55 @@ test('F03: grace boundary is inclusive; old slots are skipped and never re-claim
  }
  assert.equal(evaluateSchedulerTick(row,new Date('2026-12-14T06:00:00Z'),true).outcome,'DUE');
 });
+
+
+test('REC-02/03: recurring configuration round-trips without changing fixed format',()=>{
+ const recurring={mode:'interval',days:[5,1],interval_hours:2,start_time:'08:15',end_time:'12:45'};
+ assert.equal(encodeCalendar(recurring),'calendar:v2:interval:1,5@2@08:15@12:45');
+ assert.deepEqual(decodeCalendar(encodeCalendar(recurring)),{...recurring,days:[1,5]});
+ assert.equal(encodeCalendar({days:[1,5],times:['08:15','12:15']}),'calendar:v1:1,5@08:15,12:15');
+ assert.deepEqual(decodeCalendar('calendar:v1:1,5@08:15,12:15'),{days:[1,5],times:['08:15','12:15']});
+ const row={enabled:false,timezone:'Europe/Bucharest',schedule_expression:encodeCalendar(recurring),state:{}};
+ const view=schedulerCalendarView(row,new Date('2026-12-07T06:16:00Z'));
+ assert.deepEqual(view.calendar,{...recurring,days:[1,5]});
+ assert.equal(view.next_calendar_slot_at,'2026-12-07T08:15:00.000Z');
+ assert.equal(view.next_run_at,null);
+ assert.equal(view.activation_allowed,false);
+});
+test('REC-02: intervals follow local daily anchor and end window; full-day hourly is valid',()=>{
+ const c={mode:'interval',days:[1,5],interval_hours:2,start_time:'08:15',end_time:'12:45'};
+ assert.equal(nextCalendarSlot(c,new Date('2026-12-07T08:15:00Z')),'2026-12-07T10:15:00.000Z');
+ assert.equal(nextCalendarSlot(c,new Date('2026-12-07T10:15:00Z')),'2026-12-11T06:15:00.000Z');
+ assert.equal(latestCalendarSlot(c,new Date('2026-12-07T10:45:00Z')),'2026-12-07T10:15:00.000Z');
+ const hourly={mode:'interval',days:[1,2,3,4,5,6,7],interval_hours:1,start_time:'00:00',end_time:'23:59'};
+ assert.equal(nextCalendarSlot(hourly,new Date('2026-12-07T21:00:00Z')),'2026-12-07T22:00:00.000Z');
+ assert.equal(latestCalendarSlot(hourly,new Date('2026-12-07T21:59:00Z')),'2026-12-07T21:00:00.000Z');
+ assert.equal(nextCalendarSlot({...c,interval_hours:24},new Date('2026-12-07T06:15:00Z')),'2026-12-11T06:15:00.000Z');
+ assert.equal(nextCalendarSlot({...c,start_time:'08:15',end_time:'08:15'},new Date('2026-12-07T06:15:00Z')),'2026-12-11T06:15:00.000Z');
+});
+test('REC-02: invalid or mixed schedule modes are rejected',()=>{
+ const c={mode:'interval',days:[1],interval_hours:2,start_time:'08:00',end_time:'22:00'};
+ for(const patch of [{interval_hours:0},{interval_hours:5},{interval_hours:'2'},{interval_hours:1.5},{start_time:'8:00'},{end_time:'24:00'},{end_time:'07:59'},{days:[]},{days:[1,1]},{days:[8]},{times:['08:00']},{mode:'other'},{mode:'fixed'}]) {
+   assert.throws(()=>encodeCalendar({...c,...patch}),{status:400});
+ }
+ assert.equal(decodeCalendar('calendar:v2:interval:1@02@08:00@22:00'),null);
+ assert.equal(decodeCalendar('calendar:v2:interval:1@2@22:00@08:00'),null);
+ assert.throws(()=>encodeCalendar({days:[1],times:['08:00'],interval_hours:2}),{status:400});
+});
+test('REC-03: recurring slots reuse existing DST gap and overlap semantics',()=>{
+ const c={mode:'interval',days:[7],interval_hours:1,start_time:'02:30',end_time:'04:30'};
+ assert.equal(nextCalendarSlot(c,new Date('2026-03-29T00:30:00Z')),'2026-03-29T01:30:00.000Z');
+ assert.equal(nextCalendarSlot(c,new Date('2026-10-25T00:30:00Z')),'2026-10-25T02:30:00.000Z');
+ assert.equal(latestCalendarSlot(c,new Date('2026-10-25T01:45:00Z')),'2026-10-25T00:30:00.000Z');
+});
+test('REC-03/05: recurring due slots preserve grace, idempotency, config boundary and activation guard',()=>{
+ const c={mode:'interval',days:[1],interval_hours:1,start_time:'08:00',end_time:'22:00'};
+ const row={enabled:true,timezone:'Europe/Bucharest',schedule_expression:encodeCalendar(c),updated_at:'2026-12-06T00:00:00Z',state:{}};
+ const slot='2026-12-07T07:00:00.000Z',now=new Date('2026-12-07T07:05:00Z');
+ assert.equal(evaluateSchedulerTick(row,now).reason,'ACTIVATION_BLOCKED');
+ assert.equal(evaluateSchedulerTick({...row,enabled:false},now,true).reason,'OFF');
+ assert.deepEqual(evaluateSchedulerTick(row,now,true),{outcome:'DUE',slot});
+ assert.deepEqual(evaluateSchedulerTick(row,new Date('2026-12-07T07:05:00.001Z'),true),{outcome:'SKIPPED_STALE',reason:'GRACE_EXPIRED',slot});
+ assert.equal(evaluateSchedulerTick({...row,state:{scheduler_control:{last_claimed_slot:slot}}},now,true).reason,'NOT_DUE');
+ assert.equal(evaluateSchedulerTick({...row,updated_at:'2026-12-07T07:01:00Z'},now,true).reason,'NOT_DUE');
+});
