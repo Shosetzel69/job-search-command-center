@@ -137,10 +137,20 @@ function SchedulerCalendar({token}) {
   const [snapshot,setSnapshot]=useState(null);
   const [days,setDays]=useState([]);
   const [times,setTimes]=useState([]);
+  const [mode,setMode]=useState('fixed');
+  const [intervalHours,setIntervalHours]=useState(1);
+  const [startTime,setStartTime]=useState('08:00');
+  const [endTime,setEndTime]=useState('22:00');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   const [saved,setSaved]=useState(false);
-  const apply=s=>{setSnapshot(s);setDays(s.calendar?.days||[]);setTimes(s.calendar?.times||[]);};
+  const apply=s=>{
+    const calendar=s.calendar;
+    setSnapshot(s);setDays(calendar?.days||[]);setTimes(calendar?.times||[]);
+    setMode(calendar?.mode==='interval'?'interval':'fixed');
+    setIntervalHours(calendar?.interval_hours??1);
+    setStartTime(calendar?.start_time??'08:00');setEndTime(calendar?.end_time??'22:00');
+  };
   useEffect(()=>{
     let active=true;
     setSnapshot(null);setError(false);setSaved(false);
@@ -148,13 +158,20 @@ function SchedulerCalendar({token}) {
       .catch(()=>{if(active)setError(true);});
     return()=>{active=false;};
   },[token]);
-  const valid=days.length>0&&times.length>0&&times.length<=24&&new Set(times).size===times.length&&times.every(x=>/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x));
+  const intervalOptions=[1,2,3,4,6,8,12,24];
+  const isTime=value=>/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
+  const valid=days.length>0&&(mode==='interval'
+    ? intervalOptions.includes(intervalHours)&&isTime(startTime)&&isTime(endTime)&&startTime<=endTime
+    : times.length>0&&times.length<=24&&new Set(times).size===times.length&&times.every(isTime));
   const guard=useRef(false);
   const save=async()=>{
     if(!valid||!snapshot||guard.current)return;
     guard.current=true;setBusy(true);setError(false);setSaved(false);
     try {
-      const result=await api('/admin/scheduler',token,{method:'PUT',body:JSON.stringify({enabled:false,timezone:'Europe/Bucharest',calendar:{days,times}})});
+      const calendar=mode==='interval'
+        ? {mode:'interval',days,interval_hours:intervalHours,start_time:startTime,end_time:endTime}
+        : {days,times};
+      const result=await api('/admin/scheduler',token,{method:'PUT',body:JSON.stringify({enabled:false,timezone:'Europe/Bucharest',calendar})});
       apply(result.scheduler);setSaved(true);
     } catch {setError(true);}
     finally{guard.current=false;setBusy(false);}
@@ -173,13 +190,32 @@ function SchedulerCalendar({token}) {
             <input type="checkbox" checked={days.includes(i+1)} onChange={()=>edit(()=>setDays(old=>old.includes(i+1)?old.filter(d=>d!==i+1):[...old,i+1]))}/>{dayLabel(i)}
           </label>)}</div>
         </fieldset>
-        <fieldset disabled={busy} className="space-y-2"><legend>{t('schedulerTimes')}</legend>
+        <fieldset disabled={busy} className="space-y-2">
+          <legend>{t('schedulerMode')}</legend>
+          <div className="flex flex-wrap gap-3">
+            <label className="flex min-h-11 items-center gap-2"><input type="radio" name="scheduler-mode" checked={mode==='fixed'} onChange={()=>edit(()=>setMode('fixed'))}/>{t('schedulerFixed')}</label>
+            <label className="flex min-h-11 items-center gap-2"><input type="radio" name="scheduler-mode" checked={mode==='interval'} onChange={()=>edit(()=>setMode('interval'))}/>{t('schedulerInterval')}</label>
+          </div>
+        </fieldset>
+        {mode==='fixed'?<fieldset disabled={busy} className="space-y-2"><legend>{t('schedulerTimes')}</legend>
           {times.map((time,i)=><div className="flex items-center gap-2" key={i}>
             <input type="time" aria-label={t('schedulerTime')+' '+(i+1)} className={control} value={time} onChange={e=>edit(()=>setTimes(old=>old.map((v,j)=>j===i?e.target.value:v)))}/>
             <button type="button" className={control} onClick={()=>edit(()=>setTimes(old=>old.filter((_,j)=>j!==i)))}>{t('schedulerRemoveTime')}</button>
           </div>)}
           <button type="button" disabled={busy||times.length>=24} className={control} onClick={()=>edit(()=>setTimes(old=>[...old,'']))}>{t('schedulerAddTime')}</button>
-        </fieldset>
+        </fieldset>:<fieldset disabled={busy} className="space-y-2">
+          <legend>{t('schedulerInterval')}</legend>
+          <label className="flex flex-wrap items-center gap-2">{t('schedulerRunEvery')}
+            <select className={control} value={intervalHours} onChange={e=>edit(()=>setIntervalHours(Number(e.target.value)))}>
+              {intervalOptions.map(hours=><option key={hours} value={hours}>{hours} h</option>)}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-3">
+            <label className="flex flex-wrap items-center gap-2">{t('schedulerStartTime')}<input type="time" className={control} value={startTime} onChange={e=>edit(()=>setStartTime(e.target.value))}/></label>
+            <label className="flex flex-wrap items-center gap-2">{t('schedulerEndTime')}<input type="time" className={control} value={endTime} onChange={e=>edit(()=>setEndTime(e.target.value))}/></label>
+          </div>
+          <p className="text-xs text-slate-500">{t('schedulerIntervalHint')}</p>
+        </fieldset>}
         <div>{t('schedulerPreview')}: {formatTime(snapshot.next_calendar_slot_at)}</div>
         <div>{t('adminNextRun')}: —</div>
         <div>{t('adminLastRun')}: {formatTime(snapshot.last_triggered_at)}</div>
