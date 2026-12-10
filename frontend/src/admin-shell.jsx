@@ -134,7 +134,6 @@ function DevPurgePanel({token,running,notify,onPurged}) {
 
 function SchedulerCalendar({token}) {
   const t=useText();
-  const {language}=React.useContext(LanguageContext);
   const [snapshot,setSnapshot]=useState(null);
   const [days,setDays]=useState([]);
   const [times,setTimes]=useState([]);
@@ -160,7 +159,7 @@ function SchedulerCalendar({token}) {
     } catch {setError(true);}
     finally{guard.current=false;setBusy(false);}
   };
-  const dayLabel=i=>new Intl.DateTimeFormat(language==='ro'?'ro-RO':'en-GB',{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i)));
+  const dayLabel=i=>t(['schedulerMon','schedulerTue','schedulerWed','schedulerThu','schedulerFri','schedulerSat','schedulerSun'][i]);
   const edit=fn=>{setSaved(false);fn();};
   const control='min-h-11 rounded-xl border border-slate-200 px-3 text-sm disabled:opacity-50';
   return <Panel title={t('adminAutomation')} note={t('schedulerDisabledNote')}>
