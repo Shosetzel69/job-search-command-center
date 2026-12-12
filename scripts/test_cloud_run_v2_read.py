@@ -80,6 +80,72 @@ class ContractTest(unittest.TestCase):
                 cr.legacy_ops_deploy_guard(service, revision)
             resource["containers"][0]["env"] = []
 
+
+    def test_workspace_binding_plan_missing_or_configured(self):
+        import copy
+        root = "projects/jscc-dev/locations/europe-west1/services/"
+        gw = "jscc-ops-gateway-dev"
+        wm = "jscc-dev-workspace-manager"
+        image = "europe-west1-docker.pkg.dev/jscc-shared/jscc-ops/jscc-ops-gateway@" + DIG
+        uri = "https://jscc-dev-workspace-manager-fixture-ew.a.run.app"
+
+        def service(name, url):
+            rev = name + "-00003-abc"
+            return {"name": root + name, "uri": url,
+                    "generation": "4", "observedGeneration": "4",
+                    "terminalCondition": {"state": "CONDITION_SUCCEEDED"},
+                    "latestReadyRevision": rev, "latestCreatedRevision": rev,
+                    "trafficStatuses": [{"revision": rev, "percent": 100}],
+                    "template": {"serviceAccount": name + "@jscc-dev.iam.gserviceaccount.com",
+                                 "containers": [{"image": image, "env": [
+                                     {"name": "UNRELATED", "value": "do-not-export"},
+                                     {"name": "GOOGLE_CLIENT_SECRET", "valueSource": {
+                                         "secretKeyRef": {"secret": "fixture", "version": "1"}}}]}]}}
+        gateway = service(gw, "https://jscc-ops-gateway-dev-fixture-ew.a.run.app")
+        manager = service(wm, uri)
+        manager["invokerIamDisabled"] = False
+        revision = {"name": root + gw + "/revisions/" + gateway["latestReadyRevision"],
+                    **copy.deepcopy(gateway["template"])}
+        result = cr.workspace_binding_plan(gateway, revision, manager)
+        self.assertEqual(result["status"], "REPAIR_REQUIRED")
+        self.assertEqual(result["manager_uri"], uri)
+        self.assertEqual(result["gateway_image"], image)
+        self.assertFalse(result["mutation_performed"])
+        self.assertFalse(result["invoker_policy_verified"])
+        self.assertNotIn("do-not-export", str(result))
+        self.assertNotIn("GOOGLE_CLIENT_SECRET", str(result))
+
+        row = {"name": "DEV_WORKSPACE_MANAGER_URL", "value": uri}
+        gateway["template"]["containers"][0]["env"].append(row)
+        with self.assertRaisesRegex(ValueError, "binding drift"):
+            cr.workspace_binding_plan(gateway, revision, manager)
+        revision["containers"][0]["env"].append(copy.deepcopy(row))
+        self.assertEqual(cr.workspace_binding_plan(gateway, revision, manager)["status"],
+                         "ALREADY_CONFIGURED")
+
+        for resource, key, bad in (
+                (manager, "invokerIamDisabled", True),
+                (manager, "uri", "https://jscc-dev-workspace-manager-fixture.run.app.evil.example"),
+                (gateway, "observedGeneration", "3"),
+                (manager, "name", root.replace("jscc-dev", "jscc-test") + wm),
+                (revision, "serviceAccount", "wrong@example.invalid")):
+            original = resource[key]
+            resource[key] = bad
+            with self.assertRaises(ValueError):
+                cr.workspace_binding_plan(gateway, revision, manager)
+            resource[key] = original
+
+        for target in (gateway["template"], revision):
+            target["containers"][0]["env"].append({"name": "JSCC_DEV_OPERATOR_ENABLED", "value": "true"})
+            with self.assertRaisesRegex(ValueError, "disabled operator"):
+                cr.workspace_binding_plan(gateway, revision, manager)
+            target["containers"][0]["env"].pop()
+
+        for target in (gateway["template"], revision):
+            target["containers"][0]["env"][-1]["value"] = "https://other-service.run.app"
+        with self.assertRaisesRegex(ValueError, "unexpected existing"):
+            cr.workspace_binding_plan(gateway, revision, manager)
+
     def test_v2_list_pagination_fails_closed(self):
         old = cr.fetch_v2
         try:
