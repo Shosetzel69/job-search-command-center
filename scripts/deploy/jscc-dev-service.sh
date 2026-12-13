@@ -3,6 +3,8 @@
 set -euo pipefail
 mode="${1:-}"; sha="${2:-}"; control="${3:-}"; candidate="${4:-}"; channel="${5:-}"
 [[ "$mode" == preflight || "$mode" == deploy ]] || exit 86
+# #762: mutation authority is exclusively paired_dev.py; retain legacy read-only diagnostics.
+[[ "$mode" != deploy ]] || { echo JSCC_LEGACY_SERVICE_DEPLOY_RETIRED_USE_PAIRED_DEV; exit 86; }
 [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 86
 [[ "$channel" == cloudshell && -z "${GITHUB_ACTIONS:-}" ]] || exit 86
 [[ "${CLOUD_SHELL:-}" == true || -n "${DEVSHELL_PROJECT_ID:-}" ]] || exit 86

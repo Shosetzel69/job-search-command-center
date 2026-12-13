@@ -15,6 +15,8 @@ if [[ "$operation" == deploy ]]; then
     echo JSCC_CLOUD_DEPLOY_INTERACTIVE_TTY_REQUIRED
     exit 86
   }
+  echo JSCC_LEGACY_SERVICE_DEPLOY_RETIRED_USE_PAIRED_DEV
+  exit 86
 fi
 active_identity="$(gcloud auth list --filter='status:ACTIVE' --format='value(account)' 2>/dev/null)" || exit 86
 [[ "$active_identity" =~ ^[^[:space:]@]+@[^[:space:]@]+$ &&
