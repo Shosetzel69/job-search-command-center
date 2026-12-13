@@ -1,0 +1,603 @@
+#!/usr/bin/env python3
+"""Canonical native paired DEV release. No IAM, migration, Retrieve or TEST/PROD.
+Run from clean current main in owner Cloud Shell. Default is read-only preflight.
+Based on reviewed PR755 V2 paired transaction and repository deployment guard;
+product source and control source have distinct, verified Git identities.
+"""
+import argparse
+import copy
+import datetime
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+from scripts.deploy import jscc_deploy_guard as guard
+
+REPO = "Shosetzel69/job-search-command-center"
+DEV, SHARED, REGION = "jscc-dev", "jscc-shared", "europe-west1"
+PROJECT_NUMBER = "828902654738"
+SERVICE, JOB = "jscc-command-api-dev", "jscc-search-dev"
+BUCKET, LOCK = "jscc-dev-runtime-828902654738", "locks/heavy-search.lock"
+REGISTRY = "europe-west1-docker.pkg.dev/jscc-shared/jscc"
+SA, BUILD_SA = guard.RUNTIME_SA, guard.BUILD_SA
+SHA, DIGEST = guard.SHA_RE, guard.DIGEST_RE
+CONTROL_ONLY = frozenset({
+    "scripts/deploy/paired_dev.py", "scripts/test_paired_dev.py",
+    "docs/runbooks/GitDeploy-GCloudDeploy.md",
+})
+WORKFLOWS = {
+    "Validate Command API": ".github/workflows/command-api-check.yml",
+    "Secret scanning": ".github/workflows/secret-scanning.yml",
+    "Cloud Run Admin API v2 contract": ".github/workflows/cloud-run-api-version.yml",
+    "Project sanity snapshot": ".github/workflows/project-sanity.yml",
+    "Documentation policy": ".github/workflows/documentation-policy.yml",
+}
+CORE = {"Validate Command API", "Secret scanning", "Cloud Run Admin API v2 contract"}
+ROLES = {"jscc": "Dockerfile", "jscc-service": "Dockerfile.service"}
+IMAGE_SMOKE = "LOT1 product image build and isolated smoke"
+
+def need(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+def event(name, **fields):
+    print(json.dumps({"event": name, **fields}), flush=True)
+
+def cmd(*args, cwd=None):
+    p = subprocess.run(args, cwd=cwd, text=True, capture_output=True)
+    need(p.returncode == 0, f"{args[0]} {args[1]} failed (rc={p.returncode}); reconcile provider state")
+    return p.stdout.strip()
+
+def git(root, *args):
+    return cmd("git", "-C", str(root), *args)
+
+def gh(path):
+    return json.loads(cmd("gh", "api", "repos/" + REPO + "/" + path))
+
+def g(*args, project=DEV):
+    return cmd("gcloud", *args, "--project=" + project, "--region=" + REGION, "--quiet")
+
+def gj(*args):
+    return json.loads(g(*args, "--format=json"))
+
+def remote_main():
+    return gh("git/ref/heads/main")["object"]["sha"]
+
+def hash_json(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+def write(directory, name, obj):
+    with (directory / name).open("x", encoding="utf-8") as f:
+        json.dump(obj, f, indent=2, sort_keys=True)
+        f.write("\n")
+
+def control_scope(paths):
+    need(set(paths) <= CONTROL_ONLY, "Product or unreviewed control changes after candidate; select current reviewed product SHA")
+
+def check_control(root, selected):
+    need(git(root, "rev-parse", "--abbrev-ref", "HEAD") == "main", "Control checkout must be main")
+    need(not git(root, "status", "--porcelain", "--untracked-files=all"), "Control checkout must be clean")
+    need(git(root, "remote", "get-url", "origin") in (
+        "https://github.com/" + REPO, "https://github.com/" + REPO + ".git",
+        "git@github.com:" + REPO, "git@github.com:" + REPO + ".git"), "Untrusted origin")
+    control = git(root, "rev-parse", "HEAD")
+    need(control == remote_main(), "Control main is stale; update with git pull --ff-only")
+    git(root, "merge-base", "--is-ancestor", selected, control)
+    control_scope(git(root, "diff", "--name-only", "--no-renames", selected, control).splitlines())
+    return control
+
+def validate_review(c, pr, head, tree):
+    need(c.get("issue_url") == f"https://api.github.com/repos/{REPO}/issues/{pr}",
+         "Review not on selected PR")
+    user = c.get("user") or {}
+    need(user.get("login") == "Shosetzel69" and user.get("id") == 266585932
+         and c.get("author_association") == "OWNER", "Unrecognized review record author")
+    need(c.get("created_at") and c.get("created_at") == c.get("updated_at"), "Edited review record")
+    body = c.get("body") or ""
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    if lines and lines[0].startswith("## "):
+        lines = lines[1:]
+    need(bool(lines), "Empty review")
+    need(lines[0] == "REVIEW_PASS" or re.fullmatch(r"\*\*Verdict: \x60REVIEW_PASS\x60\*\*(?: — .+)?", lines[0]),
+         "Expected actual standalone positive review verdict")
+    need(not re.search(r"\bREVIEW_(?:FAIL|BLOCKED)\b", body), "Conflicting review verdict")
+    canonical = ("HEAD_SHA=" + head in lines and "TREE_SHA=" + tree in lines)
+    report = (any(re.match(r"^\| Reviewed HEAD \| \x60" + head + r"\x60 \|$", line) for line in lines)
+              and any(re.match(r"^\| Tree \| \x60" + tree + r"\x60(?: [^|]*)? \|$", line) for line in lines))
+    need(canonical or report, "Review must identify exact HEAD and tree")
+    return hash_json({"id": c["id"], "body": body, "created_at": c["created_at"]})
+
+def select_ci(rows, sha, kind, branch):
+    selected = {}
+    for row in rows:
+        name = row.get("name")
+        if name not in WORKFLOWS or row.get("path") != WORKFLOWS[name]:
+            continue
+        if row.get("head_sha") != sha or row.get("event") != kind or row.get("head_branch") != branch:
+            continue
+        if row.get("repository", {}).get("full_name") != REPO or row.get("head_repository", {}).get("full_name") != REPO:
+            continue
+        if name not in selected or row["id"] > selected[name]["id"]:
+            selected[name] = row
+    required = CORE | ({"Project sanity snapshot"} if kind == "push" else set())
+    need(required <= set(selected), "Missing canonical CI workflow")
+    need(all(x.get("status") == "completed" and x.get("conclusion") == "success"
+             and x.get("run_attempt") == 1 for x in selected.values()),
+         "CI latest run not successful or rerun needs reconciliation")
+    return {name: x["id"] for name, x in selected.items()}
+
+def verify_ci(sha, kind, branch):
+    page = gh(f"actions/runs?head_sha={sha}&event={kind}&per_page=100")
+    need(page.get("total_count", 101) <= 100, "CI listing too large; reconcile")
+    ids = select_ci(page["workflow_runs"], sha, kind, branch)
+    data = gh(f"actions/runs/{ids['Validate Command API']}/jobs?filter=latest&per_page=100")
+    need(data.get("total_count", 101) <= 100, "CI job listing too large")
+    jobs = {j["name"]: j.get("conclusion") if j.get("status") == "completed" else None for j in data["jobs"]}
+    need(all(jobs.get(n) == "success" for n in ("validate", "Nile-only native provider CI",
+             "RB09 real Chromium regression")), "Mandatory CI job missing or failing")
+    need(jobs.get(IMAGE_SMOKE) in ("success", "skipped"), "Image smoke missing or failing")
+    event("CI_PASS", sha=sha, kind=kind, runs=ids, image_smoke_ci=jobs[IMAGE_SMOKE])
+    return {"runs": ids, "jobs": jobs}
+
+def verify_release(pr, sha, review_id):
+    p = gh(f"pulls/{pr}")
+    need(p.get("merged") is True and p.get("merge_commit_sha") == sha and p["base"]["ref"] == "main"
+         and p["head"]["repo"]["full_name"] == REPO, "Selected SHA is not this merged product PR")
+    head = p["head"]["sha"]
+    merged, reviewed = gh("git/commits/" + sha), gh("git/commits/" + head)
+    tree = merged["tree"]["sha"]
+    need(merged["sha"] == sha and reviewed["sha"] == head and reviewed["tree"]["sha"] == tree
+         and len(merged["parents"]) == 1, "Reviewed and merged trees differ or not squash merge")
+    receipt = gh(f"issues/comments/{review_id}")
+    need(receipt.get("id") == review_id, "Wrong review ID")
+    fingerprint = validate_review(receipt, pr, head, tree)
+    epoch = int(datetime.datetime.fromisoformat(merged["committer"]["date"].replace("Z", "+00:00")).timestamp())
+    need(epoch > 0, "Invalid source epoch")
+    return {"pr": pr, "sha": sha, "head": head, "tree": tree, "epoch": epoch,
+            "review_id": review_id, "review_fingerprint": fingerprint,
+            "pr_ci": verify_ci(head, "pull_request", p["head"]["ref"]),
+            "main_ci": verify_ci(sha, "push", "main")}
+
+def check_channel(execute):
+    need(not os.environ.get("GITHUB_ACTIONS"), "GitHub Actions is not a deployment channel")
+    need(os.environ.get("CLOUD_SHELL") == "true" or os.environ.get("DEVSHELL_PROJECT_ID"),
+         "Owner Cloud Shell required")
+    actor = cmd("gcloud", "auth", "list", "--filter=status:ACTIVE", "--format=value(account)")
+    need(re.fullmatch(r"[^@\s]+@[^@\s]+", actor) and not actor.endswith(".gserviceaccount.com"),
+         "Authenticated human gcloud session required")
+    if execute:
+        need(sys.stdin.isatty() and sys.stdout.isatty(), "Interactive owner confirmation required")
+    need(cmd("gcloud", "config", "get-value", "project", "--quiet") == DEV, "Select jscc-dev")
+    need(cmd("gcloud", "projects", "describe", DEV, "--format=value(projectNumber)") == PROJECT_NUMBER,
+         "Wrong DEV project number")
+
+def storage(name, method="GET", body=None, generation=None):
+    quoted = urllib.parse.quote(name, safe="")
+    url = f"https://storage.googleapis.com/storage/v1/b/{BUCKET}/o/{quoted}"
+    if method == "POST":
+        url = f"https://storage.googleapis.com/upload/storage/v1/b/{BUCKET}/o?uploadType=media&ifGenerationMatch=0&name={quoted}"
+    elif method == "DELETE":
+        need(str(generation).isdigit(), "Invalid owned lock generation")
+        url += "?ifGenerationMatch=" + generation
+    else:
+        url += "?fields=name,generation"
+    headers = {"Authorization": "Bearer " + cmd("gcloud", "auth", "print-access-token", "--quiet")}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=40) as res:
+            return res.status, json.load(res) if res.status != 204 else {}
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+
+def absent(name):
+    code, _ = storage(name)
+    need(code == 404, f"{name} exists or unreadable (HTTP {code}); no override")
+
+def acquire(sha):
+    absent(LOCK)
+    body = json.dumps({"purpose": "NATIVE_PAIRED_DEV_RELEASE", "owner": str(uuid.uuid4()),
+                       "source_sha": sha, "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}).encode()
+    code, obj = storage(LOCK, "POST", body)
+    gen = str(obj.get("generation", ""))
+    need(code in (200, 201) and gen.isdigit(), "Atomic lock acquisition failed or ambiguous; reconcile")
+    event("LOCK_ACQUIRED", generation=gen)
+    return gen
+
+def held(gen):
+    code, obj = storage(LOCK)
+    need(code == 200 and str(obj.get("generation")) == gen, "Release lock ownership lost")
+
+def release_lock(gen):
+    held(gen)
+    code, _ = storage(LOCK, "DELETE", generation=gen)
+    need(code == 204, "Owned lock release not confirmed")
+    event("LOCK_RELEASED", generation=gen)
+
+def idle():
+    for row in gj("run", "jobs", "executions", "list", "--job=" + JOB):
+        need(any(c.get("type") == "Completed" and c.get("status") in ("True", "False")
+                 for c in row.get("status", {}).get("conditions", [])), "Search execution not proven terminal")
+    absent("active.json")
+
+def service():
+    s = gj("run", "services", "describe", SERVICE)
+    need(s.get("metadata", {}).get("name") == SERVICE, "Wrong Service")
+    guard.fixed_dev(s)
+    return s
+
+def revision(name):
+    need(guard.REV_RE.fullmatch(name), "Wrong revision identity")
+    return gj("run", "revisions", "describe", name)
+
+def task():
+    j = gj("run", "jobs", "describe", JOB)
+    need(j.get("metadata", {}).get("name") == JOB, "Wrong Search Job")
+    t = j["spec"]["template"]["spec"]["template"]["spec"]
+    need(t.get("serviceAccountName") == SA and len(t["containers"]) == 1, "Wrong Search task identity")
+    return t
+
+def normalized(t):
+    result = copy.deepcopy(t)
+    c = result["containers"][0]
+    entries = c.get("env", [])
+    need(len({x["name"] for x in entries}) == len(entries), "Duplicate runtime env")
+    c["env"] = sorted(entries, key=lambda x: x["name"])
+    return result
+
+def values(t):
+    return {x["name"]: x.get("value") for x in normalized(t)["containers"][0]["env"]}
+
+def expected_task(old, image, sha):
+    result = normalized(old)
+    c = result["containers"][0]
+    c["image"] = image
+    for x in c["env"]:
+        if x["name"] in ("SOURCE_SHA", "RUNTIME_DATA_SHA"):
+            need("value" in x and "valueFrom" not in x, "Source identity not plain value")
+            x["value"] = sha
+    return result
+
+def update_job(t):
+    c = t["containers"][0]
+    v = values(t)
+    keys = [k for k in ("SOURCE_SHA", "RUNTIME_DATA_SHA") if k in v]
+    g("run", "jobs", "update", JOB, "--image=" + c["image"],
+      "--update-env-vars=" + ",".join(k + "=" + v[k] for k in keys))
+
+def image_digest(role, sha):
+    need(role in ROLES and SHA.fullmatch(sha), "Invalid image lookup")
+    p = subprocess.run(["gcloud", "artifacts", "docker", "images", "describe",
+                        f"{REGISTRY}/{role}:{sha}", "--project=" + SHARED,
+                        "--format=value(image_summary.digest)", "--quiet"], text=True, capture_output=True)
+    if p.returncode:
+        need(re.search(r"not found|NOT_FOUND|404", p.stderr, re.I), "Unverified image lookup failure")
+        return None
+    d = p.stdout.strip()
+    need(DIGEST.fullmatch(d), "Invalid registry digest")
+    return d
+
+def registry_preflight(sha):
+    immutable = cmd("gcloud", "artifacts", "repositories", "describe", "jscc",
+        "--project=" + SHARED, "--location=" + REGION, "--format=value(dockerConfig.immutableTags)", "--quiet")
+    need(immutable.lower() == "true", "Registry tags not immutable")
+    need(all(image_digest(role, sha) is None for role in ROLES),
+         "Candidate tag already exists; reconcile build provenance, never reuse or overwrite silently")
+
+def baseline(s, j):
+    old = guard.serving(s)
+    rev = revision(old)
+    v = values(j)
+    sv = {k: item.get("value") for k, item in guard.env(s).items()}
+    sha = sv.get("SOURCE_SHA") or ""
+    need(SHA.fullmatch(sha) and guard.serving_revision_identity(s, rev, sha),
+         "Serving Service or template identity unresolved")
+    need(v.get("APP_ENV") == "dev" and v.get("SOURCE_SHA") == sha
+         and v.get("RUNTIME_DATA_SHA", sha) == sha and v.get("GCP_RUNTIME_BUCKET") == BUCKET,
+         "Baseline Service/Search SHA or DEV binding drift")
+    need(sv.get("GCP_PROJECT_ID") == DEV and sv.get("GCP_REGION") == REGION
+         and sv.get("GCP_RUNTIME_BUCKET") == BUCKET and sv.get("GCP_SEARCH_JOB") == JOB,
+         "Wrong DEV Service binding")
+    for role, image in (("jscc", j["containers"][0]["image"]), ("jscc-service", guard.shape(s)["containers"][0]["image"])):
+        digest = image_digest(role, sha)
+        need(digest and image == f"{REGISTRY}/{role}@{digest}", "Baseline immutable registry identity mismatch")
+    return old, sha
+
+def health(url, sha):
+    u = urllib.parse.urlparse(url)
+    need(u.scheme == "https" and u.hostname and u.hostname.endswith(".run.app")
+         and not u.username and not u.password and not u.query and not u.fragment,
+         "Unexpected health URL")
+    jwt = cmd("gcloud", "auth", "print-identity-token", "--quiet")
+    for endpoint in ("health", "health/db"):
+        req = urllib.request.Request(url.rstrip("/") + "/" + endpoint, headers={"Authorization": "Bearer " + jwt})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = json.load(resp)
+        if endpoint == "health":
+            guard.check_health(body, "staged", sha)
+        else:
+            guard.check_db(body)
+    event("HEALTH_PASS", sha=sha)
+
+SEARCH_SMOKE = """import sys
+from pathlib import Path
+sys.path.insert(0, "/app/scripts")
+import job_search_runner, source_orchestration, gcp_dev_run_supervisor, gcp_finalize_run, psycopg
+from playwright.sync_api import sync_playwright
+assert not Path("/app/scripts/gcp").exists()
+assert not list(Path("/app/scripts").glob("test_*.py"))
+assert {p.name for p in Path("/app/data").iterdir()} == {"sources.json","source-categories.json","nomenclatures.json"}
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page()
+    page.set_content("<title>LOT1</title>")
+    assert page.title() == "LOT1"
+    browser.close()
+print("SEARCH_IMAGE_SMOKE=PASS")
+"""
+WORKER_SMOKE = "import('./command-api/src/optimized-nile-orchestrator.js').then(m=>{if(typeof m.refreshAfterRetrieve!=='function')process.exit(1);console.log('P659_WORKER_IMPORT_SMOKE=PASS')})"
+SERVICE_SMOKE = """import {BUILD_IDENTITY} from './command-api/src/build-identity.generated.js';
+import {spawn} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+const [sha,date]=process.argv.slice(1);
+if(BUILD_IDENTITY.sourceSha!==sha||BUILD_IDENTITY.runtimeDataSha!==sha)throw Error('Build identity');
+const root='/app/frontend/dist', html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const entries=[...html.matchAll(/<script[^>]*type=["']module["'][^>]*src=["']([^"']+)["']/g)];
+if(entries.length!==1)throw Error('Entry identity');
+const entry=entries[0][1].replace(/^\\//,'');
+if(!/^assets\\/[A-Za-z0-9._-]+\\.js/.test(entry)||entry.includes('..'))throw Error('Entry path');
+const bundle=fs.readFileSync(path.join(root,entry),'utf8');
+if(!bundle.includes(JSON.stringify(date))&&!bundle.includes("'"+date+"'"))throw Error('Source date absent');
+const child=spawn(process.execPath,['command-api/src/server.js'],{stdio:'ignore'});
+try{
+ let ready=false;
+ for(let i=0;i<30;i++){try{const r=await fetch('http://127.0.0.1:8080/');if(r.ok&&(await r.text()).includes('<html')){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,500));}
+ if(!ready)throw Error('SPA startup failed');
+ if((await fetch('http://127.0.0.1:8080/me/jobs')).status!==401)throw Error('Anonymous protection failed');
+ console.log('SERVICE_IMAGE_SMOKE=PASS DP1_IMAGE_METADATA_PASS');
+}finally{child.kill();}
+"""
+
+def build_plan(sha, epoch):
+    need(SHA.fullmatch(sha) and type(epoch) is int and epoch > 0, "Invalid build identity")
+    steps, tags = [], {}
+    for role, df in ROLES.items():
+        tag = tags[role] = f"{REGISTRY}/{role}:{sha}"
+        args = ["build", "--pull", "-f", df, "--build-arg", "GIT_SHA=" + sha]
+        if role == "jscc-service":
+            args += ["--build-arg", "SOURCE_DATE_EPOCH=" + str(epoch)]
+        steps.append({"id": "build-" + role, "name": "gcr.io/cloud-builders/docker", "args": args + ["-t", tag, "."]})
+        # Same actual-image OCI label check as isolated CI; no second build.
+        label = "docker image inspect --format '{{ index .Config.Labels \"org.opencontainers.image.revision\" }}' " + tag + " | grep -Fx " + sha
+        steps.append({"id": "oci-" + role, "name": "gcr.io/cloud-builders/docker",
+                      "entrypoint": "bash", "args": ["-o", "pipefail", "-ec", label]})
+    for name, role, args in (
+        ("search-smoke", "jscc", ["--entrypoint", "python3", "-e", "JSCC_RUNTIME_DATA_DIR=/tmp/lot1-runtime", tags["jscc"], "-c", SEARCH_SMOKE]),
+        ("worker-smoke", "jscc", ["--entrypoint", "node", tags["jscc"], "--input-type=module", "-e", WORKER_SMOKE]),
+        ("service-smoke", "jscc-service", ["--entrypoint", "node", tags["jscc-service"], "--input-type=module", "-e", SERVICE_SMOKE,
+            sha, datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).date().isoformat()]),
+    ):
+        steps.append({"id": name, "name": "gcr.io/cloud-builders/docker", "args": ["run", "--rm", "--network", "none"] + args})
+    return {"steps": steps, "images": list(tags.values()), "serviceAccount": BUILD_SA,
+            "options": {"logging": "CLOUD_LOGGING_ONLY"}, "timeout": "1800s"}
+
+def verify_build(build, bid, plan):
+    need(build.get("id") == bid and build.get("status") == "SUCCESS"
+         and build.get("serviceAccount") == BUILD_SA, "Build identity or status mismatch")
+    actual = build.get("steps", [])
+    need(len(actual) == len(plan["steps"]), "Build step count mismatch")
+    for observed, expected in zip(actual, plan["steps"]):
+        need(all(observed.get(k) == expected.get(k) for k in ("id", "name", "args", "entrypoint"))
+             and observed.get("status") == "SUCCESS", "Build step evidence mismatch")
+    images = build.get("results", {}).get("images", [])
+    dig = {x.get("name"): x.get("digest") for x in images}
+    need(len(images) == len(dig) and set(dig) == set(plan["images"])
+         and all(DIGEST.fullmatch(d or "") for d in dig.values()), "Build output identity mismatch")
+    src = build.get("source", {}).get("storageSource", {})
+    resolved = build.get("sourceProvenance", {}).get("resolvedStorageSource", {})
+    need(all(src.get(k) and src[k] == resolved.get(k) for k in ("bucket", "object"))
+         and str(resolved.get("generation", "")).isdigit() and int(resolved["generation"]) > 0
+         and (not src.get("generation") or str(src["generation"]) == str(resolved["generation"])),
+         "Build source archive provenance mismatch")
+    return {role: dig[tag] for role, tag in zip(ROLES, plan["images"])}
+
+def verify_checkout(src, rel):
+    need(git(src, "rev-parse", "HEAD") == rel["sha"] and git(src, "rev-parse", "HEAD^{tree}") == rel["tree"]
+         and git(src, "show", "-s", "--format=%ct", rel["sha"]) == str(rel["epoch"])
+         and not git(src, "status", "--porcelain", "--untracked-files=all"), "Candidate checkout mismatch")
+    need("ARG SOURCE_DATE_EPOCH" in (src / "Dockerfile.service").read_text(), "DP1 source epoch arg missing")
+    cmd(sys.executable, "-B", "scripts/validate_container_packaging.py", "Dockerfile", cwd=src)
+
+def build_pair(src, rel, work, evidence, gen, control):
+    sha = rel["sha"]
+    verify_checkout(src, rel)
+    registry_preflight(sha)
+    held(gen); idle()
+    need(remote_main() == control, "Control main drift before build")
+    plan = build_plan(sha, rel["epoch"])
+    config = work / "build.json"
+    config.write_text(json.dumps(plan))
+    write(evidence, "build-plan.json", plan)
+    bid = g("builds", "submit", str(src), "--config=" + str(config), "--async", "--format=value(id)", project=SHARED)
+    need(re.fullmatch(r"[0-9a-fA-F-]{36}", bid), "Build ID missing; no resubmission")
+    write(evidence, "build-id.json", {"id": bid, "sha": sha, "plan_sha256": hash_json(plan)})
+    event("BUILD_SUBMITTED", id=bid, sha=sha)
+    deadline = time.monotonic() + 2100
+    while True:
+        obj = json.loads(g("builds", "describe", bid, "--format=json", project=SHARED))
+        if obj.get("status") in ("SUCCESS", "FAILURE", "INTERNAL_ERROR", "TIMEOUT", "CANCELLED", "EXPIRED"):
+            break
+        held(gen)
+        need(time.monotonic() < deadline, "Build wait limit; reconcile ID, do not resubmit")
+        time.sleep(10)
+    write(evidence, "build-result.json", {k: obj.get(k) for k in ("id", "status", "serviceAccount", "steps", "results", "source", "sourceProvenance")})
+    digests = verify_build(obj, bid, plan)
+    need(all(image_digest(role, sha) == digest for role, digest in digests.items()), "Registry/build digest mismatch")
+    event("IMAGES_READY", digests=digests, image_smoke="PASS", dp1_image_metadata="PASS")
+    return digests
+
+def stage_verify(before, after, sha, digest, tag):
+    need(guard.serving(after) == guard.serving(before), "Early traffic cutover")
+    need(guard.protected(after) == guard.protected(before), "Service config drift")
+    old_env, new_env = guard.env(before), guard.env(after)
+    need(set(old_env) == set(new_env), "Service env keys changed")
+    for k in old_env:
+        if k in ("SOURCE_SHA", "RUNTIME_DATA_SHA"):
+            need(new_env[k].get("value") == sha and "valueFrom" not in new_env[k], "Staged source mismatch")
+        else:
+            need(old_env[k] == new_env[k], "Staged env drift")
+    need(guard.shape(after)["containers"][0]["image"] == f"{REGISTRY}/jscc-service@{digest}", "Staged image mismatch")
+    tags = [x for x in guard.traffic(after) if x.get("tag") == tag]
+    need(len(tags) == 1 and tags[0].get("percent", 0) == 0 and guard.REV_RE.fullmatch(tags[0].get("revisionName", "")),
+         "Expected unique no-traffic staged revision")
+    need([x for x in guard.traffic(after) if x.get("tag") != tag] == guard.traffic(before),
+         "Unrelated traffic/tag drift")
+    return tags[0]["revisionName"], tags[0]["url"]
+
+def confirm(rel, control, old_sha):
+    event("DEPLOY_PREVIEW", control_sha=control, candidate=rel["sha"], baseline=old_sha,
+          plan_sha256=hash_json(build_plan(rel["sha"], rel["epoch"])), review_comment=rel["review_id"])
+    phrase = "DEPLOY DEV " + rel["sha"]
+    print("Verify the independent report; GitHub records are evidence, not owner authorization.")
+    print(f"https://github.com/{REPO}/pull/{rel['pr']}#issuecomment-{rel['review_id']}")
+    need(input("Type " + phrase + " : ") == phrase, "Owner did not confirm")
+
+def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha):
+    sha = rel["sha"]
+    gen = acquire(sha)
+    expected = None
+    staged = None
+    cutover_attempted = False
+    safe = False
+    tag = "gd" + sha[:10]
+    try:
+        held(gen); idle()
+        need(remote_main() == control and service() == before and normalized(task()) == normalized(old_job),
+             "Runtime/control drift after lock")
+        write(evidence, "baseline.json", {"sha": old_sha, "revision": old_rev, "lock_generation": gen,
+              "service_image": guard.shape(before)["containers"][0]["image"], "search_image": old_job["containers"][0]["image"]})
+        health(before["status"]["url"], old_sha)
+        dig = build_pair(src, rel, work, evidence, gen, control)
+        held(gen); idle()
+        need(remote_main() == control and service() == before and normalized(task()) == normalized(old_job), "Prestage drift")
+        need(not any(x.get("tag") == tag for x in guard.traffic(before)), "Stage tag already present")
+        g("run", "services", "update", SERVICE, "--image=" + REGISTRY + "/jscc-service@" + dig["jscc-service"],
+          "--update-env-vars=SOURCE_SHA=" + sha + ",RUNTIME_DATA_SHA=" + sha, "--tag=" + tag, "--no-traffic")
+        staged_service = service()
+        staged, url = stage_verify(before, staged_service, sha, dig["jscc-service"], tag)
+        rr = revision(staged)
+        need(rr["status"]["imageDigest"].endswith(dig["jscc-service"]) and
+             values(rr["spec"]).get("SOURCE_SHA") == sha and values(rr["spec"]).get("RUNTIME_DATA_SHA") == sha
+             and rr["spec"]["serviceAccountName"] == SA, "Staged revision readback mismatch")
+        health(url, sha); held(gen); idle()
+        expected = expected_task(old_job, REGISTRY + "/jscc@" + dig["jscc"], sha)
+        update_job(expected)
+        need(normalized(task()) == expected, "Search task parity failed")
+        held(gen); idle()
+        need(remote_main() == control and service() == staged_service, "Precutover drift")
+        cutover_attempted = True
+        g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + staged + "=100")
+        current = service()
+        need(guard.serving(current) == staged and guard.protected(current) == guard.protected(before)
+             and guard.serving_revision_identity(current, revision(staged), sha)
+             and normalized(task()) == expected, "Final pair/config readback failed")
+        health(current["status"]["url"], sha); held(gen)
+        owned = [x for x in guard.traffic(current) if x.get("tag") == tag]
+        need(len(owned) == 1 and owned[0].get("revisionName") == staged, "Staging tag ownership lost")
+        g("run", "services", "update-traffic", SERVICE, "--remove-tags=" + tag)
+        final = service()
+        need(guard.serving(final) == staged and guard.protected(final) == guard.protected(before)
+             and guard.serving_revision_identity(final, revision(staged), sha)
+             and normalized(task()) == expected
+             and not any(x.get("tag") == tag for x in guard.traffic(final)), "Final cleanup/readback failed")
+        health(final["status"]["url"], sha); held(gen)
+        write(evidence, "release-readback.json", {"sha": sha, "tree": rel["tree"], "control_sha": control,
+              "revision": staged, "digests": dig, "traffic": 100, "functional_acceptance": "PENDING", "retrieve": "NOT_EXECUTED"})
+        safe = True
+    except BaseException:
+        event("RELEASE_FAILURE", lock_generation=gen)
+        try:
+            held(gen)
+            current = service()
+            current_job = normalized(task())
+            need(guard.serving(current) in (old_rev, staged) and guard.protected(current) == guard.protected(before)
+                 and current_job in (normalized(old_job), expected), "Concurrent change; no forced rollback")
+            if cutover_attempted and guard.serving(current) != old_rev:
+                g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + old_rev + "=100")
+            if current_job != normalized(old_job):
+                update_job(old_job)
+            need(guard.serving(service()) == old_rev and normalized(task()) == normalized(old_job), "Rollback pair mismatch")
+            health(before["status"]["url"], old_sha)
+            event("ROLLBACK_READBACK_PASS", revision=old_rev)
+        except BaseException as e:
+            event("ROLLBACK_UNVERIFIED", reason=str(e))
+        raise
+    finally:
+        if safe:
+            release_lock(gen)
+        else:
+            event("LOCK_RETAINED_FOR_RECOVERY", generation=gen)
+    event("DEV_TECHNICAL_DEPLOY_PASS", sha=sha, revision=staged, functional_acceptance="PENDING", retrieve="NOT_EXECUTED")
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sha", required=True)
+    parser.add_argument("--pr", required=True, type=int)
+    parser.add_argument("--review-comment-id", required=True, type=int)
+    parser.add_argument("--execute", action="store_true")
+    args = parser.parse_args()
+    need(SHA.fullmatch(args.sha) and args.pr > 0 and args.review_comment_id > 0, "Invalid release arguments")
+    root = Path(__file__).resolve().parents[2]
+    control = check_control(root, args.sha)
+    check_channel(args.execute)
+    rel = verify_release(args.pr, args.sha, args.review_comment_id)
+    before, old_job = service(), task()
+    old_rev, old_sha = baseline(before, old_job)
+    need(old_sha != args.sha, "Candidate already serving; reconcile evidence, no blind repeat")
+    git(root, "merge-base", "--is-ancestor", old_sha, args.sha)
+    need(not git(root, "diff", "--name-only", old_sha, args.sha, "--", "command-api/migrations",
+                 "data/sources.json", "data/source-categories.json", "data/nomenclatures.json"),
+         "Migration/catalog delta outside paired release contract")
+    absent(LOCK); idle(); registry_preflight(args.sha)
+    with tempfile.TemporaryDirectory(prefix="jscc-paired-dev-") as tmp:
+        work = Path(tmp)
+        src = work / "source"
+        git(root, "worktree", "add", "--detach", str(src), args.sha)
+        try:
+            verify_checkout(src, rel)
+            health(before["status"]["url"], old_sha)
+            event("PREFLIGHT_PASS", baseline=old_sha, candidate=args.sha, control_sha=control,
+                  source_date_epoch=rel["epoch"], plan_sha256=hash_json(build_plan(args.sha, rel["epoch"])))
+            if not args.execute:
+                return
+            confirm(rel, control, old_sha)
+            need(remote_main() == control and check_control(root, args.sha) == control, "Control changed during confirmation")
+            receipt = gh(f"issues/comments/{args.review_comment_id}")
+            need(validate_review(receipt, args.pr, rel["head"], rel["tree"]) == rel["review_fingerprint"],
+                 "Review changed during confirmation")
+            evidence = Path.home() / ".jscc" / "releases" / args.sha
+            evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
+            write(evidence, "authorization.json", {**rel, "control_sha": control, "baseline": old_sha,
+                  "method": "INTERACTIVE_OWNER_CONFIRMATION"})
+            deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha)
+        finally:
+            git(root, "worktree", "remove", "--force", str(src))
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Exception, KeyboardInterrupt) as e:
+        event("STOP", reason=str(e))
+        sys.exit(1)
