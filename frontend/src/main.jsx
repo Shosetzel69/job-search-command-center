@@ -593,7 +593,11 @@ function App(){
 
   useEffect(()=>{if(auth.status==='authenticated'&&auth.role!=='ADMIN'&&view==='admin')setView('jobs');},[auth.status,auth.role,view]);
 
-  const rememberUi=useCallback((selected=detailJob)=>writeUiState({view,filters,selectedJobId:selected?.id||null,scrollY:window.scrollY}),[view,filters,detailJob]);
+  const rememberUi=useCallback((selected=detailJob)=>{
+    const owner=displayOwnerRef.current;
+    if(owner&&dataState.status!=='ready')return false;
+    return writeUiState({view,...(owner?{owner:owner.userId+':'+owner.profileId}:{filters}),selectedJobId:selected?.id||null,scrollY:window.scrollY});
+  },[view,filters,detailJob,dataState.status]);
   useEffect(()=>{if(auth.status==='authenticated')rememberUi();},[auth.status,rememberUi]);
   useEffect(()=>{if(auth.status!=='authenticated')return undefined;const save=()=>rememberUi();window.addEventListener('pagehide',save);return()=>window.removeEventListener('pagehide',save);},[auth.status,rememberUi]);
 
@@ -733,6 +737,7 @@ function App(){
 
   const handleCredential=useCallback(async (credential,emailLogin=false)=>{
     const durableDisplay=environmentBadge(environment)==='DEV';
+    const returnContext=durableDisplay?readUiState():null;
     if(durableDisplay)clearData();
     const generation=++sessionGenerationRef.current;
     pollGenerationRef.current+=1;
@@ -745,7 +750,14 @@ function App(){
       if(emailLogin){try{localStorage.removeItem('jobSearchGoogleAutoRestoreDisabled');localStorage.removeItem('jobSearchGoogleLoginHint');}catch{}setLoginHint(null);}
       setAllowAutoRestore(true);
       if(durableDisplay){
-        displayOwnerRef.current={generation,userId:String(session.user_id||'').toLowerCase(),profileId:String(session.profile_id||'').toLowerCase()};
+        const owner={generation,userId:String(session.user_id||'').toLowerCase(),profileId:String(session.profile_id||'').toLowerCase()};
+        displayOwnerRef.current=owner;
+        if(returnContext?.owner===owner.userId+':'+owner.profileId){
+          const restoredView=returnContext.view==='admin'&&role!=='ADMIN'?'jobs':returnContext.view;
+          initialUiRef.current={...returnContext,view:restoredView};
+          restoredScrollRef.current=false;restoredJobRef.current=false;
+          activeViewRef.current=restoredView;setView(restoredView);
+        }
         setDataState({status:'loading',error:null});
       }
       setAuth({status:'authenticated',token:COOKIE_SESSION_BEARER,email,role,userId:session.user_id,profileId:session.profile_id,error:null});
