@@ -695,6 +695,7 @@ function App(){
           throw Error('Display preferences account changed');
         const hydrated=normalizeDisplayPreferences(displayPayload.display??{},criteria.freshness??24);
         currentFilters=hydrated.filters;
+        filtersRef.current=currentFilters;setFilters(currentFilters);
         activeKpiRef.current=hydrated.kpiFilter;setKpiFilter(hydrated.kpiFilter);
         const searchProfileId=displayPayload.search_profile_id;
         const isCurrent=()=>generation===sessionGenerationRef.current&&displayOwnerRef.current===displayOwner;
@@ -773,7 +774,7 @@ function App(){
       displaySaved=await writer.flush();
       if(epoch!==sessionGenerationRef.current)return;
     }
-    clearData(); // invalidate local data before network logout
+    clearData(); // synchronous invalidation before network logout
     const generation=sessionGenerationRef.current;
     setAuth({status:'authenticating',token:null,email:null,role:null,error:null});
     setDataState({status:'idle',error:null});
@@ -789,6 +790,8 @@ function App(){
   const deleteCurrentAccount=useCallback(async()=>{
     if(deletingAccount||deleteAccountConfirmation!=='STERGE')return;
     const generation=++sessionGenerationRef.current;
+    const priorDisplayOwner=displayOwnerRef.current;
+    displayOwnerRef.current=null;displayWriterRef.current=null;setDisplaySaveStatus('idle');
     setDeletingAccount(true);
     try{
       await commandApi('/me/account',auth.token,{method:'DELETE'});
@@ -802,11 +805,14 @@ function App(){
       setDeleteAccountOpen(false);setDeleteAccountConfirmation('');
       notify({key:'noticeDeleted'},'success');
     }catch(error){
-      if(generation===sessionGenerationRef.current)notify({key:'noticeDeleteFailed',detail:error.message},'error');
+      if(generation===sessionGenerationRef.current){
+        if(priorDisplayOwner){displayOwnerRef.current={...priorDisplayOwner,generation};try{await loadData(auth.token,auth.role,generation);}catch{/* loadData exposes the retry panel */}}
+        notify({key:'noticeDeleteFailed',detail:error.message},'error');
+      }
     }finally{
       setDeletingAccount(false);
     }
-  },[auth.token,deletingAccount,deleteAccountConfirmation,clearData,notify,ownerScope]);
+  },[auth.token,auth.role,deletingAccount,deleteAccountConfirmation,clearData,notify,ownerScope,loadData]);
 
   const retryData=useCallback(()=>{if(!auth.token)return;const generation=sessionGenerationRef.current;loadData(auth.token,auth.role,generation).then(()=>{if(generation===sessionGenerationRef.current)notify({key:'noticeReloaded'},'success');}).catch(error=>{if(generation===sessionGenerationRef.current)notify({key:'noticeLoadFailed',detail:error.message},'error');});},[auth.token,auth.role,loadData,notify]);
 
