@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 
-import { adminRefresh, decideAdminRefresh } from '../src/admin-refresh.js';
+import { adminRefresh, decideAdminRefresh, scheduledRefresh } from '../src/admin-refresh.js';
 import { aggregateAdminRefreshScopes } from '../src/db/cross-tenant-refresh-scope-aggregator.js';
 import { buildRetrieveRequest } from '../src/retrieve-scope.js';
 
@@ -396,4 +396,20 @@ test('ADMIN retains distinct per-profile exclusions and ignores FIT-only prefere
   assert.deepEqual(us.excluded_role_keywords,['Sales']);
   assert.deepEqual(us.work_modes,['remote','hybrid','onsite']);
   assert.deepEqual(us.contract_types,[]);
+});
+
+const schedulerEnv={APP_ENV:'dev',JSCC_RUNTIME_BACKEND:'gcp',GCP_PROJECT_ID:'jscc-dev',
+ GCP_REGION:'europe-west1',GCP_RUNTIME_BUCKET:'jscc-dev-runtime-828902654738',
+ GCP_SEARCH_JOB:'jscc-search-dev',SEARCH_MODE:'disabled',JSCC_DEV_SCHEDULER_ENABLED:'true',
+ JSCC_DEV_SCHEDULER_CALLER_SUB:'123456789012345678901'};
+test('scheduled refresh reuses sufficient coverage; due stale coverage uses the shared bounded policy path',async()=>{
+ const env={...baseEnv,...schedulerEnv};
+ let calls=[];
+ const dispatch=async(...args)=>{calls.push(args);return {name:'fixture',run_id:'scheduled-1'};};
+ assert.equal((await scheduledRefresh(env,deps({dispatch}))).outcome,'REUSED_CORPUS');
+ assert.equal(calls.length,0);
+ const started=await scheduledRefresh(env,deps({readCoverage:async()=>coverage('STALE'),dispatch}));
+ assert.equal(started.outcome,'STARTED_RUN');assert.equal(started.run_id,'scheduled-1');
+ assert.equal(calls.length,1);assert.equal(calls[0][2],'scheduled');assert.equal(calls[0][3],true);
+ assert.equal(calls[0][4],'policy');assert.match(calls[0][5].request_signature,/^[0-9a-f]{64}$/);
 });

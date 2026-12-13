@@ -1,4 +1,4 @@
-import { SCHEDULER_ACTIVATION_ALLOWED } from './scheduler-calendar.js';
+import { schedulerActivationAllowed } from './scheduler-calendar.js';
 import { randomUUID } from 'node:crypto';
 import { devProductRuntime } from './dev-installation.js';
 import { CANDIDATE_MANAGED_DATA_FILES } from '../../shared/runtime-data.mjs';
@@ -324,7 +324,7 @@ function fullRunArgs(dev = false) {
 export async function dispatchWorkflow(env, runtime, runTrigger = 'manual-ui', checkActive = true, executionMode = 'policy', retrieveRequest = null) {
   if (!['manual-ui','admin-ui','scheduled','system'].includes(runTrigger)) throw runtimeError('Invalid run trigger', 400);
   if (!['policy','manual-full'].includes(executionMode)) throw runtimeError('Invalid execution mode', 400);
-  if (runTrigger === 'scheduled' && (!SCHEDULER_ACTIVATION_ALLOWED || runtime?.appEnv !== 'dev' ||
+  if (runTrigger === 'scheduled' && (!schedulerActivationAllowed(env) || runtime?.appEnv !== 'dev' ||
       env.APP_ENV !== 'dev' || executionMode !== 'policy' || checkActive !== true)) {
     throw runtimeError('Scheduled Retrieve is not authorized', 403);
   }

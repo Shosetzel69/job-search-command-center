@@ -94,12 +94,19 @@ function Tabs({ value, onChange, items }) {
   </nav>;
 }
 
-function Overview({ sources, runStatus, onNavigate }) {
+function Overview({ sources, runStatus, onNavigate, token, environment }) {
   const t=useText();
+  const [scheduler,setScheduler]=useState(null);
+  const dev=String(environment||'').toLowerCase()==='dev';
+  useEffect(()=>{
+    let active=true;setScheduler(null);
+    if(dev)api('/admin/scheduler',token).then(p=>{if(active)setScheduler(p.scheduler);}).catch(()=>{});
+    return()=>{active=false;};
+  },[token,dev]);
   const summary = adminSourceSummary(sources);
   const activeRun = ['queued','pending','running','in_progress'].includes(runStatus?.status);
   const cards = [
-    [t('adminAutomation'),'OFF',t('adminSchedulerLater')],
+    [t('adminAutomation'),dev&&!scheduler?'—':scheduler?.activation_allowed&&scheduler?.enabled?'ON':'OFF',scheduler?.activation_allowed?`${t('adminNextRun')}: ${formatTime(scheduler.next_run_at)}`:t('adminSchedulerLater')],
     [t('adminCurrentRun'),activeRun ? t('promotionActive') : (runStatus?.status ? t(runStatusKey(runStatus.status)) : '—'),activeRun ? t('adminTrackingActive') : `${t('adminLast')}: ${formatTime(runStatus?.completed_at || runStatus?.started_at)}`],
     [t('adminActiveSources'),String(summary.active),`${sources.length} ${t('adminInRegistry')}`],
     [t('adminValidating'),String(summary.validating),`${summary.problems} ${t('adminWithIssues')}`],
@@ -135,6 +142,7 @@ function DevPurgePanel({token,running,notify,onPurged}) {
 function SchedulerCalendar({token}) {
   const t=useText();
   const [snapshot,setSnapshot]=useState(null);
+  const [enabled,setEnabled]=useState(false);
   const [days,setDays]=useState([]);
   const [times,setTimes]=useState([]);
   const [mode,setMode]=useState('fixed');
@@ -146,7 +154,7 @@ function SchedulerCalendar({token}) {
   const [saved,setSaved]=useState(false);
   const apply=s=>{
     const calendar=s.calendar;
-    setSnapshot(s);setDays(calendar?.days||[]);setTimes(calendar?.times||[]);
+    setSnapshot(s);setEnabled(s.enabled===true);setDays(calendar?.days||[]);setTimes(calendar?.times||[calendar?.start_time||'08:00']);
     setMode(calendar?.mode==='interval'?'interval':'fixed');
     setIntervalHours(calendar?.interval_hours??1);
     setStartTime(calendar?.start_time??'08:00');setEndTime(calendar?.end_time??'22:00');
@@ -171,7 +179,7 @@ function SchedulerCalendar({token}) {
       const calendar=mode==='interval'
         ? {mode:'interval',days,interval_hours:intervalHours,start_time:startTime,end_time:endTime}
         : {days,times};
-      const result=await api('/admin/scheduler',token,{method:'PUT',body:JSON.stringify({enabled:false,timezone:'Europe/Bucharest',calendar})});
+      const result=await api('/admin/scheduler',token,{method:'PUT',body:JSON.stringify({enabled,timezone:'Europe/Bucharest',calendar})});
       apply(result.scheduler);setSaved(true);
     } catch {setError(true);}
     finally{guard.current=false;setBusy(false);}
@@ -179,10 +187,11 @@ function SchedulerCalendar({token}) {
   const dayLabel=i=>t(['schedulerMon','schedulerTue','schedulerWed','schedulerThu','schedulerFri','schedulerSat','schedulerSun'][i]);
   const edit=fn=>{setSaved(false);fn();};
   const control='min-h-11 rounded-xl border border-slate-200 px-3 text-sm disabled:opacity-50';
-  return <Panel className="rb-scheduler-calendar min-w-0" title={<span className="flex flex-wrap items-center justify-between gap-2"><span>{t('adminAutomation')}</span><span className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600">{t('adminStatus')}: {snapshot?.enabled===true?t('schedulerUnexpectedEnabled'):'OFF'}</span></span>} note={<>{t('schedulerDisabledNote')}<span className="block">Europe/Bucharest</span></>}>
+  return <Panel className="rb-scheduler-calendar min-w-0" title={<span className="flex flex-wrap items-center justify-between gap-2"><span>{t('adminAutomation')}</span><span className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600">{t('adminStatus')}: {snapshot?.enabled===true?(snapshot.activation_allowed?'ON':t('schedulerUnexpectedEnabled')):'OFF'}</span></span>} note={<>{t(snapshot?.activation_allowed?'schedulerActiveNote':'schedulerDisabledNote')}<span className="block">Europe/Bucharest</span></>}>
     <div className="space-y-3 text-sm text-slate-600">
       {snapshot&&<>
         {snapshot.schedule_expression&&!snapshot.calendar&&<p role="alert">{t('schedulerLegacyNote')}</p>}
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={enabled} disabled={busy||(!snapshot.activation_allowed&&!enabled)} onChange={e=>edit(()=>setEnabled(e.target.checked))}/>{t('schedulerEnable')}</label>
         <fieldset disabled={busy} className="min-w-0 space-y-1"><legend>{t('schedulerDays')}</legend>
           <div className="flex flex-wrap gap-1">{Array.from({length:7},(_,i)=><label key={i} className="relative min-w-0 cursor-pointer">
             <input className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0" type="checkbox" checked={days.includes(i+1)} onChange={()=>edit(()=>setDays(old=>old.includes(i+1)?old.filter(d=>d!==i+1):[...old,i+1]))}/>
@@ -192,7 +201,7 @@ function SchedulerCalendar({token}) {
         <fieldset disabled={busy} className="min-w-0 space-y-1">
           <legend>{t('schedulerMode')}</legend>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-50 p-1">
-            {[['fixed','schedulerFixed'],['interval','schedulerInterval']].map(([value,label])=><label key={value} className="relative min-w-0 cursor-pointer"><input className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0" type="radio" name="scheduler-mode" checked={mode===value} onChange={()=>edit(()=>setMode(value))}/><span className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-sky-400 peer-disabled:opacity-50">{t(label)}</span></label>)}
+            {[['fixed','schedulerFixed'],['interval','schedulerInterval']].map(([value,label])=><label key={value} className="relative min-w-0 cursor-pointer"><input className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0" type="radio" name="scheduler-mode" checked={mode===value} onChange={()=>edit(()=>{if(value==='fixed'&&!times.length)setTimes([startTime]);setMode(value);})}/><span className="flex min-h-11 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-sky-400 peer-disabled:opacity-50">{t(label)}</span></label>)}
           </div>
         </fieldset>
         {mode==='fixed'?<fieldset disabled={busy} className="min-w-0 space-y-1"><legend>{t('schedulerTimes')}</legend>
@@ -217,7 +226,7 @@ function SchedulerCalendar({token}) {
           <p className="text-xs text-slate-500">{t('schedulerIntervalHint')}</p>
         </fieldset>}
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-slate-50 p-3 text-xs">
-          {[[t('schedulerPreview'),formatTime(snapshot.next_calendar_slot_at)],[t('adminNextRun'),'—'],[t('adminLastRun'),formatTime(snapshot.last_triggered_at)],[t('schedulerLastSkipped'),formatTime(snapshot.last_skipped_at)]].map(([label,value])=><div key={label} className="min-w-0 break-words"><dt className="text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-900">{value}</dd></div>)}
+          {[[t('schedulerPreview'),formatTime(snapshot.next_calendar_slot_at)],[t('adminNextRun'),formatTime(snapshot.next_run_at)],[t('adminLastRun'),formatTime(snapshot.last_triggered_at)],[t('schedulerLastSkipped'),formatTime(snapshot.last_skipped_at)]].map(([label,value])=><div key={label} className="min-w-0 break-words"><dt className="text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-900">{value}</dd></div>)}
         </dl>
       </>}
       {!snapshot&&!error&&<p role="status">{t('schedulerLoading')}</p>}
@@ -763,7 +772,7 @@ export default function AdminShell({
   return <div className="space-y-5">
     <Tabs value={section} onChange={setSection} items={ADMIN_SECTIONS.map(key => [key, t(({overview:'adminOverview',update:'adminUpdate',sources:'adminSources',nomenclatures:'adminNomenclatures',coverage:'adminCoverage',users:'adminUsers',logs:'adminLogs'})[key])])}/>
     {runStatus&&<div className="rb-admin-band"><span>{t('adminLastRun')}</span><Pill tone={runStatus.status==='completed'?'green':runStatus.status==='failed'?'red':runStatus.status==='completed_with_errors'?'amber':'blue'}>{t(runStatusKey(runStatus.status))}</Pill><span>{formatTime(runStatus.completed_at||runStatus.started_at)}</span></div>}
-    {section === 'overview' && <Overview sources={governedSources} runStatus={runStatus} onNavigate={setSection}/>} 
+    {section === 'overview' && <Overview sources={governedSources} runStatus={runStatus} onNavigate={setSection} token={token} environment={environment}/>} 
     {section === 'update' && <UpdateData runStatus={runStatus} running={running} onRun={onRun} environment={environment} token={token} notify={notify} onPurged={onPurged}/>} 
     {section === 'sources' && <SourcesAdmin {...props}/>} 
     {section === 'nomenclatures' && <NomenclaturesAdmin token={token} notify={notify}/>} 

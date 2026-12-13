@@ -1,4 +1,4 @@
-import { SCHEDULER_ACTIVATION_ALLOWED } from './scheduler-calendar.js';
+import { schedulerActivationAllowed } from './scheduler-calendar.js';
 import { BUILD_IDENTITY } from './build-identity.generated.js';
 import { assertEnvironmentConfig, manualSearchExecutionMode } from './environment-config.js';
 import { activeWorkflowRun, dispatchWorkflow } from './runtime-backend.js';
@@ -91,8 +91,7 @@ export async function adminRefresh(authContext, env = process.env, options = {})
 
 // Internal system entry; no synthetic user identity and no public route.
 export async function scheduledRefresh(env = process.env, options = {}) {
-  if (!SCHEDULER_ACTIVATION_ALLOWED || env.APP_ENV !== 'dev' ||
-      env.JSCC_RUNTIME_BACKEND !== 'gcp') {
+  if (!schedulerActivationAllowed(env)) {
     return {outcome:'BLOCKED_BY_POLICY',reason:'SCHEDULER_NOT_AUTHORIZED'};
   }
   return globalRefresh(env,{...options,intent:'coverage'},'scheduled');

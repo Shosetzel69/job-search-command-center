@@ -1,4 +1,4 @@
-import { SCHEDULER_TIMEZONE, encodeCalendar, schedulerCalendarView } from './scheduler-calendar.js';
+import { SCHEDULER_TIMEZONE, encodeCalendar, schedulerCalendarView, schedulerActivationAllowed } from './scheduler-calendar.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { getPool, withTransaction } from './db/pool.js';
 import {collectDevSchemaInventory,collectDevRuntimeHealth} from './db/dev-schema-inventory.js';
@@ -1806,26 +1806,26 @@ export async function schedulerConfig(authContext, env = process.env, { db = get
   return schedulerCalendarView(result.rows?.[0] || {
     enabled:false, schedule_expression:null, timezone:SCHEDULER_TIMEZONE,
     last_triggered_at:null,last_run_id:null,state:{},
-  });
+  },new Date(),schedulerActivationAllowed(env));
 }
 
-export async function saveSchedulerConfig(authContext, input, env = process.env, { db = getPool(env) } = {}) {
+export async function saveSchedulerConfig(authContext, input, env = process.env, { db = getPool(env), maintenanceActive=devPurgeActive } = {}) {
   requireAdmin(authContext);
   if (String(env.APP_ENV || '').toLowerCase() !== 'dev') throw httpError('Scheduler configuration is DEV only',403);
   const source = jsonObject(input);
-  if (source.enabled !== false) throw httpError('Scheduler activation is not authorized',409);
+  if (source.enabled !== false && (source.enabled !== true || !schedulerActivationAllowed(env))) throw httpError('Scheduler activation is not authorized',409);
   if (source.timezone !== SCHEDULER_TIMEZONE || !Object.hasOwn(source,'calendar') ||
       Object.hasOwn(source,'schedule_expression')) throw httpError('Invalid scheduler calendar configuration',400);
   const expression = encodeCalendar(source.calendar);
   await withTransaction(async tx => {
     await tx.query('SELECT singleton FROM scheduler_config WHERE singleton=true FOR UPDATE');
-    if (await devPurgeActive(env)) throw httpError('DEV DB Purge in progress',409);
+    if (await maintenanceActive(env)) throw httpError('DEV DB Purge in progress',409);
     await tx.query(
       `INSERT INTO scheduler_config(singleton,enabled,schedule_expression,timezone,updated_at)
-       VALUES (true,false,$1,$2,now())
-       ON CONFLICT(singleton) DO UPDATE SET enabled=false,
+       VALUES (true,$3,$1,$2,now())
+       ON CONFLICT(singleton) DO UPDATE SET enabled=EXCLUDED.enabled,
          schedule_expression=EXCLUDED.schedule_expression,timezone=EXCLUDED.timezone,updated_at=now()`,
-      [expression,SCHEDULER_TIMEZONE],
+      [expression,SCHEDULER_TIMEZONE,source.enabled],
     );
   },{env,db});
   return schedulerConfig(authContext,env,{db});

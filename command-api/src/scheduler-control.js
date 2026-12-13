@@ -1,5 +1,6 @@
 import { getPool, withTransaction } from './db/pool.js';
-import { evaluateSchedulerTick } from './scheduler-calendar.js';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { evaluateSchedulerTick, schedulerActivationAllowed, SCHEDULER_AUDIENCE } from './scheduler-calendar.js';
 import { scheduledRefresh } from './admin-refresh.js';
 import { devPurgeActive } from './runtime-gcp.js';
 
@@ -14,7 +15,7 @@ async function claimSlot(env, now, db) {
       WHERE c.singleton=true`
   )).rows?.[0];
   if(!snapshot) return {outcome:'NO_OP',reason:'SCHEDULER_STATE_MISSING'};
-  const preliminary=evaluateSchedulerTick(snapshot,now);
+  const preliminary=evaluateSchedulerTick(snapshot,now,schedulerActivationAllowed(env));
   if(!['DUE','SKIPPED_STALE'].includes(preliminary.outcome)) return preliminary;
   if(preliminary.outcome==='DUE'&&await devPurgeActive(env)) {
     return {outcome:'NO_OP',reason:'MAINTENANCE_ACTIVE'};
@@ -27,7 +28,7 @@ async function claimSlot(env, now, db) {
     )).rows?.[0];
     const state=(await tx.query('SELECT state FROM scheduler_state WHERE singleton=true FOR UPDATE')).rows?.[0];
     if(!config||!state) return {outcome:'NO_OP',reason:'SCHEDULER_STATE_MISSING'};
-    const decision=evaluateSchedulerTick({...config,state:state.state},now);
+    const decision=evaluateSchedulerTick({...config,state:state.state},now,schedulerActivationAllowed(env));
     if(!['DUE','SKIPPED_STALE'].includes(decision.outcome)) return decision;
     if(decision.outcome!==preliminary.outcome||decision.slot!==preliminary.slot) {
       return {outcome:'NO_OP',reason:'SLOT_CHANGED'};
@@ -85,13 +86,51 @@ export async function executeSchedulerTick({claim,refresh,finish}) {
   return {...result,slot:decision.slot};
 }
 
-// Internal only. No HTTP, Cloud Scheduler or service account wiring in this slice.
+// Shared scheduler control; the only HTTP entry point is the scoped OIDC handler below.
 export async function runSchedulerTick(env=process.env,{now=new Date(),db}={}) {
   if(!devGcp(env)) return {outcome:'NO_OP',reason:'ENVIRONMENT_NOT_AUTHORIZED'};
+  if(!schedulerActivationAllowed(env)) return {outcome:'NO_OP',reason:'ACTIVATION_BLOCKED'};
   const pool=db??getPool(env);
   return executeSchedulerTick({
     claim:()=>claimSlot(env,now,pool),
     refresh:onDispatchStart=>scheduledRefresh(env,{onDispatchStart}),
     finish:(slot,result)=>finishSlot(env,slot,result,new Date(),pool),
   });
+}
+
+// The service can serve a public SPA. Authenticate the machine caller here,
+// independently of browser sessions; never treat Scheduler headers as identity.
+export const SCHEDULER_TICK_PATH='/admin/dev/scheduler/tick';
+const schedulerJwks=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+const tickReply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{
+  'content-type':'application/json','cache-control':'no-store'
+}});
+export async function verifySchedulerCaller(request,env,verify=jwtVerify) {
+  if(!schedulerActivationAllowed(env)||request.headers.has('Origin')||request.headers.has('Cookie'))return false;
+  const token=request.headers.get('Authorization')?.match(/^Bearer ([^\s]+)$/)?.[1];
+  if(!token||token.length>8192)return false;
+  try {
+    const {payload}=await verify(token,schedulerJwks,{
+      issuer:['https://accounts.google.com','accounts.google.com'],
+      audience:SCHEDULER_AUDIENCE,algorithms:['RS256'],requiredClaims:['sub','iat','exp'],maxTokenAge:'1h'
+    });
+    return payload.sub===env.JSCC_DEV_SCHEDULER_CALLER_SUB&&payload.aud===SCHEDULER_AUDIENCE;
+  }catch{return false;}
+}
+export async function handleSchedulerTick(request,env,{authorize=verifySchedulerCaller,tick=runSchedulerTick}={}) {
+  if(!schedulerActivationAllowed(env))return tickReply({error:'not_found'},404);
+  if(request.method!=='POST')return tickReply({error:'method_denied'},405);
+  if(!(await authorize(request,env)))return tickReply({error:'forbidden'},403);
+  const url=new URL(request.url);
+  if(url.pathname!==SCHEDULER_TICK_PATH||url.search)return tickReply({error:'invalid_tick'},400);
+  // No request-provided time, scope, profile, source or execution mode.
+  try {
+    const result=await tick(env);
+    const receipt={outcome:result.outcome,reason:result.reason??null,slot:result.slot??null,run_id:result.run_id??null};
+    console.log(JSON.stringify({event:'scheduler_tick',...receipt}));
+    return tickReply(receipt);
+  }catch {
+    console.error(JSON.stringify({event:'scheduler_tick',outcome:'ERROR'}));
+    return tickReply({error:'scheduler_tick_failed'},503);
+  }
 }

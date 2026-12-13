@@ -7,6 +7,7 @@ import { handleAuthRoute, handleAuthenticatedRoute, sessionContext } from './mul
 import { clearSessionCookie } from './session-cookie.js';
 import { databaseReadiness } from './db/readiness.js';
 import { DIAGNOSTIC_PATH,handleDevNileDiagnostic } from './dev-nile-diagnostic.js';
+import { SCHEDULER_TICK_PATH,handleSchedulerTick } from './scheduler-control.js';
 
 const GITHUB_ACTIONS_OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
 const PROTECTED_DATA = protectedDataPaths();
@@ -70,6 +71,7 @@ export default {
         return noStoreResponse(json(await databaseReadiness(env)));
       }
 
+      if (url.pathname===SCHEDULER_TICK_PATH) return noStoreResponse(await handleSchedulerTick(request,env));
       if (url.pathname===DIAGNOSTIC_PATH) return noStoreResponse(await handleDevNileDiagnostic(request,env));
       const authRoute = await handleAuthRoute(request, env);
       if (authRoute) return noStoreResponse(authRoute);
