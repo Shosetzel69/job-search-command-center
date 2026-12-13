@@ -847,6 +847,35 @@ export async function savePreferences(authContext, effective, env = process.env,
   }, { env, db });
 }
 
+// #515: deliberately separate from Search Profile preferences and versioning.
+export async function readDisplayPreferences(authContext, env = process.env, { db = getPool(env) } = {}) {
+  if(env.APP_ENV!=='dev')throw httpError('Display preferences unavailable',404);
+  return withTenantTransaction(authContext, async tx => {
+    const profile=await resolveActiveSearchProfileTx(tx);
+    const key='display_filters_v1:'+profile.search_profile_id;
+    const result=await tx.query(
+      'SELECT preferences -> $2::text AS display FROM profile_ui_preferences WHERE tenant_id=$1',
+      [tx.tenantId,key]);
+    return {search_profile_id:profile.search_profile_id,display:result.rows?.[0]?.display??null};
+  }, {env,db});
+}
+export async function saveDisplayPreferences(authContext, expectedSearchProfileId, display, env = process.env, { db = getPool(env) } = {}) {
+  if(env.APP_ENV!=='dev')throw httpError('Display preferences unavailable',404);
+  return withTenantTransaction(authContext, async tx => {
+    const profileId=await lockActiveEvaluationProfile(tx);
+    if(profileId!==expectedSearchProfileId)throw httpError('Search Profile changed',409);
+    const patch=JSON.stringify({['display_filters_v1:'+profileId]:display});
+    await tx.query(
+      `INSERT INTO profile_ui_preferences(tenant_id,preferences,updated_at)
+       VALUES ($1,$2::jsonb,now())
+       ON CONFLICT(tenant_id) DO UPDATE SET
+         preferences=profile_ui_preferences.preferences || EXCLUDED.preferences,
+         updated_at=now()`,
+      [tx.tenantId,patch]);
+    return {search_profile_id:profileId,display};
+  }, {env,db});
+}
+
 export async function readCollectionPolicy(env = process.env, { db = getPool(env) } = {}) {
   const result = await db.query('SELECT policy FROM collection_policy WHERE singleton = true');
   return result.rows?.[0]?.policy || {};
