@@ -46,6 +46,7 @@ function cleanFilters(input = {}) {
 export function sanitizeUiState(input = {}) {
   return {
     schema_version:1,
+    ...(typeof input.owner==='string'&&/^[0-9a-f-]{36}:[0-9a-f-]{36}$/.test(input.owner)?{owner:input.owner}:{}),
     view:VIEWS.has(input.view) ? input.view : input.view==='review'?'analysis':'jobs',
     filters:cleanFilters(input.view==='unclassified'?{...input.filters,unknownFamily:true}:input.filters),
     selectedJobId:input.selectedJobId ? String(input.selectedJobId) : null,
