@@ -33,6 +33,8 @@ import {
   saveCapacityPolicy,
   saveCollectionPolicy,
   savePreferences,
+  readDisplayPreferences,
+  saveDisplayPreferences,
   advancePreparedTenantModel,
   saveSchedulerConfig,
   splitLegacyConfig,
@@ -49,6 +51,7 @@ import { devPurgeActive } from './runtime-gcp.js';
 import { advanceProfileEvaluation } from './evaluation-advance.js';
 import { listGlobalProfileJobs } from './global-job-listing.js';
 import {assertJobStateOwner} from './job-state-owner.js';
+import {normalizeDisplayPreferences,validateDisplayPreferences} from '../../shared/display-preferences.mjs';
 
 import {emailAuthReady,executeEmailAuth} from './email-auth-service.js';
 
@@ -318,6 +321,27 @@ export async function handleAuthenticatedRoute(request, env, context) {
     requireSameOrigin(request, env);
     const result = await deleteOwnAccount(context, env);
     return withCookie(json(result), clearSessionCookie());
+  }
+
+  if (url.pathname === '/me/ui-preferences' && env.APP_ENV==='dev') {
+    const owner={user_id:String(context.user_id).toLowerCase(),profile_id:String(context.profile_id).toLowerCase()};
+    if(request.method==='GET'){
+      const result=await readDisplayPreferences(context,env);
+      return json({schema_version:'1.0',...owner,...result,display:result.display===null?null:normalizeDisplayPreferences(result.display)});
+    }
+    if(request.method==='PUT'){
+      requireSameOrigin(request,env);
+      const raw=await request.text();
+      if(raw.length>16000)throw Object.assign(new Error('Display preferences too large'),{status:413});
+      let body;try{body=JSON.parse(raw);}catch{throw Object.assign(new Error('Invalid display preferences JSON'),{status:400});}
+      if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join(',')!=='display,expected_profile_id,expected_search_profile_id,expected_user_id')
+        throw Object.assign(new Error('Invalid display preferences envelope'),{status:400});
+      assertJobStateOwner(context,body);
+      const display=validateDisplayPreferences(body.display);
+      const result=await saveDisplayPreferences(context,body.expected_search_profile_id,display,env);
+      return json({schema_version:'1.0',...owner,...result});
+    }
+    return json({error:'Method not allowed'},405);
   }
 
   if (request.method === 'GET' && url.pathname === '/me/preferences') {
