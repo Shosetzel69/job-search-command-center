@@ -421,10 +421,39 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
       'SELECT preferences FROM profile_ui_preferences WHERE tenant_id=$1',[tx.tenantId])).rows[0],{env,db:runtimeDb});
     assert.deepEqual(uiRow.preferences.unrelated,{keep:true});
     const resetDisplay=normalizeDisplayPreferences();
-    await Promise.all([savePreferences(user,criteriaBeforeDisplay,env,options),
+    // Exercise two real, independent concurrent writes. A round-trip of the
+    // initial effective config materializes legacy geographic aliases, so it
+    // is not a no-op on an unconfigured profile.
+    const concurrentCriteria={
+      ...criteriaBeforeDisplay,
+      target_country_codes:['BE'],
+      remote_eligible_country_codes:['RO'],
+    };
+    const expectedCriteria={
+      ...concurrentCriteria,
+      search_country_codes:['BE'],
+      eligible_remote_country_codes:['RO'],
+    };
+    const ownerCriteriaBefore=await effectiveConfig(ownerA,env,options);
+    const ownerVersionBefore=(await resolveActiveSearchProfile(ownerA,env,options)).profile_version;
+    await Promise.all([savePreferences(user,concurrentCriteria,env,options),
       saveDisplayPreferences(user,activeProfile.search_profile_id,resetDisplay,env,options)]);
     assert.deepEqual((await readDisplayPreferences(user,env,options)).display,resetDisplay);
-    assert.deepEqual(await effectiveConfig(user,env,options),criteriaBeforeDisplay);
+    assert.deepEqual(await effectiveConfig(user,env,options),expectedCriteria);
+    assert.equal((await resolveActiveSearchProfile(user,env,options)).profile_version,activeProfile.profile_version+1);
+    assert.deepEqual((await readDisplayPreferences(ownerA,env,options)).display,ownerDisplay);
+    assert.deepEqual(await effectiveConfig(ownerA,env,options),ownerCriteriaBefore);
+    assert.equal((await resolveActiveSearchProfile(ownerA,env,options)).profile_version,ownerVersionBefore);
+    const afterResetRow=await withTenantTransaction(user,async tx=>(await tx.query(
+      'SELECT preferences FROM profile_ui_preferences WHERE tenant_id=$1',[tx.tenantId])).rows[0],{env,db:runtimeDb});
+    assert.deepEqual(afterResetRow.preferences.unrelated,{keep:true});
+    await saveDisplayPreferences(user,activeProfile.search_profile_id,display,env,options);
+    assert.deepEqual(await effectiveConfig(user,env,options),expectedCriteria);
+    assert.equal((await resolveActiveSearchProfile(user,env,options)).profile_version,activeProfile.profile_version+1);
+    await saveDisplayPreferences(user,activeProfile.search_profile_id,resetDisplay,env,options);
+    assert.deepEqual((await readDisplayPreferences(user,env,options)).display,resetDisplay);
+    assert.deepEqual(await effectiveConfig(user,env,options),expectedCriteria);
+    assert.equal((await resolveActiveSearchProfile(user,env,options)).profile_version,activeProfile.profile_version+1);
 
     const versionBeforePreferences = (await resolveActiveSearchProfile(user, env, { db:runtimeDb })).profile_version;
     const criteria = {
