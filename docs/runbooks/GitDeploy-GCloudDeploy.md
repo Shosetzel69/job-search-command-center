@@ -30,7 +30,7 @@ For the reviewed #523 scheduler opt-in (only the two approved literal environmen
 python3 -m scripts.deploy.paired_dev --sha <serving-product-SHA> --pr <PR-number> --review-comment-id <independent-review-comment> --scheduler-caller-sub <dedicated-SA-uniqueId>
 ```
 
-Append `--execute` only under the separate interactive owner gate. The preview binds the exact delta hash. No image build, Search Job update, Scheduler creation/enablement, IAM or calendar mutation. The dedicated caller subject is read back from IAM before use; existing Scheduler config and state are inventoried read-only. App integrations and Scheduler must use the stable canonical service URL, not a candidate tag. The legacy shell Service-only deployment is retired (read-only diagnostics only).
+Append `--execute` only under the separate interactive owner gate. The preview binds the exact delta hash. No image build, Search Job update, Scheduler creation/enablement, IAM or calendar mutation. The dedicated caller subject is read back from IAM before use; existing Cloud Scheduler config and state are inventoried read-only, before confirmation and under the release lock. The app calendar is not modified by the executor; verify its persisted OFF state separately before enabling the #523 integration. The release does not independently attest application calendar state. App integrations and Scheduler must use the stable canonical service URL, not a candidate tag. The legacy shell Service-only mutation lane is retired (read-only diagnostics only, not a canonical release preflight).
 
 ## Tag lifecycle and recovery
 

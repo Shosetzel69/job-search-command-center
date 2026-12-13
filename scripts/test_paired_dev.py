@@ -167,6 +167,23 @@ class TagLifecycle(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 d.clean_preflight(bad)
 
+    def test_existing_recovery_lock_denies_retry_before_creation(self):
+        with patch.object(d, "storage", return_value=(200, {"generation": "42"})) as storage:
+            with self.assertRaises(RuntimeError):
+                d.acquire(SHA, "new-operation")
+            storage.assert_called_once_with(d.LOCK)
+
+    def test_desired_latest_tag_requires_exact_observed_and_latest_created(self):
+        obj = self.tagged(self.svc())
+        desired = obj["spec"]["traffic"][1]
+        desired.pop("revisionName")
+        desired["latestRevision"] = True
+        obj["status"]["latestCreatedRevisionName"] = self.NEW
+        self.assertEqual(len(d.tag_rows(obj, self.TAG, self.NEW)), 1)
+        obj["status"]["latestCreatedRevisionName"] = self.OLD
+        with self.assertRaises(RuntimeError):
+            d.tag_rows(obj, self.TAG, self.NEW)
+
     def test_config_only_preserves_image_source_and_secret(self):
         before = self.svc()
         delta = {"JSCC_DEV_SCHEDULER_ENABLED": "true", "JSCC_DEV_SCHEDULER_CALLER_SUB": "123456789012345"}
@@ -202,6 +219,8 @@ class TagLifecycle(unittest.TestCase):
             cloud.assert_called_once_with("run", "services", "update-traffic", d.SERVICE, "--remove-tags=" + self.TAG)
             cloud.reset_mock()
             d.cleanup_owned("1", base, self.TAG, self.NEW, base, DIG, job, {})
+            with self.assertRaises(RuntimeError):
+                d.cleanup_owned("1", base, self.TAG, self.NEW, base, DIG, job, {}, required=True)
             cloud.assert_not_called()
 
     def test_scheduler_rejects_tag_target(self):
@@ -227,6 +246,15 @@ class TagLifecycle(unittest.TestCase):
     def test_cutover_failure_rolls_back_pair_and_cleans(self):
         self.transaction("cutover")
 
+    def test_stage_failure_without_side_effect(self):
+        self.transaction("no-stage")
+
+    def test_foreign_tag_after_partial_stage_blocks_all_mutation(self):
+        self.transaction("foreign")
+
+    def test_rollback_cleanup_failure_retains_restored_pair(self):
+        self.transaction("rollback-cleanup")
+
     def transaction(self, mode):
         from contextlib import ExitStack
         from pathlib import Path
@@ -244,8 +272,12 @@ class TagLifecycle(unittest.TestCase):
         state = {"service": before, "job": old_job}
         def cloud(*args):
             if args[2] == "update":
+                if mode == "no-stage":
+                    raise RuntimeError("no side effect")
                 state["service"] = staged
-                if mode == "partial":
+                if mode == "foreign":
+                    state["service"] = self.tagged(staged, "unknown")
+                if mode in ("partial", "foreign", "rollback-cleanup"):
                     raise RuntimeError("partial stage")
             elif args[-1].startswith("--to-revisions="):
                 rev = args[-1].split("=")[1]
@@ -256,7 +288,7 @@ class TagLifecycle(unittest.TestCase):
                 if mode == "cutover" and rev == self.NEW:
                     raise RuntimeError("cutover response lost")
             elif args[-1].startswith("--remove-tags="):
-                if mode == "cleanup":
+                if mode in ("cleanup", "rollback-cleanup"):
                     raise RuntimeError("cleanup failed")
                 updated = copy.deepcopy(state["service"])
                 for view in ("spec", "status"):
@@ -277,7 +309,7 @@ class TagLifecycle(unittest.TestCase):
             stack.enter_context(patch.object(d.guard, "serving_revision_identity", return_value=True))
             stack.enter_context(patch.object(d.uuid, "uuid4", return_value=types.SimpleNamespace(hex="1"*32)))
             rel = {"sha": sha, "tree": TREE}
-            if mode in ("partial", "cutover", "cleanup"):
+            if mode in ("partial", "cutover", "cleanup", "no-stage", "foreign", "rollback-cleanup"):
                 with self.assertRaises(RuntimeError):
                     d.deploy(rel, HEAD, None, None, Path(temp), before, old_job, self.OLD, HEAD, delta)
                 mocks["release_lock"].assert_not_called()
@@ -292,9 +324,19 @@ class TagLifecycle(unittest.TestCase):
             if mode == "cleanup":
                 self.assertEqual(d.guard.serving(state["service"]), self.NEW)
                 self.assertTrue(any(c.args[0] == "CLEANUP_UNVERIFIED" for c in mocks["event"].call_args_list))
+            elif mode == "foreign":
+                self.assertEqual(mocks["g"].call_count, 1)
+                mocks["update_job"].assert_not_called()
+                self.assertTrue(any(c.args[0] == "ROLLBACK_UNVERIFIED" for c in mocks["event"].call_args_list))
+            elif mode == "rollback-cleanup":
+                self.assertEqual(d.guard.serving(state["service"]), self.OLD)
+                self.assertEqual(d.normalized(state["job"]), d.normalized(old_job))
+                self.assertTrue((Path(temp) / "rollback-pair.json").exists())
+                self.assertTrue(any(c.args[0] == "CLEANUP_UNVERIFIED" for c in mocks["event"].call_args_list))
+                self.assertFalse(any(c.args[0] == "ROLLBACK_UNVERIFIED" for c in mocks["event"].call_args_list))
             else:
                 self.assertFalse(d.tag_rows(state["service"]))
-                if mode in ("partial", "cutover"):
+                if mode in ("partial", "cutover", "no-stage"):
                     self.assertEqual(d.guard.serving(state["service"]), self.OLD)
                     self.assertEqual(d.normalized(state["job"]), d.normalized(old_job))
                     self.assertTrue((Path(temp) / "rollback-readback.json").exists())

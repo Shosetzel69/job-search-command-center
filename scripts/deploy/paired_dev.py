@@ -463,10 +463,19 @@ def tag_rows(s, tag=None, candidate=None):
     observed = [r for r in guard.traffic(s) if r.get("tag")]
     desired = [r for r in s.get("spec", {}).get("traffic", []) if r.get("tag")]
     for rows in (observed, desired):
-        need(not rows or (tag and len(rows) == 1 and rows[0]["tag"] == tag
-                         and rows[0].get("revisionName") == candidate),
-             "Unexpected tag or ownership drift; separate inventory/approval required")
+        need(not rows or (tag and len(rows) == 1 and rows[0]["tag"] == tag),
+             "Unexpected tag; separate inventory/approval required")
     need(bool(observed) == bool(desired), "Desired/observed tag state unsettled")
+    if observed:
+        need(observed[0].get("revisionName") == candidate, "Observed tag ownership drift")
+        row = desired[0]
+        # Cloud Run v1 may express desired tag routing via latestRevision.
+        # It is safe only while both observed and latest-created identities
+        # resolve to the exact operation-owned revision.
+        need((row.get("revisionName") == candidate and not row.get("latestRevision"))
+             or (not row.get("revisionName") and row.get("latestRevision") is True
+                 and s["status"].get("latestCreatedRevisionName") == candidate),
+             "Desired tag ownership drift")
     return observed
 
 def clean_preflight(s):
@@ -566,10 +575,12 @@ def verify_pair(s, expected, job, rev, sha, digest, scheduler, tag=None, candida
     health(canonical_url(s), sha)
     scheduler_unchanged(s, scheduler)
 
-def cleanup_owned(gen, current, tag, candidate, candidate_template, candidate_digest, expected_job, scheduler):
+def cleanup_owned(gen, current, tag, candidate, candidate_template, candidate_digest, expected_job, scheduler,
+                  required=False):
     """Caller first proves healthy serving pair (new or restored). Remove one exact owned tag only."""
     rows = tag_rows(current, tag, candidate)
     if not rows:
+        need(not required, "Owned tag disappeared before cleanup; reconcile")
         return
     revision_proof(candidate, candidate_template, candidate_digest)
     scheduler_unchanged(current, scheduler)
@@ -591,7 +602,7 @@ def confirm(rel, control, old_sha, delta=None):
     print(f"https://github.com/{REPO}/pull/{rel['pr']}#issuecomment-{rel['review_id']}")
     need(input("Type " + phrase + " : ") == phrase, "Owner did not confirm")
 
-def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha, delta=None):
+def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha, delta=None, scheduler_before=None):
     sha = rel["sha"]
     config = delta is not None
     operation = uuid.uuid4().hex[:16]
@@ -616,6 +627,7 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
              "Runtime/control drift after lock")
         clean_preflight(before)
         scheduler = scheduler_snapshot(before)
+        need(scheduler_before is None or scheduler == scheduler_before, "Scheduler drift since owner preflight")
         old_proof = revision_proof(old_rev, before, old_digest)
         write(evidence, "baseline.json", {"sha": old_sha, "revision": old_rev, "lock_generation": gen,
               "service_image": guard.shape(before)["containers"][0]["image"], "search_image": old_job["containers"][0]["image"],
@@ -663,9 +675,10 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
         current = service()
         verify_pair(current, expected_service, expected_job, candidate, sha, candidate_digest, scheduler, tag, candidate)
         healthy_cutover = True
+        need(len(tag_rows(current, tag, candidate)) == 1, "Owned tag disappeared after cutover")
         write(evidence, "cutover-readback.json", {"revision": candidate, "sha": sha, "traffic": guard.traffic(current),
               "pair_health": "PASS", "cleanup": "PENDING"})
-        cleanup_owned(gen, current, tag, candidate, expected_service, candidate_digest, expected_job, scheduler)
+        cleanup_owned(gen, current, tag, candidate, expected_service, candidate_digest, expected_job, scheduler, required=True)
         final = service()
         verify_pair(final, expected_service, expected_job, candidate, sha, candidate_digest, scheduler)
         need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback revision changed")
@@ -708,19 +721,23 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
                     update_job(old_job)
                 restored = service()
                 verify_pair(restored, before, old_job, old_rev, old_sha, old_digest, scheduler, tag, candidate, rollback=True)
+                need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback revision changed")
+                write(evidence, "rollback-pair.json", {"revision": old_rev, "sha": old_sha, "digest": old_digest,
+                      "traffic": guard.traffic(restored), "lock_generation": gen, "cleanup": "PENDING"})
+            except BaseException as e:
+                event("ROLLBACK_UNVERIFIED", reason=str(e))
+            else:
                 try:
                     cleanup_owned(gen, restored, tag, candidate, expected_service, candidate_digest, old_job, scheduler)
                     final = service()
                     verify_pair(final, before, old_job, old_rev, old_sha, old_digest, scheduler, rollback=True)
-                except BaseException:
-                    event("CLEANUP_UNVERIFIED", revision=old_rev, tag=tag, lock_generation=gen)
-                    raise
-                write(evidence, "rollback-readback.json", {"revision": old_rev, "sha": old_sha, "digest": old_digest,
-                      "traffic": guard.traffic(final), "tags": [], "template_restored": template_matches(final, before),
-                      "lock_generation": gen})
-                event("ROLLBACK_READBACK_PASS", revision=old_rev, tags=0)
-            except BaseException as e:
-                event("ROLLBACK_UNVERIFIED", reason=str(e))
+                    need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback revision changed")
+                    write(evidence, "rollback-readback.json", {"revision": old_rev, "sha": old_sha, "digest": old_digest,
+                          "traffic": guard.traffic(final), "tags": [], "template_restored": template_matches(final, before),
+                          "lock_generation": gen})
+                    event("ROLLBACK_READBACK_PASS", revision=old_rev, tags=0)
+                except BaseException as e:
+                    event("CLEANUP_UNVERIFIED", revision=old_rev, tag=tag, lock_generation=gen, reason=str(e))
         else:
             event("BLOCKED_BEFORE_STAGE", lock_generation=gen)
         raise
@@ -746,7 +763,7 @@ def main():
     rel = verify_release(args.pr, args.sha, args.review_comment_id)
     before, old_job = service(), task()
     clean_preflight(before)
-    scheduler_snapshot(before)
+    scheduler_before = scheduler_snapshot(before)
     old_rev, old_sha = baseline(before, old_job)
     delta = config_delta(args.scheduler_caller_sub) if args.scheduler_caller_sub is not None else None
     if delta is not None:
@@ -764,7 +781,8 @@ def main():
         registry_preflight(args.sha)
     else:
         health(canonical_url(before), old_sha)
-        event("CONFIG_PREFLIGHT_PASS", baseline=old_sha, control_sha=control, delta_hash=hash_json(delta))
+        event("CONFIG_PREFLIGHT_PASS", baseline=old_sha, control_sha=control, delta_hash=hash_json(delta),
+              scheduler_hash=hash_json(scheduler_before))
         if not args.execute:
             return
         confirm(rel, control, old_sha, delta)
@@ -775,7 +793,7 @@ def main():
         evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
         write(evidence, "authorization.json", {**rel, "control_sha": control, "baseline": old_sha,
               "method": "INTERACTIVE_OWNER_CONFIRMATION", "delta_hash": hash_json(delta)})
-        deploy(rel, control, None, None, evidence, before, old_job, old_rev, old_sha, delta)
+        deploy(rel, control, None, None, evidence, before, old_job, old_rev, old_sha, delta, scheduler_before)
         return
     with tempfile.TemporaryDirectory(prefix="jscc-paired-dev-") as tmp:
         work = Path(tmp)
@@ -785,7 +803,8 @@ def main():
             verify_checkout(src, rel)
             health(before["status"]["url"], old_sha)
             event("PREFLIGHT_PASS", baseline=old_sha, candidate=args.sha, control_sha=control,
-                  source_date_epoch=rel["epoch"], plan_sha256=hash_json(build_plan(args.sha, rel["epoch"])))
+                  source_date_epoch=rel["epoch"], plan_sha256=hash_json(build_plan(args.sha, rel["epoch"])),
+                  scheduler_hash=hash_json(scheduler_before))
             if not args.execute:
                 return
             confirm(rel, control, old_sha)
@@ -797,7 +816,7 @@ def main():
             evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
             write(evidence, "authorization.json", {**rel, "control_sha": control, "baseline": old_sha,
                   "method": "INTERACTIVE_OWNER_CONFIRMATION"})
-            deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha)
+            deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha, scheduler_before=scheduler_before)
         finally:
             git(root, "worktree", "remove", "--force", str(src))
 
