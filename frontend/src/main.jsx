@@ -23,6 +23,8 @@ import { runProgressModel } from './run-progress.mjs';
 import { evaluationPollTransition } from './evaluation-polling.mjs';
 import { JOBS_PAGE_SIZE, JOBS_PAGE_SIZES, jobPageSize, buildJobsPath, archivedBadgePath, exactArchivedBadge, ignorePageResponse, isSearchProfileConfigured, navigateJobPage, needsPageReload, pageRequestKey, scanResultCount, refreshOutcomeNotice, validateJobsPage } from './job-page-model.mjs';
 import { clearUiState, readUiState, sanitizeUiState, writeUiState } from './ui-state.mjs';
+import {normalizeDisplayPreferences} from '../../shared/display-preferences.mjs';
+import {createDisplayPreferenceWriter} from './display-preference-writer.mjs';
 import { registerPwa } from './pwa.mjs';
 import { COOKIE_SESSION_BEARER, googleIdentityOptions, readGoogleLoginHint, rememberGoogleLoginHint } from './auth-session.mjs';
 import { environmentBadge, releaseVersionLabel } from './environment-marker.mjs';
@@ -571,6 +573,8 @@ function App(){
   const pageCursorHistory=useRef([null]),pageRequestSerialRef=useRef(0),pageNavigationPendingRef=useRef(false),countAbortRef=useRef(null);
   const activeViewRef=useRef(view),activeKpiRef=useRef(kpiFilter);
   const[archivedKeys,setArchivedKeys]=useState([]);
+  const displayOwnerRef=useRef(null),displayWriterRef=useRef(null);
+  const[displaySaveStatus,setDisplaySaveStatus]=useState('idle');
   const sessionGenerationRef=useRef(0),pollGenerationRef=useRef(0),filtersRef=useRef(filters),jobQueryRef=useRef(''),serverQueryRef=useRef(''),restoredScrollRef=useRef(false),restoredJobRef=useRef(false),detailScrollRef=useRef(0);
   const notify=useCallback((message,type='info',undo=null)=>{const id=Date.now();setToast({id,message,type,undo});window.setTimeout(()=>setToast(current=>current?.id===id?null:current),undo?6000:3500);},[]);
 
@@ -589,11 +593,22 @@ function App(){
 
   useEffect(()=>{if(auth.status==='authenticated'&&auth.role!=='ADMIN'&&view==='admin')setView('jobs');},[auth.status,auth.role,view]);
 
-  const rememberUi=useCallback((selected=detailJob)=>writeUiState({view,filters,selectedJobId:selected?.id||null,scrollY:window.scrollY}),[view,filters,detailJob]);
+  const rememberUi=useCallback((selected=detailJob)=>{
+    const owner=displayOwnerRef.current;
+    if(owner&&dataState.status!=='ready')return false;
+    return writeUiState({view,...(owner?{owner:owner.userId+':'+owner.profileId}:{filters}),selectedJobId:selected?.id||null,scrollY:window.scrollY});
+  },[view,filters,detailJob,dataState.status]);
   useEffect(()=>{if(auth.status==='authenticated')rememberUi();},[auth.status,rememberUi]);
   useEffect(()=>{if(auth.status!=='authenticated')return undefined;const save=()=>rememberUi();window.addEventListener('pagehide',save);return()=>window.removeEventListener('pagehide',save);},[auth.status,rememberUi]);
 
+  useEffect(()=>{
+    if(auth.status==='authenticated'&&dataState.status==='ready'&&displayWriterRef.current){
+      void displayWriterRef.current.offer(normalizeDisplayPreferences({filters,kpiFilter},savedCriteria.freshness));
+    }
+  },[auth.status,dataState.status,filters,kpiFilter,savedCriteria.freshness]);
+
   const clearData=useCallback(()=>{
+    displayOwnerRef.current=null;displayWriterRef.current=null;setDisplaySaveStatus('idle');
     sessionGenerationRef.current+=1; // invalidate every older account's async work immediately
     countAbortRef.current?.abort();
     // Also used by account deletion: do not leak this tab's GUI context to another login.
@@ -602,6 +617,7 @@ function App(){
     defaultUi.filters.triageOnly=true;
     initialUiRef.current=defaultUi;
     filtersRef.current=defaultUi.filters;
+    activeViewRef.current=defaultUi.view;activeKpiRef.current='all';
     setView(defaultUi.view);
     setFilters(defaultUi.filters);
     setKpiFilter('all');
@@ -671,11 +687,33 @@ function App(){
     if(generation!==sessionGenerationRef.current)return null;
     setDataState({status:'loading',error:null});
     try{
-      const[applicationPayload,configPayload]=await Promise.all([fetchJson('/applications',token),fetchJson('/me/preferences',token)]);
+      const displayOwner=displayOwnerRef.current?.generation===generation?displayOwnerRef.current:null;
+      const[applicationPayload,configPayload,displayPayload]=await Promise.all([fetchJson('/applications',token),fetchJson('/me/preferences',token),displayOwner&&!displayWriterRef.current?fetchJson('/me/ui-preferences',token):Promise.resolve(null)]);
       if(generation!==sessionGenerationRef.current)return null;
       for(const [payload,name] of [[applicationPayload,'applications'],[configPayload,'me/preferences']])validateContract(payload,name);
       const criteria=criteriaFromConfig(configPayload);
-      const currentFilters=filtersRef.current;
+      let currentFilters=filtersRef.current;
+      if(displayOwner&&!displayWriterRef.current){
+        validateContract(displayPayload,'me/ui-preferences');
+        if(displayPayload.user_id!==displayOwner.userId||displayPayload.profile_id!==displayOwner.profileId||typeof displayPayload.search_profile_id!=='string'||!displayPayload.search_profile_id)
+          throw Error('Display preferences account changed');
+        const hydrated=normalizeDisplayPreferences(displayPayload.display??{},criteria.freshness??24);
+        currentFilters=hydrated.filters;
+        filtersRef.current=currentFilters;setFilters(currentFilters);
+        activeKpiRef.current=hydrated.kpiFilter;setKpiFilter(hydrated.kpiFilter);
+        const searchProfileId=displayPayload.search_profile_id;
+        const isCurrent=()=>generation===sessionGenerationRef.current&&displayOwnerRef.current===displayOwner;
+        displayWriterRef.current=createDisplayPreferenceWriter({initial:hydrated,isCurrent,
+          onStatus:status=>{if(isCurrent())setDisplaySaveStatus(status);},
+          send:async display=>{
+            const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+            try{
+              const response=await commandApi('/me/ui-preferences',token,{method:'PUT',signal:controller.signal,body:JSON.stringify({expected_user_id:displayOwner.userId,expected_profile_id:displayOwner.profileId,expected_search_profile_id:searchProfileId,display})});
+              validateContract(response,'me/ui-preferences');
+              if(response.user_id!==displayOwner.userId||response.profile_id!==displayOwner.profileId||response.search_profile_id!==searchProfileId)throw Error('Display preferences account changed');
+            }finally{clearTimeout(timeout);}
+          }});
+      }
       const nextFilters={...currentFilters,freshness:currentFilters.freshness??criteria.freshness??24,workModes:Array.isArray(currentFilters.workModes)?currentFilters.workModes:[...ALL_WORK_MODES]};
       let statusPayload=null,historyPayload={runs:[]},sourcePayload={sources:[]},categoryPayload={categories:[]};
       if(role==='ADMIN'){
@@ -698,6 +736,9 @@ function App(){
   },[loadJobsPage]);
 
   const handleCredential=useCallback(async (credential,emailLogin=false)=>{
+    const durableDisplay=environmentBadge(environment)==='DEV';
+    const returnContext=durableDisplay?readUiState():null;
+    if(durableDisplay)clearData();
     const generation=++sessionGenerationRef.current;
     pollGenerationRef.current+=1;
     setAuth({status:'authenticating',token:null,email:null,role:null,error:null});
@@ -708,6 +749,17 @@ function App(){
       if(email&&!emailLogin){const remembered=rememberGoogleLoginHint(email);if(remembered)setLoginHint(remembered);}
       if(emailLogin){try{localStorage.removeItem('jobSearchGoogleAutoRestoreDisabled');localStorage.removeItem('jobSearchGoogleLoginHint');}catch{}setLoginHint(null);}
       setAllowAutoRestore(true);
+      if(durableDisplay){
+        const owner={generation,userId:String(session.user_id||'').toLowerCase(),profileId:String(session.profile_id||'').toLowerCase()};
+        displayOwnerRef.current=owner;
+        if(returnContext?.owner===owner.userId+':'+owner.profileId){
+          const restoredView=returnContext.view==='admin'&&role!=='ADMIN'?'jobs':returnContext.view;
+          initialUiRef.current={...returnContext,view:restoredView};
+          restoredScrollRef.current=false;restoredJobRef.current=false;
+          activeViewRef.current=restoredView;setView(restoredView);
+        }
+        setDataState({status:'loading',error:null});
+      }
       setAuth({status:'authenticated',token:COOKIE_SESSION_BEARER,email,role,userId:session.user_id,profileId:session.profile_id,error:null});
       try{
         await loadData(COOKIE_SESSION_BEARER,role,generation);
@@ -720,12 +772,21 @@ function App(){
       const message=error.status===403?'Contul este dezactivat sau nu are acces.':'Autentificare esuata: '+error.message;
       setAuth({status:'signed-out',token:null,email:null,role:null,error:message});
     }
-  },[loadData,notify]);
+  },[loadData,notify,environment,clearData]);
 
   const logout=useCallback(async()=>{
     pollGenerationRef.current+=1;
     setAllowAutoRestore(false);
-    clearData(); // synchronous invalidation; never wait for network logout
+    const epoch=sessionGenerationRef.current;
+    const writer=displayWriterRef.current;
+    let displaySaved=true;
+    if(writer){
+      setAuth({status:'authenticating',token:null,email:null,role:null,error:null});
+      void writer.offer(normalizeDisplayPreferences({filters:filtersRef.current,kpiFilter:activeKpiRef.current}));
+      displaySaved=await writer.flush();
+      if(epoch!==sessionGenerationRef.current)return;
+    }
+    clearData(); // synchronous invalidation before network logout
     const generation=sessionGenerationRef.current;
     setAuth({status:'authenticating',token:null,email:null,role:null,error:null});
     setDataState({status:'idle',error:null});
@@ -734,12 +795,15 @@ function App(){
     try{window.google?.accounts?.id?.disableAutoSelect();}catch{}
     setAuth({status:'signed-out',token:null,email:null,role:null,error:null});
     setRunning(false);
-    notify({key:'noticeLogout'},'info');
+    if(displaySaved)notify({key:'noticeLogout'},'info');
+    else notify({key:'noticePreferencesFailed'},'error');
   },[clearData,notify]);
 
   const deleteCurrentAccount=useCallback(async()=>{
     if(deletingAccount||deleteAccountConfirmation!=='STERGE')return;
     const generation=++sessionGenerationRef.current;
+    const priorDisplayOwner=displayOwnerRef.current;
+    displayOwnerRef.current=null;displayWriterRef.current=null;setDisplaySaveStatus('idle');
     setDeletingAccount(true);
     try{
       await commandApi('/me/account',auth.token,{method:'DELETE'});
@@ -753,11 +817,14 @@ function App(){
       setDeleteAccountOpen(false);setDeleteAccountConfirmation('');
       notify({key:'noticeDeleted'},'success');
     }catch(error){
-      if(generation===sessionGenerationRef.current)notify({key:'noticeDeleteFailed',detail:error.message},'error');
+      if(generation===sessionGenerationRef.current){
+        if(priorDisplayOwner){displayOwnerRef.current={...priorDisplayOwner,generation};try{await loadData(auth.token,auth.role,generation);}catch{/* loadData exposes the retry panel */}}
+        notify({key:'noticeDeleteFailed',detail:error.message},'error');
+      }
     }finally{
       setDeletingAccount(false);
     }
-  },[auth.token,deletingAccount,deleteAccountConfirmation,clearData,notify,ownerScope]);
+  },[auth.token,auth.role,deletingAccount,deleteAccountConfirmation,clearData,notify,ownerScope,loadData]);
 
   const retryData=useCallback(()=>{if(!auth.token)return;const generation=sessionGenerationRef.current;loadData(auth.token,auth.role,generation).then(()=>{if(generation===sessionGenerationRef.current)notify({key:'noticeReloaded'},'success');}).catch(error=>{if(generation===sessionGenerationRef.current)notify({key:'noticeLoadFailed',detail:error.message},'error');});},[auth.token,auth.role,loadData,notify]);
 
@@ -979,7 +1046,7 @@ function App(){
     finally{if(generation===sessionGenerationRef.current)pageNavigationPendingRef.current=false;}
   },[auth.token,listingScopeMatches,jobPage.loading,jobPage.loadingMore,pageNumber,savedCriteria,loadJobsPage,notify]);
   const loadZappingPage=useCallback(async cursor=>{const generation=sessionGenerationRef.current;const payload=validateJobsPage(await fetchJson(buildJobsPath({filters:filtersRef.current,view:'jobs',kpiFilter:activeKpiRef.current,cursor,limit:20,prefetch:0}),auth.token));if(generation!==sessionGenerationRef.current)throw Error('Session changed');return {rows:payload.jobs.map(normalizeJob),nextCursor:payload.next_cursor||null,provisional:payload.order_status==='PROVISIONAL'};},[auth.token,listingScope]);
-  const changeView=useCallback(next=>{setDetailJob(null);if(next!==activeViewRef.current){setFilters(current=>({...current,minFit:'',quick:'all',seenOnly:false,...(next==='jobs'?{triageOnly:true}:{})}));setKpiFilter('all');}setView(next);},[]);
+  const changeView=useCallback(next=>{setDetailJob(null);if(!displayOwnerRef.current&&next!==activeViewRef.current){setFilters(current=>({...current,minFit:'',quick:'all',seenOnly:false,...(next==='jobs'?{triageOnly:true}:{})}));setKpiFilter('all');}setView(next);},[]);
   const openDetails=useCallback(job=>{detailScrollRef.current=window.scrollY;setDetailJob(job);},[]);
   const closeDetails=useCallback(()=>{setDetailJob(null);requestAnimationFrame(()=>window.scrollTo({top:detailScrollRef.current,behavior:'auto'}));},[]);
 
@@ -988,7 +1055,7 @@ function App(){
   const countMatches=resultTotal?.scope===pageRequestKey({filters,view,kpiFilter})&&resultTotal?.basis===jobPage.countBasis&&resultTotal?.anchor===jobPage.generatedAt;
   const exactTotal=jobPage.scope===pageRequestKey({filters,view,kpiFilter})?jobPage.totals?.all:null;
   const totalPages=Number.isSafeInteger(exactTotal)?Math.max(1,Math.ceil(exactTotal/jobPageSize(filters.pageSize))):countMatches?Math.max(1,Math.ceil(resultTotal.total/jobPageSize(filters.pageSize))):null;
-  return<div className="jscc-version-b min-h-screen bg-slate-50"><ApplicationHeader email={auth.email} freshness={freshness} view={view} onView={changeView} counts={counts} role={auth.role} onLogout={logout} onDeleteAccount={()=>{setDeleteAccountConfirmation('');setDeleteAccountOpen(true);}} environment={environment}/><div className="md:flex"><Sidebar view={view} onView={changeView} counts={counts} runStatus={runStatus} role={auth.role} filters={filters} setFilters={setFilters} defaultFreshness={savedCriteria.freshness} onResetKpi={()=>setKpiFilter('all')}/><main className="min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"><div className="mx-auto w-full max-w-[1400px] space-y-3 px-3 py-3 sm:space-y-5 sm:px-6 lg:px-8 lg:py-6"><div className="rb-page-heading"><Header view={view} running={running} onRun={runSearch} refreshDisabled={!profileConfigured||runStatus?.status==='maintenance'} metrics={metrics}/>{dataState.status==='ready'&&!onboarding&&view==='jobs'&&<KPIGrid metrics={metrics} selected={kpiFilter} onSelect={setKpiFilter}/>}</div>{view!=='admin'&&(runStatus?.status==='maintenance'||runStatus?.status==='unavailable'||(auth.role==='ADMIN'&&isActiveRunStatus(runStatus?.status)))&&<RunProgressPanel status={runStatus}/>} {dataState.status==='loading'&&<LoadingPanel/>}{dataState.status==='error'&&<ErrorPanel error={dataState.error} onRetry={retryData}/>} {dataState.status==='ready'&&<>{onboarding&&<OnboardingPanel onStart={()=>changeView('criteria')}/>} {!onboarding&&['jobs','analysis','archived'].includes(view)&&<Filters filters={filters} setFilters={setFilters} defaultFreshness={savedCriteria.freshness} previewCount={previewFilterCount} toolbar={{view,page:listingScopeMatches?pageNumber:1,totalPages,hasMore:listingScopeMatches&&Boolean(jobPage.nextCursor)&&(totalPages==null||pageNumber<totalPages),busy:jobPage.loading||jobPage.loadingMore||!listingScopeMatches,previous:previousJobsPage,next:loadMoreJobs,onLayout:layout=>setFilters(current=>({...current,triageOnly:layout==='triage'})),onSort:sort=>{pageRequestSerialRef.current++;setFilters(current=>({...current,sort}));},onSize:value=>{pageRequestSerialRef.current++;pageCursorHistory.current=[null];setPageNumber(1);setResultTotal(null);setJobPage(current=>({...current,nextCursor:null,loading:true}));setFilters(current=>({...current,pageSize:jobPageSize(value)}));}}} onResetKpi={()=>setKpiFilter('all')} onRun={view==='jobs'&&filters.triageOnly?runSearch:null} running={running} refreshDisabled={!profileConfigured||runStatus?.status==='maintenance'}/>} {view==='applications'&&<ApplicationsPage key={ownerScope} rows={applications} readStatuses={readApplicationStatuses} onUpdate={updateApplication} onDetails={openDetails}/>} {!onboarding&&view==='analysis'&&<div className="rb-quick-tabs">{[['all',null,t('all')],['fit',String(threshold),'FIT ≥ '+threshold],['remote',null,t('remote')]].map(([key,minFit,label])=>{const active=key==='fit'?String(filters.minFit)===String(threshold):key==='remote'?filters.workModes.length===1&&filters.workModes[0]==='Remote':!filters.minFit&&filters.workModes.length===ALL_WORK_MODES.length;return <button key={key} type="button" aria-pressed={active} onClick={()=>setFilters(current=>({...current,minFit:minFit||'',workModes:key==='remote'?['Remote']:[...ALL_WORK_MODES]}))}>{label}</button>})}</div>} {(!onboarding&&['jobs','analysis','archived'].includes(view))&&<JobTable rows={filteredRows} view={view} seenOnly={filters.seenOnly} onSeenOnly={seenOnly=>setFilters(current=>({...current,seenOnly}))} zapping={{seedCursor:jobPage.nextCursor,seedTotal:Number.isSafeInteger(exactTotal)?exactTotal:countMatches?resultTotal.total:null,onShortlist:()=>changeView('analysis'),onSeen:()=>{changeView('jobs');setFilters(current=>({...current,triageOnly:false,seenOnly:true}));},loadPage:loadZappingPage,enqueue:outbox.enqueue,syncPending:outbox.pending,syncError:outbox.error,outboxReady:outbox.ready,pendingItems:outbox.items}} layout={filters.triageOnly?'triage':'list'} onLayout={layout=>setFilters(current=>({...current,triageOnly:layout==='triage'}))} scopeKey={listingScope} threshold={threshold} onDetails={openDetails} onArchive={archiveJob} onRestore={restoreJob} onToggleAnalysis={toggleAnalysis} onConfirmApplied={setConfirmAppliedJob} onBatch={batchShortlist} onApply={applyJob} hasMore={view!=='applications'&&listingScopeMatches&&Boolean(jobPage.nextCursor)&&(totalPages==null||pageNumber<totalPages)} loadingMore={jobPage.loadingMore} loading={jobPage.loading} scopePending={view!=='applications'&&!listingScopeMatches} paginate={view!=='applications'} page={listingScopeMatches?pageNumber:1} onNext={loadMoreJobs} onPrevious={previousJobsPage} pageSize={jobPageSize(filters.pageSize)} onPageSize={value=>{pageRequestSerialRef.current++;pageCursorHistory.current=[null];setPageNumber(1);setResultTotal(null);setJobPage(current=>({...current,nextCursor:null,loading:true}));setFilters(current=>({...current,pageSize:jobPageSize(value)}));}} totalPages={totalPages} sort={filters.sort} orderStatus={listingScopeMatches?jobPage.orderStatus:null} pending={listingScopeMatches?jobPage.pending:null} onSort={sort=>{pageRequestSerialRef.current++;setFilters(current=>({...current,sort}));}}/>} {view==='criteria'&&<CriteriaPage draft={draftCriteria} setDraft={setDraftCriteria} saved={savedCriteria} onSave={saveCriteria} onReset={()=>setDraftCriteria(savedCriteria)} saving={saving}/>} {view==='admin'&&auth.role==='ADMIN'&&<AdminShell statusPanels={<>{auth.role==='ADMIN'&&view==='admin'&&<PromotionStatusPanel status={promotionStatus}/>}<RunProgressPanel status={runStatus}/></>} currentEmail={auth.email} sources={sources} setSources={setSources} sourceCategories={sourceCategories} setSourceCategories={setSourceCategories} runStatus={runStatus} runHistory={runHistory} running={running} onRun={runSearch} notify={notify} token={auth.token} environment={environment} onPurged={async()=>{setDetailJob(null);setArchivedKeys([]);await loadData(auth.token,auth.role);}}/>}</>}</div></main></div><BottomNav view={view} onView={changeView} counts={counts} role={auth.role} onLogout={logout} email={auth.email} freshness={freshness} syncPending={outbox.pending} syncError={outbox.error} onDeleteAccount={()=>{setDeleteAccountConfirmation('');setDeleteAccountOpen(true);}}/><DetailDrawer job={detailJob} zapping={view==='jobs'&&filters.triageOnly===true} threshold={threshold} onClose={closeDetails} onApply={applyJob} onArchive={archiveJob} onRestore={restoreJob} onToggleAnalysis={toggleAnalysis} onConfirmApplied={setConfirmAppliedJob}/>{confirmAppliedJob&&<ActionDialog title={t('confirmApplicationTitle')} description={'Inregistram aplicarea la '+confirmAppliedJob.company+' pentru '+confirmAppliedJob.title+'. Simplul click pe linkul extern nu reprezinta aplicare.'} onCancel={()=>setConfirmAppliedJob(null)} onConfirm={confirmApplication} confirmLabel="Da, am aplicat"/>}{deleteAccountOpen&&<ActionDialog title={t('adminDeletePermanent')} description={t('deleteAccountWarning')} fields={[{name:'confirmation',label:'Scrie STERGE pentru confirmare',autoFocus:true}]} values={{confirmation:deleteAccountConfirmation}} onChange={(name,value)=>{if(name==='confirmation')setDeleteAccountConfirmation(value);}} confirmLabel={t('adminDeleteConfirm')} danger busy={deletingAccount} confirmDisabled={deleteAccountConfirmation!=='STERGE'} onCancel={()=>{setDeleteAccountOpen(false);setDeleteAccountConfirmation('');}} onConfirm={deleteCurrentAccount}/>}<Toast toast={toast}/></div>;
+  return<div className="jscc-version-b min-h-screen bg-slate-50"><ApplicationHeader email={auth.email} freshness={freshness} view={view} onView={changeView} counts={counts} role={auth.role} onLogout={logout} onDeleteAccount={()=>{setDeleteAccountConfirmation('');setDeleteAccountOpen(true);}} environment={environment}/><div className="md:flex"><Sidebar view={view} onView={changeView} counts={counts} runStatus={runStatus} role={auth.role} filters={filters} setFilters={setFilters} defaultFreshness={savedCriteria.freshness} onResetKpi={()=>setKpiFilter('all')}/><main className="min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"><div className="mx-auto w-full max-w-[1400px] space-y-3 px-3 py-3 sm:space-y-5 sm:px-6 lg:px-8 lg:py-6"><div className="rb-page-heading"><Header view={view} running={running} onRun={runSearch} refreshDisabled={!profileConfigured||runStatus?.status==='maintenance'} metrics={metrics}/>{dataState.status==='ready'&&!onboarding&&view==='jobs'&&<KPIGrid metrics={metrics} selected={kpiFilter} onSelect={setKpiFilter}/>}</div>{view!=='admin'&&(runStatus?.status==='maintenance'||runStatus?.status==='unavailable'||(auth.role==='ADMIN'&&isActiveRunStatus(runStatus?.status)))&&<RunProgressPanel status={runStatus}/>} {dataState.status==='loading'&&<LoadingPanel/>}{dataState.status==='error'&&<ErrorPanel error={dataState.error} onRetry={retryData}/>} {displaySaveStatus==='error'&&<div role="alert" className="rounded-xl border border-red-300 bg-white p-3 text-sm text-red-800">{t('noticePreferencesFailed')} <button type="button" className="underline" onClick={()=>void displayWriterRef.current?.flush()}>{t('retry')}</button></div>} {dataState.status==='ready'&&<>{onboarding&&<OnboardingPanel onStart={()=>changeView('criteria')}/>} {!onboarding&&['jobs','analysis','archived'].includes(view)&&<Filters filters={filters} setFilters={setFilters} defaultFreshness={savedCriteria.freshness} previewCount={previewFilterCount} toolbar={{view,page:listingScopeMatches?pageNumber:1,totalPages,hasMore:listingScopeMatches&&Boolean(jobPage.nextCursor)&&(totalPages==null||pageNumber<totalPages),busy:jobPage.loading||jobPage.loadingMore||!listingScopeMatches,previous:previousJobsPage,next:loadMoreJobs,onLayout:layout=>setFilters(current=>({...current,triageOnly:layout==='triage'})),onSort:sort=>{pageRequestSerialRef.current++;setFilters(current=>({...current,sort}));},onSize:value=>{pageRequestSerialRef.current++;pageCursorHistory.current=[null];setPageNumber(1);setResultTotal(null);setJobPage(current=>({...current,nextCursor:null,loading:true}));setFilters(current=>({...current,pageSize:jobPageSize(value)}));}}} onResetKpi={()=>setKpiFilter('all')} onRun={view==='jobs'&&filters.triageOnly?runSearch:null} running={running} refreshDisabled={!profileConfigured||runStatus?.status==='maintenance'}/>} {view==='applications'&&<ApplicationsPage key={ownerScope} rows={applications} readStatuses={readApplicationStatuses} onUpdate={updateApplication} onDetails={openDetails}/>} {!onboarding&&view==='analysis'&&<div className="rb-quick-tabs">{[['all',null,t('all')],['fit',String(threshold),'FIT ≥ '+threshold],['remote',null,t('remote')]].map(([key,minFit,label])=>{const active=key==='fit'?String(filters.minFit)===String(threshold):key==='remote'?filters.workModes.length===1&&filters.workModes[0]==='Remote':!filters.minFit&&filters.workModes.length===ALL_WORK_MODES.length;return <button key={key} type="button" aria-pressed={active} onClick={()=>setFilters(current=>({...current,minFit:minFit||'',workModes:key==='remote'?['Remote']:[...ALL_WORK_MODES]}))}>{label}</button>})}</div>} {(!onboarding&&['jobs','analysis','archived'].includes(view))&&<JobTable rows={filteredRows} view={view} seenOnly={filters.seenOnly} onSeenOnly={seenOnly=>setFilters(current=>({...current,seenOnly}))} zapping={{seedCursor:jobPage.nextCursor,seedTotal:Number.isSafeInteger(exactTotal)?exactTotal:countMatches?resultTotal.total:null,onShortlist:()=>changeView('analysis'),onSeen:()=>{changeView('jobs');setFilters(current=>({...current,triageOnly:false,seenOnly:true}));},loadPage:loadZappingPage,enqueue:outbox.enqueue,syncPending:outbox.pending,syncError:outbox.error,outboxReady:outbox.ready,pendingItems:outbox.items}} layout={filters.triageOnly?'triage':'list'} onLayout={layout=>setFilters(current=>({...current,triageOnly:layout==='triage'}))} scopeKey={listingScope} threshold={threshold} onDetails={openDetails} onArchive={archiveJob} onRestore={restoreJob} onToggleAnalysis={toggleAnalysis} onConfirmApplied={setConfirmAppliedJob} onBatch={batchShortlist} onApply={applyJob} hasMore={view!=='applications'&&listingScopeMatches&&Boolean(jobPage.nextCursor)&&(totalPages==null||pageNumber<totalPages)} loadingMore={jobPage.loadingMore} loading={jobPage.loading} scopePending={view!=='applications'&&!listingScopeMatches} paginate={view!=='applications'} page={listingScopeMatches?pageNumber:1} onNext={loadMoreJobs} onPrevious={previousJobsPage} pageSize={jobPageSize(filters.pageSize)} onPageSize={value=>{pageRequestSerialRef.current++;pageCursorHistory.current=[null];setPageNumber(1);setResultTotal(null);setJobPage(current=>({...current,nextCursor:null,loading:true}));setFilters(current=>({...current,pageSize:jobPageSize(value)}));}} totalPages={totalPages} sort={filters.sort} orderStatus={listingScopeMatches?jobPage.orderStatus:null} pending={listingScopeMatches?jobPage.pending:null} onSort={sort=>{pageRequestSerialRef.current++;setFilters(current=>({...current,sort}));}}/>} {view==='criteria'&&<CriteriaPage draft={draftCriteria} setDraft={setDraftCriteria} saved={savedCriteria} onSave={saveCriteria} onReset={()=>setDraftCriteria(savedCriteria)} saving={saving}/>} {view==='admin'&&auth.role==='ADMIN'&&<AdminShell statusPanels={<>{auth.role==='ADMIN'&&view==='admin'&&<PromotionStatusPanel status={promotionStatus}/>}<RunProgressPanel status={runStatus}/></>} currentEmail={auth.email} sources={sources} setSources={setSources} sourceCategories={sourceCategories} setSourceCategories={setSourceCategories} runStatus={runStatus} runHistory={runHistory} running={running} onRun={runSearch} notify={notify} token={auth.token} environment={environment} onPurged={async()=>{setDetailJob(null);setArchivedKeys([]);await loadData(auth.token,auth.role);}}/>}</>}</div></main></div><BottomNav view={view} onView={changeView} counts={counts} role={auth.role} onLogout={logout} email={auth.email} freshness={freshness} syncPending={outbox.pending} syncError={outbox.error} onDeleteAccount={()=>{setDeleteAccountConfirmation('');setDeleteAccountOpen(true);}}/><DetailDrawer job={detailJob} zapping={view==='jobs'&&filters.triageOnly===true} threshold={threshold} onClose={closeDetails} onApply={applyJob} onArchive={archiveJob} onRestore={restoreJob} onToggleAnalysis={toggleAnalysis} onConfirmApplied={setConfirmAppliedJob}/>{confirmAppliedJob&&<ActionDialog title={t('confirmApplicationTitle')} description={'Inregistram aplicarea la '+confirmAppliedJob.company+' pentru '+confirmAppliedJob.title+'. Simplul click pe linkul extern nu reprezinta aplicare.'} onCancel={()=>setConfirmAppliedJob(null)} onConfirm={confirmApplication} confirmLabel="Da, am aplicat"/>}{deleteAccountOpen&&<ActionDialog title={t('adminDeletePermanent')} description={t('deleteAccountWarning')} fields={[{name:'confirmation',label:'Scrie STERGE pentru confirmare',autoFocus:true}]} values={{confirmation:deleteAccountConfirmation}} onChange={(name,value)=>{if(name==='confirmation')setDeleteAccountConfirmation(value);}} confirmLabel={t('adminDeleteConfirm')} danger busy={deletingAccount} confirmDisabled={deleteAccountConfirmation!=='STERGE'} onCancel={()=>{setDeleteAccountOpen(false);setDeleteAccountConfirmation('');}} onConfirm={deleteCurrentAccount}/>}<Toast toast={toast}/></div>;
 }
 
 export {ApplicationHeader,Header,KPIGrid,Filters,Sidebar,JobTable,BottomNav};

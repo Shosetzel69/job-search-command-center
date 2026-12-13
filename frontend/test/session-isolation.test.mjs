@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import {normalizeDisplayPreferences} from '../../shared/display-preferences.mjs';
+import {createDisplayPreferenceWriter} from '../src/display-preference-writer.mjs';
 
 const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
 const sourceStart=main.indexOf('  const loadData=useCallback(');
@@ -14,9 +16,10 @@ function deferred(){
  return {promise,resolve,reject};
 }
 
-function harness(){
+function harness({displayOwner=null,display=null}={}){
  const sessionGenerationRef={current:1}, filtersRef={current:{freshness:24,workModes:['Remote']}};
- const state={applications:[],criteria:null,filters:null,status:null,jobLoads:[]};
+ const state={applications:[],criteria:null,filters:null,status:null,jobLoads:[],firstRequests:[]};
+ const displayOwnerRef={current:displayOwner},displayWriterRef={current:null},activeKpiRef={current:'all'};
  const pending=new Map();
  const fetchJson=(path,token)=>{
    if(token==='A'){
@@ -25,13 +28,15 @@ function harness(){
      return d.promise;
    }
    if(token==='B'){
+     if(path==='/me/ui-preferences')return Promise.resolve(display);
      if(path==='/applications')return Promise.resolve({applications:[{title:'B Application',company:'B Co'}]});
      if(path==='/me/preferences')return Promise.resolve({preferences:{owner:'B',freshness:48}});
    }
    throw Error('unexpected fetch: '+path+' '+token);
  };
  const bindings={
-   sessionGenerationRef,filtersRef,fetchJson,
+   sessionGenerationRef,filtersRef,fetchJson,displayOwnerRef,displayWriterRef,activeKpiRef,normalizeDisplayPreferences,createDisplayPreferenceWriter,
+   setKpiFilter:value=>{activeKpiRef.current=value;},setDisplaySaveStatus:()=>{},
    useCallback:fn=>fn,
    setDataState:value=>{state.status=value;},
    validateContract:()=>{},
@@ -46,10 +51,10 @@ function harness(){
    setSavedCriteria:criteria=>{state.criteria=criteria;},
    setDraftCriteria:()=>{},
    setFilters:filters=>{state.filters=filters;filtersRef.current=filters;},
-   loadJobsPage:async(token)=>{state.jobLoads.push(token);return {jobs:[]};},
+   loadJobsPage:async(token,criteria,filters)=>{state.jobLoads.push(token);state.firstRequests.push({filters,kpi:activeKpiRef.current});return {jobs:[]};},
  };
  const loadData=vm.runInNewContext(main.slice(sourceStart,sourceEnd)+'\nloadData;',bindings);
- return {loadData,state,pending,sessionGenerationRef};
+ return {loadData,state,pending,sessionGenerationRef,displayOwnerRef,displayWriterRef};
 }
 
 test('H1: user A delayed applications/preferences after logout and B login never overwrite B',async()=>{
@@ -92,4 +97,20 @@ test('H1: session epoch is checked at authentication, data and listing commit bo
  assert.match(auth,/if\(generation!==sessionGenerationRef\.current\)return/);
  assert.match(clear,/sessionGenerationRef\.current\+=1/);
  assert.match(jobs,/if\(generation!==sessionGenerationRef\.current\)return \{ignored:true\}/);
+});
+
+test('515 authenticated hydration applies saved filters and KPI before the first jobs request',async()=>{
+ const saved=normalizeDisplayPreferences({filters:{search:'release manager',workModes:['Remote'],contractTypesNone:true,minFit:'70'},kpiFilter:'remote'});
+ const owner={generation:1,userId:'user-b',profileId:'profile-b'};
+ const h=harness({displayOwner:owner,display:{schema_version:'1.0',user_id:'user-b',profile_id:'profile-b',search_profile_id:'search-b',display:saved}});
+ await h.loadData('B','USER',1);
+ assert.equal(JSON.stringify(h.state.firstRequests[0].filters),JSON.stringify(saved.filters));
+ assert.equal(h.state.firstRequests[0].kpi,'remote');
+ assert.ok(h.displayWriterRef.current);
+});
+test('515 rejects stale account preference response before the first list request',async()=>{
+ const h=harness({displayOwner:{generation:1,userId:'user-b',profileId:'profile-b'},display:{schema_version:'1.0',user_id:'user-a',profile_id:'profile-a',search_profile_id:'search-a',display:null}});
+ await assert.rejects(h.loadData('B','USER',1),/account changed/);
+ assert.equal(h.state.jobLoads.length,0);
+ assert.equal(h.displayWriterRef.current,null);
 });
