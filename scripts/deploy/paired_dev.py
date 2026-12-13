@@ -357,7 +357,7 @@ const root='/app/frontend/dist', html=fs.readFileSync(path.join(root,'index.html
 const entries=[...html.matchAll(/<script[^>]*type=["']module["'][^>]*src=["']([^"']+)["']/g)];
 if(entries.length!==1)throw Error('Entry identity');
 const entry=entries[0][1].replace(/^\\//,'');
-if(!/^assets\\/[A-Za-z0-9._-]+\\.js/.test(entry)||entry.includes('..'))throw Error('Entry path');
+if(!/^assets\\/[A-Za-z0-9._-]+\\.js$/.test(entry)||entry.includes('..'))throw Error('Entry path');
 const bundle=fs.readFileSync(path.join(root,entry),'utf8');
 if(!bundle.includes(JSON.stringify(date))&&!bundle.includes("'"+date+"'"))throw Error('Source date absent');
 const child=spawn(process.execPath,['command-api/src/server.js'],{stdio:'ignore'});
@@ -502,11 +502,15 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha)
              values(rr["spec"]).get("SOURCE_SHA") == sha and values(rr["spec"]).get("RUNTIME_DATA_SHA") == sha
              and rr["spec"]["serviceAccountName"] == SA, "Staged revision readback mismatch")
         health(url, sha); held(gen); idle()
+        need(service() == staged_service and normalized(task()) == normalized(old_job), "Pre-Job update drift")
+        held(gen)
         expected = expected_task(old_job, REGISTRY + "/jscc@" + dig["jscc"], sha)
         update_job(expected)
         need(normalized(task()) == expected, "Search task parity failed")
         held(gen); idle()
-        need(remote_main() == control and service() == staged_service, "Precutover drift")
+        need(remote_main() == control and service() == staged_service
+             and normalized(task()) == expected, "Precutover drift")
+        held(gen)
         cutover_attempted = True
         g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + staged + "=100")
         current = service()
@@ -516,6 +520,8 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha)
         health(current["status"]["url"], sha); held(gen)
         owned = [x for x in guard.traffic(current) if x.get("tag") == tag]
         need(len(owned) == 1 and owned[0].get("revisionName") == staged, "Staging tag ownership lost")
+        need(service() == current and normalized(task()) == expected, "Pre-tag-cleanup drift")
+        held(gen)
         g("run", "services", "update-traffic", SERVICE, "--remove-tags=" + tag)
         final = service()
         need(guard.serving(final) == staged and guard.protected(final) == guard.protected(before)

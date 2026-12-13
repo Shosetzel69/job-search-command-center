@@ -1,6 +1,7 @@
 """Offline canonical paired deployment guard tests. No cloud calls."""
 import copy
 import unittest
+from unittest.mock import patch
 from scripts.deploy import paired_dev as d
 
 SHA = "a" * 40
@@ -110,6 +111,29 @@ class PairedDev(unittest.TestCase):
     def test_duplicate_runtime_env_rejected(self):
         with self.assertRaises(RuntimeError):
             d.normalized({"containers": [{"env": [{"name": "A"}, {"name": "A"}]}]})
+
+
+    def test_idle_denies_unresolved_execution(self):
+        with patch.object(d, "gj", return_value=[{"status": {"conditions": []}}]), patch.object(d, "absent") as absent:
+            with self.assertRaises(RuntimeError):
+                d.idle()
+            absent.assert_not_called()
+
+    def test_owned_lock_generation_required(self):
+        with patch.object(d, "storage", return_value=(200, {"generation": "77"})):
+            with self.assertRaises(RuntimeError):
+                d.held("42")
+        with patch.object(d, "storage", side_effect=[(200, {"generation": "42"}), (204, {})]) as storage:
+            d.release_lock("42")
+            storage.assert_called_with(d.LOCK, "DELETE", generation="42")
+
+    def test_registry_fail_closed_for_existing_tag(self):
+        with patch.object(d, "cmd", return_value="true"), patch.object(d, "image_digest", return_value=DIG):
+            with self.assertRaises(RuntimeError):
+                d.registry_preflight(SHA)
+        with patch.object(d, "cmd", return_value="false"):
+            with self.assertRaises(RuntimeError):
+                d.registry_preflight(SHA)
 
 if __name__ == "__main__":
     unittest.main()
