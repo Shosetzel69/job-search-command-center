@@ -1,5 +1,15 @@
 // #523: Calendar configuration and activation boundary.
+// Explicit DEV installation opt-in; default and every other environment fail closed.
 export const SCHEDULER_ACTIVATION_ALLOWED = false;
+export const SCHEDULER_AUDIENCE = 'urn:jscc:dev:retrieve-scheduler';
+export function schedulerActivationAllowed(env = {}) {
+  return env.APP_ENV === 'dev' && env.JSCC_RUNTIME_BACKEND === 'gcp' &&
+    env.GCP_PROJECT_ID === 'jscc-dev' && env.GCP_REGION === 'europe-west1' &&
+    env.GCP_RUNTIME_BUCKET === 'jscc-dev-runtime-828902654738' &&
+    env.GCP_SEARCH_JOB === 'jscc-search-dev' && env.SEARCH_MODE === 'disabled' &&
+    env.JSCC_DEV_SCHEDULER_ENABLED === 'true' &&
+    /^[0-9]+$/.test(env.JSCC_DEV_SCHEDULER_CALLER_SUB || '');
+}
 export const SCHEDULER_GRACE_MS = 5 * 60 * 1000;
 export const SCHEDULER_TIMEZONE = 'Europe/Bucharest';
 const PREFIX = 'calendar:v1:';
@@ -111,11 +121,15 @@ export function evaluateSchedulerTick(row, now=new Date(), activationAllowed=SCH
   if(now.getTime()-Date.parse(slot)>SCHEDULER_GRACE_MS) return {outcome:'SKIPPED_STALE',reason:'GRACE_EXPIRED',slot};
   return {outcome:'DUE',slot};
 }
-export function schedulerCalendarView(row, now=new Date()) {
+export function schedulerCalendarView(row, now=new Date(), activationAllowed=false) {
   const calendar=decodeCalendar(row.schedule_expression);
-  return {...row,calendar,activation_allowed:false,next_run_at:null,
-    next_calendar_slot_at:row.timezone===SCHEDULER_TIMEZONE?nextCalendarSlot(calendar,now):null,
+  const next=row.timezone===SCHEDULER_TIMEZONE?nextCalendarSlot(calendar,now):null;
+  return {...row,calendar,activation_allowed:activationAllowed,
+    next_run_at:activationAllowed&&row.enabled===true?next:null,
+    next_calendar_slot_at:next,
     last_triggered_at:row.state?.scheduler_control?.last_started_at??null,
     last_run_id:row.state?.scheduler_control?.last_run_id??null,
-    last_skipped_at:row.state?.scheduler_control?.last_skipped_at??null};
+    last_skipped_at:row.state?.scheduler_control?.last_skipped_at??null,
+    last_outcome:row.state?.scheduler_control?.last_outcome??null,
+    last_reason:row.state?.scheduler_control?.last_reason??null};
 }

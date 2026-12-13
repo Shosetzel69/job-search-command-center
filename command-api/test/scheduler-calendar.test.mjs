@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeCalendar,decodeCalendar,nextCalendarSlot,schedulerCalendarView,evaluateSchedulerTick,latestCalendarSlot} from '../src/scheduler-calendar.js';
+import {encodeCalendar,decodeCalendar,nextCalendarSlot,schedulerCalendarView,evaluateSchedulerTick,latestCalendarSlot,schedulerActivationAllowed} from '../src/scheduler-calendar.js';
 test('calendar is canonical and fits existing schedule expression contract',()=>{
  const c={days:[7,1],times:['18:00','08:00']};
  assert.deepEqual(decodeCalendar(encodeCalendar(c)),{days:[1,7],times:['08:00','18:00']});
@@ -110,4 +110,24 @@ test('REC-03/05: recurring due slots preserve grace, idempotency, config boundar
  assert.deepEqual(evaluateSchedulerTick(row,new Date('2026-12-07T07:05:00.001Z'),true),{outcome:'SKIPPED_STALE',reason:'GRACE_EXPIRED',slot});
  assert.equal(evaluateSchedulerTick({...row,state:{scheduler_control:{last_claimed_slot:slot}}},now,true).reason,'NOT_DUE');
  assert.equal(evaluateSchedulerTick({...row,updated_at:'2026-12-07T07:01:00Z'},now,true).reason,'NOT_DUE');
+});
+
+const schedulerEnv={APP_ENV:'dev',JSCC_RUNTIME_BACKEND:'gcp',GCP_PROJECT_ID:'jscc-dev',
+ GCP_REGION:'europe-west1',GCP_RUNTIME_BUCKET:'jscc-dev-runtime-828902654738',
+ GCP_SEARCH_JOB:'jscc-search-dev',SEARCH_MODE:'disabled',JSCC_DEV_SCHEDULER_ENABLED:'true',
+ JSCC_DEV_SCHEDULER_CALLER_SUB:'123456789012345678901'};
+test('DEV activation requires exact installation, flag and pinned subject; every mismatch is denied',()=>{
+ assert.equal(schedulerActivationAllowed(schedulerEnv),true);
+ assert.equal(schedulerActivationAllowed({}),false);
+ for(const key of Object.keys(schedulerEnv)){
+   assert.equal(schedulerActivationAllowed({...schedulerEnv,[key]:'invalid'}),false,key);
+   assert.equal(schedulerActivationAllowed({...schedulerEnv,[key]:undefined}),false,key);
+ }
+});
+test('enabled calendar shows actual next run only while activation is allowed',()=>{
+ const row={enabled:true,timezone:'Europe/Bucharest',schedule_expression:encodeCalendar({days:[1],times:['08:00']}),state:{}};
+ const now=new Date('2026-12-06T12:00:00Z');
+ assert.equal(schedulerCalendarView(row,now,true).next_run_at,'2026-12-07T06:00:00.000Z');
+ assert.equal(schedulerCalendarView(row,now,false).next_run_at,null);
+ assert.equal(schedulerCalendarView({...row,enabled:false},now,true).next_run_at,null);
 });

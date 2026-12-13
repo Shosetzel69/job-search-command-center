@@ -3,7 +3,9 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
- schedulerDisabledNote:['Calendar configuration only. Automatic execution remains disabled.','Doar configurarea calendarului. Executia automata ramane dezactivata.'],
+ schedulerDisabledNote:['Automatic execution is not configured in this environment.','Executia automata nu este configurata in acest mediu.'],
+ schedulerActiveNote:['One global schedule uses the existing Retrieve policy. Saving does not start Retrieve.','Un singur calendar global foloseste politica Retrieve existenta. Salvarea nu porneste Retrieve.'],
+ schedulerEnable:['Enable automatic Retrieve','Activeaza Retrieve automat'],
  save:['Save','Salveaza'],
  schedulerMon:['Mon','Lun'],schedulerTue:['Tue','Mar'],schedulerWed:['Wed','Mie'],schedulerThu:['Thu','Joi'],schedulerFri:['Fri','Vin'],schedulerSat:['Sat','Sam'],schedulerSun:['Sun','Dum'],
  schedulerMode:['Schedule mode','Mod programare'],schedulerFixed:['Fixed times','Ore fixe'],schedulerInterval:['Recurring interval','Interval recurent'],
@@ -234,7 +236,7 @@ export const messages=Object.freeze({
  adminActiveSources:["Active sources","Surse active"],
  adminValidating:["Under validation","In validare"],
  adminManualRun:["Manual run","Rulare manuala"],
- adminManualRunNote:["Only an explicit command on this page starts a full search.","Comanda explicita este singura actiune din aceasta pagina care porneste full search."],
+ adminManualRunNote:["Start a manual Retrieve independently of the automatic calendar.","Porneste Retrieve manual, independent de calendarul automat."],
  adminSchedulerNote:["Automatic scheduling is disabled.","Programarea automata este dezactivata."],
  adminNextRun:["Next run","Urmatoarea rulare"],
  adminChangesNote:["Administrative changes do not start a full search.","Modificarile administrative nu pornesc full search."],
