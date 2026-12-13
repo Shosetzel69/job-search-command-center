@@ -135,5 +135,170 @@ class PairedDev(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 d.registry_preflight(SHA)
 
+
+class TagLifecycle(unittest.TestCase):
+    OLD = d.SERVICE + "-00100-old"
+    NEW = d.SERVICE + "-r" + "1" * 16
+    TAG = "gd" + SHA[:10]
+    URL = "https://jscc-command-api-dev-828902654738.europe-west1.run.app"
+
+    def svc(self):
+        return {"metadata": {"name": d.SERVICE}, "spec": {"template": {"spec": {
+            "serviceAccountName": d.SA, "containers": [{"image": d.REGISTRY + "/jscc-service@" + DIG,
+            "env": [{"name": "APP_ENV", "value": "dev"}, {"name": "SOURCE_SHA", "value": HEAD},
+                    {"name": "RUNTIME_DATA_SHA", "value": HEAD}, {"name": "SECRET", "valueFrom": {"secretKeyRef": {"name": "x"}}}]}]}},
+            "traffic": [{"revisionName": self.OLD, "percent": 100}]},
+            "status": {"url": self.URL, "latestCreatedRevisionName": self.OLD, "latestReadyRevisionName": self.OLD,
+                       "traffic": [{"revisionName": self.OLD, "percent": 100}]}}
+
+    def tagged(self, base, tag=None, revision=None):
+        obj = copy.deepcopy(base)
+        row = {"revisionName": revision or self.NEW, "percent": 0, "tag": tag or self.TAG,
+               "url": "https://" + (tag or self.TAG) + "---jscc-command-api-dev-test.a.run.app"}
+        obj["spec"]["traffic"].append(dict(row))
+        obj["status"]["traffic"].append(dict(row))
+        return obj
+
+    def test_preflight_zero_both_views(self):
+        d.clean_preflight(self.svc())
+        for view in ("spec", "status"):
+            bad = self.svc()
+            bad[view]["traffic"].append({"tag": "unknown", "revisionName": self.NEW})
+            with self.assertRaises(RuntimeError):
+                d.clean_preflight(bad)
+
+    def test_config_only_preserves_image_source_and_secret(self):
+        before = self.svc()
+        delta = {"JSCC_DEV_SCHEDULER_ENABLED": "true", "JSCC_DEV_SCHEDULER_CALLER_SUB": "123456789012345"}
+        new = d.target_template(before, HEAD, DIG, delta)
+        self.assertEqual(d.guard.shape(new)["containers"][0]["image"], d.guard.shape(before)["containers"][0]["image"])
+        for k, v in d.guard.env(before).items():
+            self.assertEqual(d.guard.env(new)[k], v)
+        self.assertEqual(d.guard.env(new)["JSCC_DEV_SCHEDULER_ENABLED"]["value"], "true")
+        self.assertNotIn("JSCC_DEV_SCHEDULER_ENABLED", d.guard.env(before))
+
+    def test_staged_exact_tag_and_candidate(self):
+        before = self.svc()
+        target = d.target_template(before, SHA, DIG, None)
+        staged = self.tagged(target)
+        staged["status"].update(latestCreatedRevisionName=self.NEW, latestReadyRevisionName=self.NEW)
+        with patch.object(d, "revision_proof"):
+            self.assertIn(self.TAG, d.stage_verify(before, staged, target, SHA, DIG, self.TAG, self.NEW))
+            with self.assertRaises(RuntimeError):
+                d.stage_verify(before, staged, target, SHA, DIG, self.TAG, self.OLD)
+
+    def test_cleanup_rejects_foreign_or_drift_and_removes_only_owned(self):
+        base = self.svc()
+        owned = self.tagged(base)
+        job = d.guard.shape(base)
+        with patch.object(d, "revision_proof"), patch.object(d, "scheduler_unchanged"), \
+             patch.object(d, "held"), patch.object(d, "idle"), patch.object(d, "task", return_value=job), \
+             patch.object(d, "service", return_value=owned), patch.object(d, "g") as cloud:
+            for bad in (self.tagged(base, "unknown"), self.tagged(base, revision=self.OLD), self.tagged(owned, "other")):
+                with self.assertRaises(RuntimeError):
+                    d.cleanup_owned("1", bad, self.TAG, self.NEW, base, DIG, job, {})
+            cloud.assert_not_called()
+            d.cleanup_owned("1", owned, self.TAG, self.NEW, base, DIG, job, {})
+            cloud.assert_called_once_with("run", "services", "update-traffic", d.SERVICE, "--remove-tags=" + self.TAG)
+            cloud.reset_mock()
+            d.cleanup_owned("1", base, self.TAG, self.NEW, base, DIG, job, {})
+            cloud.assert_not_called()
+
+    def test_scheduler_rejects_tag_target(self):
+        jobs = [{"name": f"projects/{d.DEV}/locations/{d.REGION}/jobs/other",
+                 "httpTarget": {"uri": "https://gd123---jscc-command-api-dev-x.a.run.app/tick"}}]
+        import json
+        with patch.object(d, "cmd", return_value=json.dumps(jobs)):
+            with self.assertRaises(RuntimeError):
+                d.scheduler_snapshot(self.svc())
+
+    def test_healthy_cutover_cleanup_failure_never_rolls_back(self):
+        self.transaction("cleanup")
+
+    def test_paired_success(self):
+        self.transaction("success")
+
+    def test_config_only_success_no_build_or_job_update(self):
+        self.transaction("config")
+
+    def test_partial_stage_failure_cleans_owned_tag(self):
+        self.transaction("partial")
+
+    def test_cutover_failure_rolls_back_pair_and_cleans(self):
+        self.transaction("cutover")
+
+    def transaction(self, mode):
+        from contextlib import ExitStack
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import types
+        before = self.svc()
+        old_job = copy.deepcopy(d.guard.shape(before))
+        old_job["containers"][0]["image"] = d.REGISTRY + "/jscc@" + DIG
+        sha = HEAD if mode == "config" else SHA
+        delta = {"JSCC_DEV_SCHEDULER_ENABLED": "true", "JSCC_DEV_SCHEDULER_CALLER_SUB": "123456789012345"} if mode == "config" else None
+        target = d.target_template(before, sha, DIG, delta)
+        tag = "gc" + "1" * 16 if delta else self.TAG
+        staged = self.tagged(target, tag)
+        staged["status"].update(latestCreatedRevisionName=self.NEW, latestReadyRevisionName=self.NEW)
+        state = {"service": before, "job": old_job}
+        def cloud(*args):
+            if args[2] == "update":
+                state["service"] = staged
+                if mode == "partial":
+                    raise RuntimeError("partial stage")
+            elif args[-1].startswith("--to-revisions="):
+                rev = args[-1].split("=")[1]
+                updated = copy.deepcopy(staged)
+                for view in ("spec", "status"):
+                    updated[view]["traffic"][0]["revisionName"] = rev
+                state["service"] = updated
+                if mode == "cutover" and rev == self.NEW:
+                    raise RuntimeError("cutover response lost")
+            elif args[-1].startswith("--remove-tags="):
+                if mode == "cleanup":
+                    raise RuntimeError("cleanup failed")
+                updated = copy.deepcopy(state["service"])
+                for view in ("spec", "status"):
+                    updated[view]["traffic"] = [r for r in updated[view]["traffic"] if not r.get("tag")]
+                state["service"] = updated
+        with TemporaryDirectory() as temp, ExitStack() as stack:
+            mocks = {}
+            for name, kw in {
+                "acquire": {"return_value": "42"}, "held": {}, "idle": {}, "remote_main": {"return_value": HEAD},
+                "service": {"side_effect": lambda: copy.deepcopy(state["service"])},
+                "task": {"side_effect": lambda: copy.deepcopy(state["job"])},
+                "scheduler_snapshot": {"return_value": {}}, "health": {}, "revision_proof": {"return_value": "proof"},
+                "revision": {}, "build_pair": {"return_value": {"jscc": DIG, "jscc-service": DIG}},
+                "config_delta": {"return_value": delta}, "release_lock": {}, "event": {},
+                "g": {"side_effect": cloud}, "update_job": {"side_effect": lambda job: state.update(job=copy.deepcopy(job))}
+            }.items():
+                mocks[name] = stack.enter_context(patch.object(d, name, **kw))
+            stack.enter_context(patch.object(d.guard, "serving_revision_identity", return_value=True))
+            stack.enter_context(patch.object(d.uuid, "uuid4", return_value=types.SimpleNamespace(hex="1"*32)))
+            rel = {"sha": sha, "tree": TREE}
+            if mode in ("partial", "cutover", "cleanup"):
+                with self.assertRaises(RuntimeError):
+                    d.deploy(rel, HEAD, None, None, Path(temp), before, old_job, self.OLD, HEAD, delta)
+                mocks["release_lock"].assert_not_called()
+                self.assertFalse((Path(temp) / "release-readback.json").exists())
+            else:
+                d.deploy(rel, HEAD, None, None, Path(temp), before, old_job, self.OLD, HEAD, delta)
+                mocks["release_lock"].assert_called_once_with("42")
+                self.assertTrue((Path(temp) / "release-readback.json").exists())
+            if mode == "config":
+                mocks["build_pair"].assert_not_called()
+                mocks["update_job"].assert_not_called()
+            if mode == "cleanup":
+                self.assertEqual(d.guard.serving(state["service"]), self.NEW)
+                self.assertTrue(any(c.args[0] == "CLEANUP_UNVERIFIED" for c in mocks["event"].call_args_list))
+            else:
+                self.assertFalse(d.tag_rows(state["service"]))
+                if mode in ("partial", "cutover"):
+                    self.assertEqual(d.guard.serving(state["service"]), self.OLD)
+                    self.assertEqual(d.normalized(state["job"]), d.normalized(old_job))
+                    self.assertTrue((Path(temp) / "rollback-readback.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

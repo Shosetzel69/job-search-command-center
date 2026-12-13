@@ -33,7 +33,8 @@ SA, BUILD_SA = guard.RUNTIME_SA, guard.BUILD_SA
 SHA, DIGEST = guard.SHA_RE, guard.DIGEST_RE
 CONTROL_ONLY = frozenset({
     "scripts/deploy/paired_dev.py", "scripts/test_paired_dev.py",
-    "docs/runbooks/GitDeploy-GCloudDeploy.md",
+    "docs/runbooks/GitDeploy-GCloudDeploy.md", "docs/runbooks/523-automatic-retrieve-dev.md",
+    "scripts/deploy/GCloudDeploy.sh", "scripts/deploy/jscc-dev-service.sh",
 })
 WORKFLOWS = {
     "Validate Command API": ".github/workflows/command-api-check.yml",
@@ -205,10 +206,10 @@ def absent(name):
     code, _ = storage(name)
     need(code == 404, f"{name} exists or unreadable (HTTP {code}); no override")
 
-def acquire(sha):
+def acquire(sha, operation):
     absent(LOCK)
     body = json.dumps({"purpose": "NATIVE_PAIRED_DEV_RELEASE", "owner": str(uuid.uuid4()),
-                       "source_sha": sha, "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}).encode()
+                       "source_sha": sha, "operation": operation, "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}).encode()
     code, obj = storage(LOCK, "POST", body)
     gen = str(obj.get("generation", ""))
     need(code in (200, 201) and gen.isdigit(), "Atomic lock acquisition failed or ambiguous; reconcile")
@@ -448,114 +449,287 @@ def build_pair(src, rel, work, evidence, gen, control):
     event("IMAGES_READY", digests=digests, image_smoke="PASS", dp1_image_metadata="PASS")
     return digests
 
-def stage_verify(before, after, sha, digest, tag):
-    need(guard.serving(after) == guard.serving(before), "Early traffic cutover")
-    need(guard.protected(after) == guard.protected(before), "Service config drift")
-    old_env, new_env = guard.env(before), guard.env(after)
-    need(set(old_env) == set(new_env), "Service env keys changed")
-    for k in old_env:
-        if k in ("SOURCE_SHA", "RUNTIME_DATA_SHA"):
-            need(new_env[k].get("value") == sha and "valueFrom" not in new_env[k], "Staged source mismatch")
-        else:
-            need(old_env[k] == new_env[k], "Staged env drift")
-    need(guard.shape(after)["containers"][0]["image"] == f"{REGISTRY}/jscc-service@{digest}", "Staged image mismatch")
-    tags = [x for x in guard.traffic(after) if x.get("tag") == tag]
-    need(len(tags) == 1 and tags[0].get("percent", 0) == 0 and guard.REV_RE.fullmatch(tags[0].get("revisionName", "")),
-         "Expected unique no-traffic staged revision")
-    need([x for x in guard.traffic(after) if x.get("tag") != tag] == guard.traffic(before),
-         "Unrelated traffic/tag drift")
-    return tags[0]["revisionName"], tags[0]["url"]
+def canonical_url(s):
+    url = s["status"]["url"].rstrip("/")
+    u = urllib.parse.urlparse(url)
+    need(u.scheme == "https" and u.hostname and u.hostname.endswith(".run.app")
+         and "---" not in u.hostname and not u.username and not u.password
+         and not u.port and not u.path and not u.query and not u.fragment,
+         "Canonical Service URL unverified")
+    return url
 
-def confirm(rel, control, old_sha):
+def tag_rows(s, tag=None, candidate=None):
+    """Both desired and observed traffic must agree; never classify old tags by name prefix."""
+    observed = [r for r in guard.traffic(s) if r.get("tag")]
+    desired = [r for r in s.get("spec", {}).get("traffic", []) if r.get("tag")]
+    for rows in (observed, desired):
+        need(not rows or (tag and len(rows) == 1 and rows[0]["tag"] == tag
+                         and rows[0].get("revisionName") == candidate),
+             "Unexpected tag or ownership drift; separate inventory/approval required")
+    need(bool(observed) == bool(desired), "Desired/observed tag state unsettled")
+    return observed
+
+def clean_preflight(s):
+    tag_rows(s)
+    guard.serving(s)
+    canonical_url(s)
+
+SCHEDULER_JOB = "jscc-retrieve-tick-dev"
+SCHEDULER_SA = "jscc-retrieve-scheduler-dev@jscc-dev.iam.gserviceaccount.com"
+SCHEDULER_AUDIENCE = "urn:jscc:dev:retrieve-scheduler"
+
+def scheduler_snapshot(s):
+    """Read only: preserve target/config/state, not changing invocation timestamps."""
+    jobs = json.loads(cmd("gcloud", "scheduler", "jobs", "list",
+                         "--project=" + DEV, "--location=" + REGION, "--format=json", "--quiet"))
+    need(isinstance(jobs, list), "Scheduler inventory unverified")
+    stable = {}
+    allowed = {canonical_url(s), f"https://{SERVICE}-{PROJECT_NUMBER}.{REGION}.run.app"}
+    for job in jobs:
+        name = job["name"]
+        need(name not in stable and name.startswith(f"projects/{DEV}/locations/{REGION}/jobs/"),
+             "Scheduler inventory identity ambiguous")
+        target = job.get("httpTarget") or {}
+        uri = target.get("uri", "")
+        host = urllib.parse.urlparse(uri).hostname or ""
+        need(not ("---" in host and SERVICE in host), "Scheduler uses a temporary Service tag")
+        if name.rsplit("/", 1)[-1] == SCHEDULER_JOB:
+            need(uri in {url + "/admin/dev/scheduler/tick" for url in allowed}
+                 and target.get("httpMethod") == "POST"
+                 and target.get("oidcToken") == {"serviceAccountEmail": SCHEDULER_SA,
+                                                "audience": SCHEDULER_AUDIENCE},
+                 "Scheduler target or caller is not canonical")
+        stable[name] = {k: job.get(k) for k in ("state", "schedule", "timeZone", "httpTarget",
+                      "appEngineHttpTarget", "pubsubTarget", "retryConfig", "attemptDeadline")}
+    return stable
+
+def scheduler_unchanged(s, snapshot):
+    need(scheduler_snapshot(s) == snapshot, "Scheduler configuration/state drift")
+
+def config_delta(caller):
+    need(re.fullmatch(r"[0-9]{15,30}", caller or ""), "Invalid scheduler caller subject")
+    actual = cmd("gcloud", "iam", "service-accounts", "describe", SCHEDULER_SA,
+                 "--project=" + DEV, "--format=value(uniqueId)", "--quiet")
+    need(actual == caller, "Scheduler caller subject mismatch")
+    return {"JSCC_DEV_SCHEDULER_ENABLED": "true", "JSCC_DEV_SCHEDULER_CALLER_SUB": caller}
+
+def target_template(before, sha, digest, delta):
+    result = copy.deepcopy(before)
+    c = guard.shape(result)["containers"][0]
+    c["image"] = f"{REGISTRY}/jscc-service@{digest}"
+    entries = {item["name"]: item for item in c["env"]}
+    changes = delta if delta is not None else {"SOURCE_SHA": sha, "RUNTIME_DATA_SHA": sha}
+    for key, value in changes.items():
+        need(key not in entries or ("value" in entries[key] and "valueFrom" not in entries[key]),
+             "Cannot replace secret/nonliteral environment value")
+        entries[key] = {"name": key, "value": value}
+    c["env"] = list(entries.values())
+    return result
+
+def template_matches(s, expected):
+    return (guard.protected(s) == guard.protected(expected)
+            and guard.env(s) == guard.env(expected)
+            and guard.shape(s)["containers"][0]["image"] == guard.shape(expected)["containers"][0]["image"]
+            and canonical_url(s) == canonical_url(expected))
+
+def revision_proof(name, expected, digest):
+    rr = revision(name)
+    need(rr.get("metadata", {}).get("name") == name
+         and rr.get("status", {}).get("imageDigest", "").rsplit("@", 1)[-1] == digest
+         and normalized(rr["spec"])["containers"][0]["image"] == f"{REGISTRY}/jscc-service@{digest}"
+         and rr["spec"]["serviceAccountName"] == SA
+         and {x["name"]: x for x in normalized(rr["spec"])["containers"][0]["env"]} == guard.env(expected),
+         "Revision ownership/image/env proof failed")
+    return hash_json({"spec": normalized(rr["spec"]), "digest": digest})
+
+def stage_verify(before, after, expected, sha, digest, tag, candidate):
+    need(guard.serving(after) == guard.serving(before), "Early traffic cutover")
+    need(template_matches(after, expected), "Staged config/image drift")
+    rows = tag_rows(after, tag, candidate)
+    need(len(rows) == 1 and int(rows[0].get("percent", 0)) == 0
+         and after["status"].get("latestCreatedRevisionName") == candidate
+         and after["status"].get("latestReadyRevisionName") == candidate, "Candidate not uniquely staged/ready")
+    u = urllib.parse.urlparse(rows[0]["url"])
+    need(u.hostname and u.hostname.startswith(tag + "---"), "Candidate URL ownership mismatch")
+    revision_proof(candidate, expected, digest)
+    return rows[0]["url"]
+
+def verify_pair(s, expected, job, rev, sha, digest, scheduler, tag=None, candidate=None, rollback=False):
+    need(guard.serving(s) == rev and normalized(task()) == normalized(job),
+         "Service/Search pair drift")
+    tag_rows(s, tag, candidate)
+    need(canonical_url(s) == canonical_url(expected), "Canonical URL changed")
+    if not rollback:
+        need(template_matches(s, expected) and guard.serving_revision_identity(s, revision(rev), sha),
+             "Serving template/revision mismatch")
+    revision_proof(rev, expected, digest)
+    health(canonical_url(s), sha)
+    scheduler_unchanged(s, scheduler)
+
+def cleanup_owned(gen, current, tag, candidate, candidate_template, candidate_digest, expected_job, scheduler):
+    """Caller first proves healthy serving pair (new or restored). Remove one exact owned tag only."""
+    rows = tag_rows(current, tag, candidate)
+    if not rows:
+        return
+    revision_proof(candidate, candidate_template, candidate_digest)
+    scheduler_unchanged(current, scheduler)
+    held(gen); idle()
+    need(service() == current and normalized(task()) == normalized(expected_job), "Pre-cleanup drift")
+    held(gen)
+    g("run", "services", "update-traffic", SERVICE, "--remove-tags=" + tag)
+
+def confirm(rel, control, old_sha, delta=None):
+    config = delta is not None
     event("DEPLOY_PREVIEW", control_sha=control, candidate=rel["sha"], baseline=old_sha,
-          plan_sha256=hash_json(build_plan(rel["sha"], rel["epoch"])), review_comment=rel["review_id"])
-    phrase = "DEPLOY DEV " + rel["sha"]
+          mode="CONFIG_ONLY" if config else "PAIRED",
+          plan_sha256=hash_json(delta if config else build_plan(rel["sha"], rel["epoch"])),
+          review_comment=rel["review_id"])
+    phrase = ("CONFIG DEV " if config else "DEPLOY DEV ") + rel["sha"]
+    if config:
+        phrase += " " + hash_json(delta)
     print("Verify the independent report; GitHub records are evidence, not owner authorization.")
     print(f"https://github.com/{REPO}/pull/{rel['pr']}#issuecomment-{rel['review_id']}")
     need(input("Type " + phrase + " : ") == phrase, "Owner did not confirm")
 
-def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha):
+def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha, delta=None):
     sha = rel["sha"]
-    gen = acquire(sha)
-    expected = None
-    staged = None
+    config = delta is not None
+    operation = uuid.uuid4().hex[:16]
+    tag = "gc" + operation if config else "gd" + sha[:10]
+    suffix = "r" + operation
+    candidate = SERVICE + "-" + suffix
+    need(guard.REV_RE.fullmatch(candidate), "Invalid candidate revision")
+    gen = acquire(sha, operation)
+    expected_job = None
+    expected_service = None
+    candidate_digest = None
+    scheduler = None
+    old_digest = guard.shape(before)["containers"][0]["image"].rsplit("@", 1)[-1]
+    old_proof = None
+    stage_attempted = False
     cutover_attempted = False
+    healthy_cutover = False
     safe = False
-    tag = "gd" + sha[:10]
     try:
         held(gen); idle()
         need(remote_main() == control and service() == before and normalized(task()) == normalized(old_job),
              "Runtime/control drift after lock")
+        clean_preflight(before)
+        scheduler = scheduler_snapshot(before)
+        old_proof = revision_proof(old_rev, before, old_digest)
         write(evidence, "baseline.json", {"sha": old_sha, "revision": old_rev, "lock_generation": gen,
-              "service_image": guard.shape(before)["containers"][0]["image"], "search_image": old_job["containers"][0]["image"]})
-        health(before["status"]["url"], old_sha)
-        dig = build_pair(src, rel, work, evidence, gen, control)
+              "service_image": guard.shape(before)["containers"][0]["image"], "search_image": old_job["containers"][0]["image"],
+              "revision_proof": old_proof, "canonical_url": canonical_url(before), "scheduler_hash": hash_json(scheduler),
+              "traffic": guard.traffic(before), "protected_config_hash": hash_json(guard.protected(before))})
+        health(canonical_url(before), old_sha)
+        if config:
+            need(sha == old_sha and delta == config_delta(delta["JSCC_DEV_SCHEDULER_CALLER_SUB"]),
+                 "Config-only mode must preserve paired product and use approved delta")
+            dig = {"jscc-service": old_digest, "jscc": old_job["containers"][0]["image"].rsplit("@", 1)[-1]}
+            expected_job = normalized(old_job)
+            args = ["--update-env-vars=" + ",".join(k + "=" + v for k, v in delta.items())]
+        else:
+            dig = build_pair(src, rel, work, evidence, gen, control)
+            expected_job = expected_task(old_job, REGISTRY + "/jscc@" + dig["jscc"], sha)
+            args = ["--image=" + REGISTRY + "/jscc-service@" + dig["jscc-service"],
+                    "--update-env-vars=SOURCE_SHA=" + sha + ",RUNTIME_DATA_SHA=" + sha]
+        candidate_digest = dig["jscc-service"]
+        expected_service = target_template(before, sha, candidate_digest, delta)
         held(gen); idle()
         need(remote_main() == control and service() == before and normalized(task()) == normalized(old_job), "Prestage drift")
-        need(not any(x.get("tag") == tag for x in guard.traffic(before)), "Stage tag already present")
-        g("run", "services", "update", SERVICE, "--image=" + REGISTRY + "/jscc-service@" + dig["jscc-service"],
-          "--update-env-vars=SOURCE_SHA=" + sha + ",RUNTIME_DATA_SHA=" + sha, "--tag=" + tag, "--no-traffic")
+        clean_preflight(before)
+        scheduler_unchanged(before, scheduler)
+        write(evidence, "operation.json", {"operation": operation, "mode": "CONFIG_ONLY" if config else "PAIRED",
+              "tag": tag, "candidate": candidate, "sha": sha, "digests": dig, "lock_generation": gen,
+              "candidate_config_hash": hash_json(guard.protected(expected_service)), "delta_hash": hash_json(delta)})
+        held(gen)
+        stage_attempted = True
+        g("run", "services", "update", SERVICE, *args, "--revision-suffix=" + suffix, "--tag=" + tag, "--no-traffic")
         staged_service = service()
-        staged, url = stage_verify(before, staged_service, sha, dig["jscc-service"], tag)
-        rr = revision(staged)
-        need(rr["status"]["imageDigest"].endswith(dig["jscc-service"]) and
-             values(rr["spec"]).get("SOURCE_SHA") == sha and values(rr["spec"]).get("RUNTIME_DATA_SHA") == sha
-             and rr["spec"]["serviceAccountName"] == SA, "Staged revision readback mismatch")
+        url = stage_verify(before, staged_service, expected_service, sha, candidate_digest, tag, candidate)
         health(url, sha); held(gen); idle()
         need(service() == staged_service and normalized(task()) == normalized(old_job), "Pre-Job update drift")
+        scheduler_unchanged(staged_service, scheduler)
         held(gen)
-        expected = expected_task(old_job, REGISTRY + "/jscc@" + dig["jscc"], sha)
-        update_job(expected)
-        need(normalized(task()) == expected, "Search task parity failed")
+        if not config:
+            update_job(expected_job)
+        need(normalized(task()) == expected_job, "Search task parity failed")
         held(gen); idle()
-        need(remote_main() == control and service() == staged_service
-             and normalized(task()) == expected, "Precutover drift")
+        need(remote_main() == control and service() == staged_service and normalized(task()) == expected_job, "Precutover drift")
+        scheduler_unchanged(staged_service, scheduler)
         held(gen)
         cutover_attempted = True
-        g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + staged + "=100")
+        g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + candidate + "=100")
         current = service()
-        need(guard.serving(current) == staged and guard.protected(current) == guard.protected(before)
-             and guard.serving_revision_identity(current, revision(staged), sha)
-             and normalized(task()) == expected, "Final pair/config readback failed")
-        health(current["status"]["url"], sha); held(gen)
-        owned = [x for x in guard.traffic(current) if x.get("tag") == tag]
-        need(len(owned) == 1 and owned[0].get("revisionName") == staged, "Staging tag ownership lost")
-        need(service() == current and normalized(task()) == expected, "Pre-tag-cleanup drift")
-        held(gen)
-        g("run", "services", "update-traffic", SERVICE, "--remove-tags=" + tag)
+        verify_pair(current, expected_service, expected_job, candidate, sha, candidate_digest, scheduler, tag, candidate)
+        healthy_cutover = True
+        write(evidence, "cutover-readback.json", {"revision": candidate, "sha": sha, "traffic": guard.traffic(current),
+              "pair_health": "PASS", "cleanup": "PENDING"})
+        cleanup_owned(gen, current, tag, candidate, expected_service, candidate_digest, expected_job, scheduler)
         final = service()
-        need(guard.serving(final) == staged and guard.protected(final) == guard.protected(before)
-             and guard.serving_revision_identity(final, revision(staged), sha)
-             and normalized(task()) == expected
-             and not any(x.get("tag") == tag for x in guard.traffic(final)), "Final cleanup/readback failed")
-        health(final["status"]["url"], sha); held(gen)
+        verify_pair(final, expected_service, expected_job, candidate, sha, candidate_digest, scheduler)
+        need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback revision changed")
+        held(gen)
         write(evidence, "release-readback.json", {"sha": sha, "tree": rel["tree"], "control_sha": control,
-              "revision": staged, "digests": dig, "traffic": 100, "functional_acceptance": "PENDING", "retrieve": "NOT_EXECUTED"})
+              "revision": candidate, "digests": dig, "traffic": guard.traffic(final), "tags": [],
+              "rollback_revision": old_rev, "rollback_digest": old_digest, "scheduler_hash": hash_json(scheduler),
+              "functional_acceptance": "PENDING", "retrieve": "NOT_EXECUTED"})
         safe = True
-    except BaseException:
-        event("RELEASE_FAILURE", lock_generation=gen)
-        try:
-            held(gen)
-            current = service()
-            current_job = normalized(task())
-            need(guard.serving(current) in (old_rev, staged) and guard.protected(current) == guard.protected(before)
-                 and current_job in (normalized(old_job), expected), "Concurrent change; no forced rollback")
-            if cutover_attempted and guard.serving(current) != old_rev:
-                g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + old_rev + "=100")
-            if current_job != normalized(old_job):
-                update_job(old_job)
-            need(guard.serving(service()) == old_rev and normalized(task()) == normalized(old_job), "Rollback pair mismatch")
-            health(before["status"]["url"], old_sha)
-            event("ROLLBACK_READBACK_PASS", revision=old_rev)
-        except BaseException as e:
-            event("ROLLBACK_UNVERIFIED", reason=str(e))
+    except BaseException as failure:
+        event("RELEASE_FAILURE", lock_generation=gen, reason=str(failure))
+        if healthy_cutover:
+            # The pair was proven healthy. Never undo it just because cleanup/readback failed.
+            event("CLEANUP_UNVERIFIED", revision=candidate, tag=tag, lock_generation=gen)
+        elif stage_attempted:
+            try:
+                held(gen); idle()
+                current = service()
+                current_job = normalized(task())
+                active = guard.serving(current)
+                tag_rows(current, tag, candidate)
+                need(active in (old_rev, candidate) and (active == old_rev or cutover_attempted)
+                     and (template_matches(current, before) or template_matches(current, expected_service))
+                     and current_job in (normalized(old_job), expected_job), "Concurrent change; no forced rollback")
+                need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback identity changed")
+                scheduler_unchanged(current, scheduler)
+                if active != old_rev:
+                    revision_proof(candidate, expected_service, candidate_digest)
+                    held(gen)
+                    need(service() == current and normalized(task()) == current_job, "Pre-rollback drift")
+                    g("run", "services", "update-traffic", SERVICE, "--to-revisions=" + old_rev + "=100")
+                restored = service()
+                need(guard.serving(restored) == old_rev and
+                     (template_matches(restored, before) or template_matches(restored, expected_service)),
+                     "Rollback traffic/config drift")
+                tag_rows(restored, tag, candidate)
+                held(gen); idle()
+                need(service() == restored and normalized(task()) == current_job, "Pre-Job rollback drift")
+                if current_job != normalized(old_job):
+                    update_job(old_job)
+                restored = service()
+                verify_pair(restored, before, old_job, old_rev, old_sha, old_digest, scheduler, tag, candidate, rollback=True)
+                try:
+                    cleanup_owned(gen, restored, tag, candidate, expected_service, candidate_digest, old_job, scheduler)
+                    final = service()
+                    verify_pair(final, before, old_job, old_rev, old_sha, old_digest, scheduler, rollback=True)
+                except BaseException:
+                    event("CLEANUP_UNVERIFIED", revision=old_rev, tag=tag, lock_generation=gen)
+                    raise
+                write(evidence, "rollback-readback.json", {"revision": old_rev, "sha": old_sha, "digest": old_digest,
+                      "traffic": guard.traffic(final), "tags": [], "template_restored": template_matches(final, before),
+                      "lock_generation": gen})
+                event("ROLLBACK_READBACK_PASS", revision=old_rev, tags=0)
+            except BaseException as e:
+                event("ROLLBACK_UNVERIFIED", reason=str(e))
+        else:
+            event("BLOCKED_BEFORE_STAGE", lock_generation=gen)
         raise
     finally:
         if safe:
             release_lock(gen)
         else:
-            event("LOCK_RETAINED_FOR_RECOVERY", generation=gen)
-    event("DEV_TECHNICAL_DEPLOY_PASS", sha=sha, revision=staged, functional_acceptance="PENDING", retrieve="NOT_EXECUTED")
+            event("LOCK_RETAINED_FOR_RECOVERY", generation=gen, evidence=str(evidence))
+    event("DEV_TECHNICAL_DEPLOY_PASS", sha=sha, revision=candidate, functional_acceptance="PENDING", retrieve="NOT_EXECUTED")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -563,6 +737,7 @@ def main():
     parser.add_argument("--pr", required=True, type=int)
     parser.add_argument("--review-comment-id", required=True, type=int)
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--scheduler-caller-sub", help="Config-only #523 enablement; no build or Job update")
     args = parser.parse_args()
     need(SHA.fullmatch(args.sha) and args.pr > 0 and args.review_comment_id > 0, "Invalid release arguments")
     root = Path(__file__).resolve().parents[2]
@@ -570,13 +745,38 @@ def main():
     check_channel(args.execute)
     rel = verify_release(args.pr, args.sha, args.review_comment_id)
     before, old_job = service(), task()
+    clean_preflight(before)
+    scheduler_snapshot(before)
     old_rev, old_sha = baseline(before, old_job)
-    need(old_sha != args.sha, "Candidate already serving; reconcile evidence, no blind repeat")
+    delta = config_delta(args.scheduler_caller_sub) if args.scheduler_caller_sub is not None else None
+    if delta is not None:
+        need(old_sha == args.sha, "Config-only source must already serve")
+        need(any(guard.env(before).get(k, {}).get("value") != v for k, v in delta.items()),
+             "Config already applied; reconcile, no blind retry")
+    else:
+        need(old_sha != args.sha, "Candidate already serving; reconcile evidence, no blind repeat")
     git(root, "merge-base", "--is-ancestor", old_sha, args.sha)
     need(not git(root, "diff", "--name-only", old_sha, args.sha, "--", "command-api/migrations",
                  "data/sources.json", "data/source-categories.json", "data/nomenclatures.json"),
          "Migration/catalog delta outside paired release contract")
-    absent(LOCK); idle(); registry_preflight(args.sha)
+    absent(LOCK); idle()
+    if delta is None:
+        registry_preflight(args.sha)
+    else:
+        health(canonical_url(before), old_sha)
+        event("CONFIG_PREFLIGHT_PASS", baseline=old_sha, control_sha=control, delta_hash=hash_json(delta))
+        if not args.execute:
+            return
+        confirm(rel, control, old_sha, delta)
+        need(remote_main() == control and check_control(root, args.sha) == control, "Control changed during confirmation")
+        receipt = gh(f"issues/comments/{args.review_comment_id}")
+        need(validate_review(receipt, args.pr, rel["head"], rel["tree"]) == rel["review_fingerprint"], "Review changed during confirmation")
+        evidence = Path.home() / ".jscc" / "releases" / ("config-" + uuid.uuid4().hex)
+        evidence.mkdir(mode=0o700, parents=True, exist_ok=False)
+        write(evidence, "authorization.json", {**rel, "control_sha": control, "baseline": old_sha,
+              "method": "INTERACTIVE_OWNER_CONFIRMATION", "delta_hash": hash_json(delta)})
+        deploy(rel, control, None, None, evidence, before, old_job, old_rev, old_sha, delta)
+        return
     with tempfile.TemporaryDirectory(prefix="jscc-paired-dev-") as tmp:
         work = Path(tmp)
         src = work / "source"
