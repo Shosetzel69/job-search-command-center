@@ -184,6 +184,54 @@ class TagLifecycle(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             d.tag_rows(obj, self.TAG, self.NEW)
 
+    def desired_only(self, base, tag=None):
+        obj = self.tagged(base, tag)
+        obj["status"]["traffic"] = [r for r in obj["status"]["traffic"] if not r.get("tag")]
+        obj["status"].update(latestCreatedRevisionName=self.NEW, latestReadyRevisionName=self.OLD)
+        row = obj["spec"]["traffic"][-1]
+        row.pop("revisionName")
+        row["latestRevision"] = True
+        return obj
+
+    def test_desired_only_abort_is_narrow_and_fail_closed(self):
+        obj = self.desired_only(self.svc())
+        with self.assertRaises(RuntimeError):
+            d.tag_rows(obj, self.TAG, self.NEW)
+        self.assertEqual(len(d.tag_rows(obj, self.TAG, self.NEW, abort_old_revision=self.OLD)), 1)
+        for mutate in (
+            lambda s: s["status"].update(latestCreatedRevisionName=self.OLD),
+            lambda s: s["status"].update(latestReadyRevisionName=self.NEW),
+            lambda s: s["spec"]["traffic"][-1].update(percent=1),
+            lambda s: s["spec"]["traffic"][-1].update(tag="foreign"),
+            lambda s: s["spec"]["traffic"][0].update(latestRevision=True),
+            lambda s: s["spec"]["traffic"][0].update(revisionName=self.NEW),
+            lambda s: s["status"]["traffic"][0].update(revisionName=self.NEW),
+            lambda s: s["spec"]["traffic"][-1].update(revisionName=self.OLD),
+        ):
+            bad = copy.deepcopy(obj)
+            mutate(bad)
+            with self.assertRaises(RuntimeError):
+                d.tag_rows(bad, self.TAG, self.NEW, abort_old_revision=self.OLD)
+        observed_only = self.tagged(self.svc())
+        observed_only["spec"]["traffic"].pop()
+        with self.assertRaises(RuntimeError):
+            d.tag_rows(observed_only, self.TAG, self.NEW, abort_old_revision=self.OLD)
+
+    def test_unready_revision_proof_requires_immutable_spec_and_no_digest_conflict(self):
+        expected = self.svc()
+        rr = {"metadata": {"name": self.NEW}, "spec": copy.deepcopy(d.guard.shape(expected)), "status": {}}
+        with patch.object(d, "revision", return_value=rr):
+            with self.assertRaises(RuntimeError):
+                d.revision_proof(self.NEW, expected, DIG)
+            d.revision_proof(self.NEW, expected, DIG, allow_unready=True)
+            rr["status"]["imageDigest"] = "sha256:" + "f" * 64
+            with self.assertRaises(RuntimeError):
+                d.revision_proof(self.NEW, expected, DIG, allow_unready=True)
+            rr["status"] = {}
+            rr["spec"]["containers"][0]["image"] = "wrong-image"
+            with self.assertRaises(RuntimeError):
+                d.revision_proof(self.NEW, expected, DIG, allow_unready=True)
+
     def test_config_only_preserves_image_source_and_secret(self):
         before = self.svc()
         delta = {"JSCC_DEV_SCHEDULER_ENABLED": "true", "JSCC_DEV_SCHEDULER_CALLER_SUB": "123456789012345"}
@@ -243,6 +291,15 @@ class TagLifecycle(unittest.TestCase):
     def test_partial_stage_failure_cleans_owned_tag(self):
         self.transaction("partial")
 
+    def test_desired_only_failed_stage_cleans_owned_tag(self):
+        self.transaction("desired-only")
+
+    def test_desired_only_ambiguous_stage_never_mutates(self):
+        self.transaction("desired-drift")
+
+    def test_desired_only_cleanup_failure_retains_old_pair(self):
+        self.transaction("desired-cleanup")
+
     def test_cutover_failure_rolls_back_pair_and_cleans(self):
         self.transaction("cutover")
 
@@ -269,6 +326,10 @@ class TagLifecycle(unittest.TestCase):
         tag = "gc" + "1" * 16 if delta else self.TAG
         staged = self.tagged(target, tag)
         staged["status"].update(latestCreatedRevisionName=self.NEW, latestReadyRevisionName=self.NEW)
+        if mode.startswith("desired-"):
+            staged = self.desired_only(target, tag)
+            if mode == "desired-drift":
+                staged["status"]["latestCreatedRevisionName"] = self.OLD
         state = {"service": before, "job": old_job}
         def cloud(*args):
             if args[2] == "update":
@@ -277,7 +338,7 @@ class TagLifecycle(unittest.TestCase):
                 state["service"] = staged
                 if mode == "foreign":
                     state["service"] = self.tagged(staged, "unknown")
-                if mode in ("partial", "foreign", "rollback-cleanup"):
+                if mode in ("partial", "foreign", "rollback-cleanup") or mode.startswith("desired-"):
                     raise RuntimeError("partial stage")
             elif args[-1].startswith("--to-revisions="):
                 rev = args[-1].split("=")[1]
@@ -288,7 +349,7 @@ class TagLifecycle(unittest.TestCase):
                 if mode == "cutover" and rev == self.NEW:
                     raise RuntimeError("cutover response lost")
             elif args[-1].startswith("--remove-tags="):
-                if mode in ("cleanup", "rollback-cleanup"):
+                if mode in ("cleanup", "rollback-cleanup", "desired-cleanup"):
                     raise RuntimeError("cleanup failed")
                 updated = copy.deepcopy(state["service"])
                 for view in ("spec", "status"):
@@ -309,7 +370,7 @@ class TagLifecycle(unittest.TestCase):
             stack.enter_context(patch.object(d.guard, "serving_revision_identity", return_value=True))
             stack.enter_context(patch.object(d.uuid, "uuid4", return_value=types.SimpleNamespace(hex="1"*32)))
             rel = {"sha": sha, "tree": TREE}
-            if mode in ("partial", "cutover", "cleanup", "no-stage", "foreign", "rollback-cleanup"):
+            if mode in ("partial", "cutover", "cleanup", "no-stage", "foreign", "rollback-cleanup") or mode.startswith("desired-"):
                 with self.assertRaises(RuntimeError):
                     d.deploy(rel, HEAD, None, None, Path(temp), before, old_job, self.OLD, HEAD, delta)
                 mocks["release_lock"].assert_not_called()
@@ -324,11 +385,11 @@ class TagLifecycle(unittest.TestCase):
             if mode == "cleanup":
                 self.assertEqual(d.guard.serving(state["service"]), self.NEW)
                 self.assertTrue(any(c.args[0] == "CLEANUP_UNVERIFIED" for c in mocks["event"].call_args_list))
-            elif mode == "foreign":
+            elif mode in ("foreign", "desired-drift"):
                 self.assertEqual(mocks["g"].call_count, 1)
                 mocks["update_job"].assert_not_called()
                 self.assertTrue(any(c.args[0] == "ROLLBACK_UNVERIFIED" for c in mocks["event"].call_args_list))
-            elif mode == "rollback-cleanup":
+            elif mode in ("rollback-cleanup", "desired-cleanup"):
                 self.assertEqual(d.guard.serving(state["service"]), self.OLD)
                 self.assertEqual(d.normalized(state["job"]), d.normalized(old_job))
                 self.assertTrue((Path(temp) / "rollback-pair.json").exists())
@@ -336,10 +397,18 @@ class TagLifecycle(unittest.TestCase):
                 self.assertFalse(any(c.args[0] == "ROLLBACK_UNVERIFIED" for c in mocks["event"].call_args_list))
             else:
                 self.assertFalse(d.tag_rows(state["service"]))
-                if mode in ("partial", "cutover", "no-stage"):
+                if mode in ("partial", "cutover", "no-stage", "desired-only"):
                     self.assertEqual(d.guard.serving(state["service"]), self.OLD)
                     self.assertEqual(d.normalized(state["job"]), d.normalized(old_job))
                     self.assertTrue((Path(temp) / "rollback-readback.json").exists())
+                if mode == "desired-only":
+                    mocks["update_job"].assert_not_called()
+                    self.assertEqual(mocks["g"].call_count, 2)
+                    self.assertEqual(mocks["g"].call_args.args[-1], "--remove-tags=" + tag)
+                    self.assertTrue(any(x.kwargs.get("allow_unready") is True
+                                        for x in mocks["revision_proof"].call_args_list))
+                    self.assertFalse(any(x.args[0] == "ROLLBACK_UNVERIFIED"
+                                         for x in mocks["event"].call_args_list))
 
 
 if __name__ == "__main__":

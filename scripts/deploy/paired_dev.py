@@ -458,13 +458,31 @@ def canonical_url(s):
          "Canonical Service URL unverified")
     return url
 
-def tag_rows(s, tag=None, candidate=None):
-    """Both desired and observed traffic must agree; never classify old tags by name prefix."""
+def tag_rows(s, tag=None, candidate=None, *, abort_old_revision=None):
+    """Strict tag agreement except a proven desired-only, pre-cutover staging abort."""
     observed = [r for r in guard.traffic(s) if r.get("tag")]
     desired = [r for r in s.get("spec", {}).get("traffic", []) if r.get("tag")]
     for rows in (observed, desired):
         need(not rows or (tag and len(rows) == 1 and rows[0]["tag"] == tag),
              "Unexpected tag; separate inventory/approval required")
+    if desired and not observed and abort_old_revision:
+        # Only the failed stage command may enter this recovery lane. Both
+        # traffic views must pin the old pair; latestRevision is allowed only
+        # for the zero-percent, operation-owned candidate tag.
+        row = desired[0]
+        active = [r for r in s["spec"]["traffic"] if int(r.get("percent", 0)) != 0]
+        need(candidate != abort_old_revision
+             and guard.serving(s) == abort_old_revision
+             and len(active) == 1 and active[0].get("revisionName") == abort_old_revision
+             and not active[0].get("latestRevision") and not active[0].get("tag")
+             and int(active[0].get("percent", 0)) == 100
+             and int(row.get("percent", 0)) == 0
+             and s["status"].get("latestCreatedRevisionName") == candidate
+             and s["status"].get("latestReadyRevisionName") == abort_old_revision
+             and ((row.get("revisionName") == candidate and not row.get("latestRevision"))
+                  or (not row.get("revisionName") and row.get("latestRevision") is True)),
+             "Desired-only abort ownership or traffic unverified")
+        return desired
     need(bool(observed) == bool(desired), "Desired/observed tag state unsettled")
     if observed:
         need(observed[0].get("revisionName") == candidate, "Observed tag ownership drift")
@@ -541,10 +559,14 @@ def template_matches(s, expected):
             and guard.shape(s)["containers"][0]["image"] == guard.shape(expected)["containers"][0]["image"]
             and canonical_url(s) == canonical_url(expected))
 
-def revision_proof(name, expected, digest):
+def revision_proof(name, expected, digest, *, allow_unready=False):
     rr = revision(name)
+    reported = rr.get("status", {}).get("imageDigest") or ""
+    # A failed startup may not have an observed image digest. Only the
+    # desired-only abort lane may rely on the exact immutable spec image;
+    # a conflicting observed digest is never accepted.
     need(rr.get("metadata", {}).get("name") == name
-         and rr.get("status", {}).get("imageDigest", "").rsplit("@", 1)[-1] == digest
+         and (reported.rsplit("@", 1)[-1] == digest or (allow_unready and not reported))
          and normalized(rr["spec"])["containers"][0]["image"] == f"{REGISTRY}/jscc-service@{digest}"
          and rr["spec"]["serviceAccountName"] == SA
          and {x["name"]: x for x in normalized(rr["spec"])["containers"][0]["env"]} == guard.env(expected),
@@ -563,10 +585,12 @@ def stage_verify(before, after, expected, sha, digest, tag, candidate):
     revision_proof(candidate, expected, digest)
     return rows[0]["url"]
 
-def verify_pair(s, expected, job, rev, sha, digest, scheduler, tag=None, candidate=None, rollback=False):
+def verify_pair(s, expected, job, rev, sha, digest, scheduler, tag=None, candidate=None, rollback=False,
+                *, abort_old_revision=None):
     need(guard.serving(s) == rev and normalized(task()) == normalized(job),
          "Service/Search pair drift")
-    tag_rows(s, tag, candidate)
+    need(abort_old_revision is None or (rollback and rev == abort_old_revision), "Invalid abort pair")
+    tag_rows(s, tag, candidate, abort_old_revision=abort_old_revision)
     need(canonical_url(s) == canonical_url(expected), "Canonical URL changed")
     if not rollback:
         need(template_matches(s, expected) and guard.serving_revision_identity(s, revision(rev), sha),
@@ -576,13 +600,19 @@ def verify_pair(s, expected, job, rev, sha, digest, scheduler, tag=None, candida
     scheduler_unchanged(s, scheduler)
 
 def cleanup_owned(gen, current, tag, candidate, candidate_template, candidate_digest, expected_job, scheduler,
-                  required=False):
+                  required=False, *, abort_old_revision=None):
     """Caller first proves healthy serving pair (new or restored). Remove one exact owned tag only."""
-    rows = tag_rows(current, tag, candidate)
+    need(abort_old_revision is None or not required, "Abort cleanup cannot be used after cutover")
+    rows = tag_rows(current, tag, candidate, abort_old_revision=abort_old_revision)
     if not rows:
         need(not required, "Owned tag disappeared before cleanup; reconcile")
         return
-    revision_proof(candidate, candidate_template, candidate_digest)
+    desired_only = not any(r.get("tag") for r in guard.traffic(current))
+    if desired_only:
+        need(template_matches(current, candidate_template), "Desired-only candidate template drift")
+        revision_proof(candidate, candidate_template, candidate_digest, allow_unready=True)
+    else:
+        revision_proof(candidate, candidate_template, candidate_digest)
     scheduler_unchanged(current, scheduler)
     held(gen); idle()
     need(service() == current and normalized(task()) == normalized(expected_job), "Pre-cleanup drift")
@@ -618,6 +648,7 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
     old_digest = guard.shape(before)["containers"][0]["image"].rsplit("@", 1)[-1]
     old_proof = None
     stage_attempted = False
+    stage_completed = False
     cutover_attempted = False
     healthy_cutover = False
     safe = False
@@ -657,6 +688,7 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
         held(gen)
         stage_attempted = True
         g("run", "services", "update", SERVICE, *args, "--revision-suffix=" + suffix, "--tag=" + tag, "--no-traffic")
+        stage_completed = True
         staged_service = service()
         url = stage_verify(before, staged_service, expected_service, sha, candidate_digest, tag, candidate)
         health(url, sha); held(gen); idle()
@@ -699,7 +731,9 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
                 current = service()
                 current_job = normalized(task())
                 active = guard.serving(current)
-                tag_rows(current, tag, candidate)
+                abort_old = (old_rev if not stage_completed and not cutover_attempted
+                             and current_job == normalized(old_job) else None)
+                tag_rows(current, tag, candidate, abort_old_revision=abort_old)
                 need(active in (old_rev, candidate) and (active == old_rev or cutover_attempted)
                      and (template_matches(current, before) or template_matches(current, expected_service))
                      and current_job in (normalized(old_job), expected_job), "Concurrent change; no forced rollback")
@@ -714,13 +748,14 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
                 need(guard.serving(restored) == old_rev and
                      (template_matches(restored, before) or template_matches(restored, expected_service)),
                      "Rollback traffic/config drift")
-                tag_rows(restored, tag, candidate)
+                tag_rows(restored, tag, candidate, abort_old_revision=abort_old)
                 held(gen); idle()
                 need(service() == restored and normalized(task()) == current_job, "Pre-Job rollback drift")
                 if current_job != normalized(old_job):
                     update_job(old_job)
                 restored = service()
-                verify_pair(restored, before, old_job, old_rev, old_sha, old_digest, scheduler, tag, candidate, rollback=True)
+                verify_pair(restored, before, old_job, old_rev, old_sha, old_digest, scheduler, tag, candidate,
+                            rollback=True, abort_old_revision=abort_old)
                 need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback revision changed")
                 write(evidence, "rollback-pair.json", {"revision": old_rev, "sha": old_sha, "digest": old_digest,
                       "traffic": guard.traffic(restored), "lock_generation": gen, "cleanup": "PENDING"})
@@ -728,7 +763,8 @@ def deploy(rel, control, src, work, evidence, before, old_job, old_rev, old_sha,
                 event("ROLLBACK_UNVERIFIED", reason=str(e))
             else:
                 try:
-                    cleanup_owned(gen, restored, tag, candidate, expected_service, candidate_digest, old_job, scheduler)
+                    cleanup_owned(gen, restored, tag, candidate, expected_service, candidate_digest, old_job, scheduler,
+                                  abort_old_revision=abort_old)
                     final = service()
                     verify_pair(final, before, old_job, old_rev, old_sha, old_digest, scheduler, rollback=True)
                     need(revision_proof(old_rev, before, old_digest) == old_proof, "Rollback revision changed")
