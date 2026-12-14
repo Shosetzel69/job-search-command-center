@@ -872,6 +872,9 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
       {codes:['RO'],scope:'Country',role:'UNKNOWN',feed:true},
       {codes:[],scope:'unknown',role:'PROJECT_DELIVERY_MANAGEMENT',archived:true},
       {codes:['MX'],scope:'Country',role:'UNKNOWN'},
+      {codes:['RO'],scope:'unknown',role:'PROJECT_DELIVERY_MANAGEMENT',quality:true},
+      {codes:['BR'],scope:'Worldwide',role:'PROJECT_DELIVERY_MANAGEMENT'},
+      {codes:['BR'],scope:'EU',role:'PROJECT_DELIVERY_MANAGEMENT',quality:true},
     ];
     const dqIds=dqCases.map((_,i)=>'eeeeeeee-1111-4111-8111-'+String(i+1).padStart(12,'0'));
     const dqPosts=dqCases.map((_,i)=>'ffffffff-1111-4111-8111-'+String(i+1).padStart(12,'0'));
@@ -885,7 +888,7 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
           VALUES($1,$2,'DQ Fixture','City',$3::text[],'remote',$4,'ACTIVE',$5,$5,$6::jsonb,
           1,$7::text[],'mid','contract',$8,$9,$10,'2026.10.08-1',repeat('c',64))`,
           [dqIds[i],'R6DQ Technical Project Manager '+i,c.codes,c.role,matrixNow,
-            JSON.stringify(c.scope==='Worldwide'?{office_country_codes:['BR']}:{}),
+            JSON.stringify(c.scope==='Worldwide'&&!c.codes.length?{office_country_codes:['BR']}:{}),
             c.role==='UNKNOWN'?[]:['project_management'],c.scope,c.role==='UNKNOWN'?'unknown':'matched',c.role==='UNKNOWN'?0:1]);
         await adminDb.query(`INSERT INTO source_postings(posting_id,job_id,source_id,source_name,external_job_id,
           canonical_url,identity_kind,identity_value,posted_at,lifecycle_status,first_seen_at,last_seen_at,seen_run_id,payload)
@@ -912,8 +915,8 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
       const cached=await adminDb.query('SELECT job_id,eligibility_state,eligibility_reason_code FROM profile_job_evaluation WHERE tenant_id=$1 AND job_id=ANY($2::uuid[])',[user.profile_id,dqIds]);
       assert.equal(cached.rows.length,dqIds.length);
       const byId=new Map(cached.rows.map(row=>[row.job_id,row]));
-      for(const i of [1,2,7])assert.equal(byId.get(dqIds[i]).eligibility_state,'INELIGIBLE');
-      for(const i of [3,6])assert.equal(byId.get(dqIds[i]).eligibility_reason_code,'GEOGRAPHY_UNKNOWN');
+      for(const i of [1,2,7,9])assert.equal(byId.get(dqIds[i]).eligibility_state,'INELIGIBLE');
+      for(const i of [3,6,8,10])assert.equal(byId.get(dqIds[i]).eligibility_reason_code,'GEOGRAPHY_UNKNOWN');
       assert.equal(byId.get(dqIds[5]).eligibility_reason_code,'ROLE_FAMILY_UNKNOWN');
       console.log('DQ01_NATIVE_GEOGRAPHY_FEED_QUALITY_ARCHIVE_PARITY=PASS');
     }finally{

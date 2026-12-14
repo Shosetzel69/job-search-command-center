@@ -3548,7 +3548,7 @@ def _single_detail_jobposting(html, expected_title, source=None, *, labelled_mod
         result["work_mode_evidence"] = {"jsonld": structured_mode or None, "html": labelled_mode}
     if restrictions and mode == "remote":
         result["remote_locations"] = restrictions
-    if source == "Wellfound":
+    if mode == "remote" or source == "Wellfound":
         from geography_reference import recognize_country
         result["office_country_codes"] = sorted({code for value in office_countries
                                                   if (code := recognize_country(value))})

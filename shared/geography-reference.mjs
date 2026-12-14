@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 const referenceText = readFileSync(new URL('./geography-reference.json', import.meta.url), 'utf8');
 const data = JSON.parse(referenceText);
 export const GEOGRAPHY_REFERENCE_DIGEST = createHash('sha256').update(referenceText, 'utf8').digest('hex');
-export const GEOGRAPHY_DECISION_VERSION = 'remote-geography-v2-admission';
+export const GEOGRAPHY_DECISION_VERSION = 'remote-geography-v3-conflict';
 const key = value => typeof value === 'string' ? value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ') : '';
 const countries = new Map(Object.entries(data.countries));
 if (data.version !== 'geo-evidence-v1' || countries.size !== 249) throw new Error('Invalid geography reference');
@@ -42,8 +42,14 @@ export function remoteGeographyDecision(scope, countryCodes, targets = [], exclu
   authorized = new Set(authorized);
   if (scope !== 'unknown' && [...excludedRegions].some(region => String(region).toUpperCase() === scope.toUpperCase()))
     return {state:'INELIGIBLE', code:'REMOTE_SCOPE_EXCLUDED'};
-  const candidates = scope === 'Worldwide' ? new Set(countries.keys())
+  if (scope === 'unknown') return {state:'UNKNOWN', code:'GEOGRAPHY_UNKNOWN'};
+  let candidates = scope === 'Worldwide' ? new Set(countries.keys())
     : ['EU','Europe','EMEA','LATAM'].includes(scope) ? regionMembers(scope) : codes;
+  // Canonical country codes are applicant restrictions; office codes are separate.
+  if (codes.size && scope !== 'Country') {
+    if ([...codes].some(code => !candidates.has(code))) return {state:'UNKNOWN', code:'GEOGRAPHY_UNKNOWN'};
+    candidates = codes;
+  }
   if (!candidates.size || (targetRestricted && !targets.size))
     return {state:'UNKNOWN', code:'GEOGRAPHY_UNKNOWN'};
   let allowed = [...candidates].filter(code => !excluded.has(code));

@@ -220,8 +220,8 @@
         []
       ],
       {
-        "state": "ELIGIBLE",
-        "code": null
+        "state": "INELIGIBLE",
+        "code": "OUTSIDE_TARGET_GEOGRAPHY"
       }
     ],
     [
@@ -357,6 +357,67 @@
       {
         "state": "INELIGIBLE",
         "code": "OUTSIDE_TARGET_GEOGRAPHY"
+      }
+    ],
+    [
+      [
+        "Worldwide",
+        [],
+        [
+          "RO"
+        ],
+        [],
+        [
+          "RO"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "ELIGIBLE",
+        "code": null
+      }
+    ],
+    [
+      [
+        "unknown",
+        [
+          "RO"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        [
+          "RO"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "UNKNOWN",
+        "code": "GEOGRAPHY_UNKNOWN"
+      }
+    ],
+    [
+      [
+        "EU",
+        [
+          "BR"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        [
+          "RO"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "UNKNOWN",
+        "code": "GEOGRAPHY_UNKNOWN"
       }
     ]
   ]

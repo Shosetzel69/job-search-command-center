@@ -199,7 +199,9 @@ def _explicit_remote_geography(record: Mapping[str, Any]) -> tuple[str, tuple[st
             if code:
                 matches.append(("Country", (code,), clause))
     distinct = {(scope, codes) for scope, codes, _ in matches}
-    if len(distinct) != 1:
+    if len(distinct) > 1:
+        return "unknown", (), "CONFLICT: " + " | ".join(clause for _, _, clause in matches)
+    if not distinct:
         return "unknown", (), ""
     return matches[0]
 
@@ -208,9 +210,16 @@ def _remote_scope(record: Mapping[str, Any], work_mode: str, country_codes: tupl
     if work_mode != "remote":
         return "unknown"
     explicit = _text(record.get("remote_scope"))
+    scope, codes, evidence = _explicit_remote_geography(record)
+    if scope == "unknown" and evidence:
+        return "unknown"
     if explicit:
-        return _normalize_remote_scope(explicit)
-    scope, codes, _ = _explicit_remote_geography(record)
+        normalized = _normalize_remote_scope(explicit)
+        if normalized == "unknown":
+            return "unknown"
+        if scope != "unknown" and (normalized != scope or (scope == "Country" and country_codes and set(codes) != set(country_codes))):
+            return "unknown"
+        return normalized
     if scope != "unknown":
         if country_codes and (scope != "Country" or set(codes) != set(country_codes)):
             return "unknown"
@@ -538,14 +547,18 @@ def prepare_posting(record: Mapping[str, Any], source_hint: str | None = None) -
     work_mode = _work_mode(record)
     if work_mode == "remote":
         geo_scope, geo_codes, geo_evidence = _explicit_remote_geography(record)
-        if geo_scope != "unknown" and geo_evidence:
-            record["remote_eligibility_evidence"] = geo_evidence
+        if geo_evidence:
+            record["remote_description_evidence"] = geo_evidence
             if not country_codes and geo_scope == "Country":
                 country_codes = geo_codes
     contract_type = _contract_type(record)
     # Canonical and retained posting payload must agree after normalization.
     record["contract_type"] = contract_type
     remote_scope = _remote_scope(record, work_mode, country_codes)
+    if work_mode == "remote" and remote_scope == "unknown":
+        # Preserve evidence but never let contradictory country codes revive an unknown restriction.
+        record["unresolved_remote_country_codes"] = list(country_codes)
+        country_codes = ()
     record["work_mode"] = work_mode
     record["work_arrangement"] = work_mode
     record["remote"] = work_mode == "remote"

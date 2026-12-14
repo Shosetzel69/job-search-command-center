@@ -64,11 +64,17 @@ def remote_geography_decision(scope, country_codes, targets=(), excluded=(), aut
     targets, excluded, authorized = set(targets), set(excluded), set(authorized)
     if scope.upper() in {str(region).upper() for region in excluded_regions} and scope != "unknown":
         return {"state": "INELIGIBLE", "code": "REMOTE_SCOPE_EXCLUDED"}
+    if scope == "unknown":
+        return {"state": "UNKNOWN", "code": "GEOGRAPHY_UNKNOWN"}
     if scope == "Worldwide":
         candidates = set(known)
     elif scope in {"EU", "Europe", "EMEA", "LATAM"}:
         candidates = set(region_members(scope))
     else:
+        candidates = codes
+    if codes and scope != "Country":
+        if not codes.issubset(candidates):
+            return {"state": "UNKNOWN", "code": "GEOGRAPHY_UNKNOWN"}
         candidates = codes
     if not candidates or (target_restricted and not targets):
         return {"state": "UNKNOWN", "code": "GEOGRAPHY_UNKNOWN"}

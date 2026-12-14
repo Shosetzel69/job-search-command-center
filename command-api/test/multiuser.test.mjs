@@ -325,7 +325,9 @@ test('Eligibility v1 is tri-state and only explicit contradiction excludes', () 
   for (const [scope, codes] of [['LATAM',[]],['Country',['BR']],['Country',['MX']]]) {
     assert.equal(evaluateEligibility({...row,remote_scope:scope,country_codes:codes,role_family:'UNKNOWN'}, criteria, nomenclatures).state,'INELIGIBLE');
   }
-  assert.equal(evaluateEligibility({...row,remote_scope:'Worldwide',country_codes:['BR']}, criteria, nomenclatures).state,'ELIGIBLE');
+  assert.equal(evaluateEligibility({...row,remote_scope:'Worldwide',country_codes:[],payload:{office_country_codes:['BR']}}, criteria, nomenclatures).state,'ELIGIBLE');
+  assert.equal(evaluateEligibility({...row,remote_scope:'Worldwide',country_codes:['BR']}, criteria, nomenclatures).state,'INELIGIBLE');
+  assert.equal(evaluateEligibility({...row,remote_scope:'unknown',country_codes:['RO']}, criteria, nomenclatures).state,'UNKNOWN');
 });
 
 test('ATC-489-02 migration encodes Search Profile criteria and shared classification versioning', async () => {
