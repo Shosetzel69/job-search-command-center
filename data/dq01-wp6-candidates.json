@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -244,8 +244,11 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://www.solcom.de/fuer-freelancer/projektliste"
-      }
+        "route": "https://www.solcom.de/fuer-freelancer/projektliste",
+        "additional_evidence": "https://www.solcom.de/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865",
+        "restriction": "Official listing and indexed individual modern route; legacy GULP URLs not collected. Project dates are not publication dates. Terms/robots pending, synthetic fixtures only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 17,
@@ -624,8 +627,11 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://www.brainbridge-itstaffing.be/jobs/"
-      }
+        "route": "https://www.brainbridge-itstaffing.be/jobs/",
+        "additional_evidence": "https://www.brainbridge-itstaffing.be/job/14404-it-project-manager/",
+        "restriction": "Official list and indexed detail route; direct detail open unsuccessful. Contract start/end not publication dates; no applicant geography inferred. Terms/robots pending, synthetic fixtures only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 42,

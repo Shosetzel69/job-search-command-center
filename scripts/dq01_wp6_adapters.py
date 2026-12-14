@@ -421,6 +421,8 @@ def verama_rendered_links(payload):
 # Reference-only adapters: detail HTML has not been verified. Never dispatch
 # through public_candidate_detail or collect_public_candidate.
 REFERENCE_ONLY_ROUTES = {
+    "BrainBridge": ("https://www.brainbridge-itstaffing.be/jobs/", "brainbridge-itstaffing.be", r"/job/[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*/?"),
+    "SOLCOM": ("https://www.solcom.de/fuer-freelancer/projektliste", "solcom.de", r"/de/projektportal/projektangebote/[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]+/?"),
     "ITDS": ("https://itds.pl/it-jobs/", "itds.pl", r"/it-jobs/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
     "Bulldogjob": ("https://bulldogjob.com/companies/jobs", "bulldogjob.com",
                   r"/companies/jobs/[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*/?"),

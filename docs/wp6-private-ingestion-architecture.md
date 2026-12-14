@@ -21,3 +21,6 @@ Private results: add a tenant-scoped query and a separate Feed section using aut
 
 ## Current increment
 Pure admission preflight only. No endpoint, new DB table, write path, network dispatch or activation. Input authority must be supplied by a future server-side policy repository, never request JSON. ITDS and Bulldogjob reference-only adapters added using observed official URL patterns; direct detail HTML unavailable, no live extraction or permission claim.
+
+## Storage/Feed candidate increment
+Staged DDL at command-api/migration-candidates/018_private_source_posting.sql (not automatically loaded). Private transaction repository contains bounded insert/update and read-only feed query; tests with mock tenant transactions assert isolation and recent, explicitly open/eligible records. No runtime HTTP endpoint, UI integration, scheduler or DB activation. Before promotion, register table in lifecycle/privilege/readiness inventory, extend purge, verify actual Nile transaction behavior and obtain explicit migration gate. No collector presently proves publication, availability and geography sufficiently for the verified private Feed. SOLCOM and BrainBridge are reference-only additions, official route evidence, synthetic fixtures.

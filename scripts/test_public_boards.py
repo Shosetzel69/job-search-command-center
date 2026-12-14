@@ -1975,6 +1975,15 @@ class WP6ReferenceOnlyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.public_candidate_detail("Bulldogjob", "<h1>PM</h1>", "https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons")
 
+
+class WP6BrainbridgeSolcomTests(unittest.TestCase):
+    def test_reference_only_brainbridge_solcom(self):
+        import dq01_wp6_adapters as adapter
+        self.assertEqual(adapter.reference_only_links("BrainBridge", '<a href="/job/14404-it-project-manager/">PM</a><a href="/jobs/">list</a>')["detail_urls"], ["https://brainbridge-itstaffing.be/job/14404-it-project-manager"])
+        self.assertEqual(adapter.reference_only_links("SOLCOM", '<a href="/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865">role</a><a href="/asp/robots/detail.aspx?id=1">legacy</a>')["detail_urls"], ["https://solcom.de/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865"])
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("BrainBridge", "<h1>PM</h1>", "https://brainbridge-itstaffing.be/job/14404-it-project-manager")
+
 if __name__ == "__main__":
     unittest.main()
 
