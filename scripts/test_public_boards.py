@@ -1292,6 +1292,61 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertEqual(detail["date_updated"],"2026-11-16")
         self.assertEqual(detail["_jscc_field_provenance"]["work_mode"],"JOB_DETAIL_HTML")
 
+
+    def test_hipo_explicit_hybrid_overrides_telecommute_regression(self):
+        # Reconstructed minimal fixtures from #87 comment 7691608587 (H1/H2).
+        import json
+        listing = "https://www.hipo.ro/locuri-de-munca/cautajob/project-manager"
+        for identity, title, locality in (
+            ("274577", "Internal Project Manager with Polish", "Cluj Napoca"),
+            ("274180", "Project Manager Data Risk and Finance", "BUCURESTI"),
+        ):
+            with self.subTest(identity=identity):
+                job = {"@type": "JobPosting", "title": title, "description": "Coordinate delivery.",
+                       "jobLocationType": "TELECOMMUTE",
+                       "jobLocation": {"address": {"addressLocality": locality, "addressCountry": "RO"}},
+                       "applicantLocationRequirements": {"@type": "Country", "name": "Romania"}}
+                html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+                html += '<h1>' + title + '</h1><p>Remote work: Hybrid</p>'
+                url = "https://www.hipo.ro/locuri-de-munca/locuri_de_munca/" + identity + "/example"
+                row = boards._record("Hipo", identity, title, "Nespecificata", "", url)
+                with patch.object(boards.PublicClient, "get", return_value=(url, html)):
+                    rows, unresolved = boards.protect_context_records([row], "Hipo", "hipo", listing)
+                self.assertEqual(unresolved, 0)
+                detail = rows[0]
+                self.assertEqual(detail["work_mode"], "hybrid")
+                self.assertEqual(detail["work_arrangement"], "hybrid")
+                self.assertFalse(detail["remote"])
+                self.assertTrue(detail["hybrid"])
+                self.assertEqual(detail["countries"], [boards.engine.COUNTRY_NAMES["RO"]])
+                self.assertNotIn("remote_locations", detail)
+                self.assertEqual(detail["_jscc_field_provenance"]["work_mode"], "JOB_DETAIL_HTML")
+                self.assertEqual(detail["work_mode_evidence"], {"jsonld": "remote", "html": "hybrid"})
+
+    def test_hipo_mode_override_uses_correct_geography(self):
+        import json
+        job = {"@type": "JobPosting", "title": "Project Manager", "description": "Coordinate delivery.",
+               "jobLocationType": "TELECOMMUTE",
+               "jobLocation": {"address": {"addressLocality": "Warsaw", "addressCountry": "PL"}},
+               "applicantLocationRequirements": {"@type": "Country", "name": "Romania"}}
+        html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        remote = boards._single_detail_jobposting(html, "Project Manager", "Hipo")
+        self.assertEqual(remote["countries"], ["Romania"])
+        for mode in ("hybrid", "onsite"):
+            with self.subTest(mode=mode):
+                local = boards._single_detail_jobposting(html, "Project Manager", "Hipo", labelled_mode=mode)
+                self.assertEqual(local["countries"], [boards.engine.COUNTRY_NAMES["PL"]])
+                self.assertFalse(local["remote"])
+                self.assertNotIn("remote_locations", local)
+        # A labelled remote role still uses explicit applicant restrictions,
+        # not the structured office address, even when JSON-LD says hybrid.
+        job["jobLocationType"] = "hybrid"
+        html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        remote = boards._single_detail_jobposting(html, "Project Manager", "Hipo", labelled_mode="remote")
+        self.assertEqual(remote["countries"], ["Romania"])
+        self.assertTrue(remote["remote"])
+        self.assertFalse(remote["hybrid"])
+
     def test_socgen_labelled_detail_distinguishes_publication_and_start(self):
         html='''<h1>Junior Project Manager</h1><p>Internship</p>
         <p>Luxembourg, Luxembourg Hybrid</p><p>Reference 26000M0G</p>
