@@ -2464,7 +2464,7 @@ export async function observeDevNilePlan(operation,nomenclatures,env=process.env
       if(operation==='schema_inventory'){
         stage='schema';
         const start=performance.now();
-        const schema=await collectDevSchemaInventory(tx);
+        const schema=await collectDevSchemaInventory(tx,{env});
         return {status:'COLLECTED',operation,elapsed_ms:Math.round(performance.now()-start),schema};
       }
       if(operation==='migration_013_preflight'){

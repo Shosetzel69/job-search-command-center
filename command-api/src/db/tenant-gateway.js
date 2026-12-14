@@ -2,7 +2,7 @@ import { getPool, withTransaction } from './pool.js';
 import { devPurgeActive } from '../runtime-gcp.js';
 import { devProductRuntime } from '../dev-installation.js';
 
-import { PERSONAL_TABLES } from './personal-table-registry.js';
+import { PERSONAL_TABLES,personalTablesForEnvironment,privateSchemaLifecycleEnabled } from './personal-table-registry.js';
 export { PERSONAL_TABLES };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -185,18 +185,15 @@ export async function verifyTenantPersonalResidue(
   { env = process.env, db = getPool(env) } = {},
 ) {
   const tenantId = requireUuid(profileId, 'profile_id');
+  const activeTables=personalTablesForEnvironment(env);
   const result = await db.query(
     `SELECT
        (SELECT count(*)::integer FROM tenants WHERE id=$1) AS tenants,
-       ${PERSONAL_TABLES.map(table => `(SELECT count(*)::integer FROM ${table} WHERE tenant_id=$1) AS ${table}`).join(',\n       ')}`,
+       ${activeTables.map(table => `(SELECT count(*)::integer FROM ${table} WHERE tenant_id=$1) AS ${table}`).join(',\n       ')}`,
     [tenantId],
   );
   const counts = result.rows?.[0];
-  if (env.APP_ENV==='dev' && env.JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED==='true') {
-    const privateResidue=await db.query('SELECT count(*)::integer AS count FROM private_source_posting WHERE tenant_id=$1',[tenantId]);
-    if(privateResidue.rows?.[0]?.count!==0)throw httpError('Tenant deletion left private posting residue',503);
-  }
-  if (!counts || ['tenants', ...PERSONAL_TABLES].some(table =>
+  if (!counts || ['tenants', ...activeTables].some(table =>
     counts[table] === undefined || counts[table] === null || Number(counts[table]) !== 0
   )) {
     throw httpError('Tenant deletion left personal residue', 503);
@@ -270,7 +267,7 @@ export async function purgeDevJobProjections(authContext, env = process.env, { d
   if (guard.rows?.[0]?.database !== 'jobsearch_dev') throw httpError('DEV database required', 503);
   const tenants = await db.query('SELECT id FROM tenants ORDER BY id');
   const counts = { profile_job_evaluation:0, profile_job_state:0, profile_job_count_snapshots:0, refresh_requests:0 };
-  const privateLifecycle=env.JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED==='true';
+  const privateLifecycle=privateSchemaLifecycleEnabled(env);
   if(privateLifecycle)counts.private_source_posting=0;
   for (const row of tenants.rows || []) {
     await assertHeld();

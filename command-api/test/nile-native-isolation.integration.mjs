@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {prepareOrApplyPrivate018} from '../scripts/db-private-migrate-018.mjs';
 import {savePrivatePostingsTx,readPrivateFeedTx,expirePrivatePostingsTx} from '../src/private-source-posting.js';
 import {admitNileCi,attestNativeDatabase} from '../scripts/nile-ci-local-admission.mjs';
 admitNileCi();
@@ -95,7 +96,15 @@ test('W025 Nile tenant-native T01-T05',async t=>{
   });
   await t.test('WP6 candidate schema and repository: tenant-private feed and stale/closed suppression',async()=>{
    const ddl=readFileSync(new URL('../migration-candidates/018_private_source_posting.sql',import.meta.url),'utf8');
-   await c.query(ddl);
+   assert.ok(ddl.includes('CREATE TABLE private_source_posting'));
+   const sourceSha='a'.repeat(40),identity={sourceSha,runtimeDataSha:sourceSha};
+   const migrationEnv={...process.env,APP_ENV:'dev',CLOUD_RUN_JOB:'jscc-db-migrate-dev',SOURCE_SHA:sourceSha,PRIVATE018_MODE:'inspect'};
+   const db={connect:async()=>({query:(sql,params)=>c.query(sql,params),release:()=>{}})};
+   const before=await prepareOrApplyPrivate018({env:migrationEnv,buildIdentity:identity,db});
+   assert.equal(before.before,'PENDING_018');
+   const applyEnv={...migrationEnv,PRIVATE018_MODE:'apply',PRIVATE018_OWNER_GATE:'APPROVE_PRIVATE_DEV_NILE_018_'+sourceSha};
+   assert.equal((await prepareOrApplyPrivate018({env:applyEnv,buildIdentity:identity,db})).applied,true);
+   assert.equal((await prepareOrApplyPrivate018({env:applyEnv,buildIdentity:identity,db})).applied,false);
    const anchor='2026-12-14T08:00:00Z';
    const source={id:41,enabled:true,method:'PUBLIC_HTML',detail_hosts:['brainbridge-itstaffing.be']};
    const auth=tenant=>({status:'ACTIVE',profile_id:tenant,user_id:tenant});
@@ -121,7 +130,7 @@ test('W025 Nile tenant-native T01-T05',async t=>{
       assert.deepEqual(out.items.map(x=>x.title),['owner B']);
     });
     await context();
-   }finally{await c.query('DROP TABLE private_source_posting');}
+   }finally{await c.query('DROP TABLE private_source_posting');await c.query("DELETE FROM schema_migrations WHERE version='018'");}
   });
  }finally{await c.end();}
 });

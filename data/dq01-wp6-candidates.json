@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -195,14 +195,16 @@
       "name": "Freelance.de",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "disposition": "RESTRICTED",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.freelance.de/IT-Projekte",
-        "restriction": "Public list; paid filters not used; terms/robots pending"
+        "restriction": "Official legal notice requires prior written consent to reproduce information/data; retain for manual use until explicit collection permission. Public posting title visible, employer restricted to EXPERT members.",
+        "terms_evidence": "https://www.freelance.de/impressum.html",
+        "additional_evidence": "https://www.freelance.de/projekte/projekt-1282859-IT-manager-m-w-d"
       }
     },
     {
@@ -426,14 +428,16 @@
       "name": "Mindquest",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "disposition": "RESTRICTED",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://mindquest.io/en/finance-it-freelancer-jobs?employmentType=Contract",
-        "restriction": "Terms and robots pending"
+        "restriction": "Terms prohibit copying/reproduction of platform content; retain manual directory and authorized personal alerts only. No automated extraction without permission.",
+        "terms_evidence": "https://mindquest.io/fr/terms-and-conditions-of-use",
+        "additional_evidence": "https://mindquest.io/en/finance-it-freelancer-jobs/94524/comptable-hf-75"
       }
     },
     {
@@ -882,9 +886,11 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://join.titans.eu/en",
-        "restriction": "Public projects; occupied positions excluded; applicant geography not inferred from remote percent; terms/robots pending"
-      }
+        "route": "https://join.titans.eu/en/project-manager-jobs",
+        "restriction": "Listing evidence confirms explicit Position filled/Successfully occupied markers. Individual detail not accessible to research tool; synthetic reference fixture, no proven vacancy or permission.",
+        "additional_evidence": "https://join.titans.eu/en/it-delivery-manager-crm-implementation-260806DCZ"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 58,

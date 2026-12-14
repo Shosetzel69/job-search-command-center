@@ -2003,6 +2003,17 @@ class WP6WesthouseFreelanceInformatiqueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.reference_only_links("Freelance Informatique", '<a href="/mission-chef-de-projet-n11582">category</a>')
 
+
+class WP6TitansReferenceTests(unittest.TestCase):
+    def test_titans_listing_excludes_explicit_occupied(self):
+        import dq01_wp6_adapters as adapter
+        html='<a href="/en/it-delivery-manager-crm-implementation-260806DCZ">IT Delivery Manager</a><a href="/en/it-project-manager-atlassian-cloud-migration-260623ACZ">Successfully occupied IT Project Manager</a><a href="/en/project-manager-jobs">category</a>'
+        out=adapter.titans_open_reference_links(html)
+        self.assertEqual(out["detail_urls"], ["https://join.titans.eu/en/it-delivery-manager-crm-implementation-260806DCZ"])
+        self.assertFalse(out["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.titans_open_reference_links('<a href="/en/it-project-manager-atlassian-cloud-migration-260623ACZ">Position filled</a>')
+
 if __name__ == "__main__":
     unittest.main()
 

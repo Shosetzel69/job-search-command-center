@@ -421,6 +421,7 @@ def verama_rendered_links(payload):
 # Reference-only adapters: detail HTML has not been verified. Never dispatch
 # through public_candidate_detail or collect_public_candidate.
 REFERENCE_ONLY_ROUTES = {
+    "TITANS": ("https://join.titans.eu/en/project-manager-jobs", "join.titans.eu", r"/en/[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{6}[A-Z]{2,5}/?"),
     "Westhouse": ("https://www.westhouse-group.com/en/find-projects-jobs/", "westhouse-group.com", r"/(?:en/)?joblisting/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
     "Freelance Informatique": ("https://www.freelance-informatique.fr/offres-freelance", "freelance-informatique.fr", r"/mission-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{6}[A-Z][0-9]{3}/?"),
     "ProUnity": ("https://www.pro-unity.com/freelance-missions/", "pro-unity.com", r"/(?:(?:en|nl|fr)/)?job/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/?"),
@@ -462,5 +463,51 @@ def reference_only_links(provider, payload):
     parser.close()
     if not links:
         raise ValueError("No verified reference paths; vacancy absence unproven")
+    return {"detail_urls": list(links)[:30], "discovered": len(links),
+            "detail_cap_reached": len(links) > 30, "coverage_verified": False}
+
+
+def titans_open_reference_links(payload):
+    """Only supplied listing anchors; exclude provider's explicit occupied labels.
+    Other links remain references, not verified open jobs.
+    """
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid listing size/type")
+    listing, host, pattern = REFERENCE_ONLY_ROUTES["TITANS"]
+    links = {}
+    class Cards(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.href = None
+            self.text = []
+        def handle_starttag(self, tag, attrs):
+            if tag == "a":
+                self.href = dict(attrs).get("href")
+                self.text = []
+        def handle_data(self, data):
+            if self.href:
+                self.text.append(data)
+        def handle_endtag(self, tag):
+            if tag != "a" or not self.href:
+                return
+            href, label = self.href, " ".join(" ".join(self.text).split())
+            self.href = None
+            try:
+                url = _link(urljoin(listing, href), host)
+                p = urlsplit(url)
+            except ValueError:
+                return
+            if p.query or p.fragment or not re.fullmatch(pattern, p.path):
+                return
+            if re.search(r"position filled|successfully occupied", label, re.I):
+                return
+            links["https://" + host + p.path.rstrip("/")] = None
+    parser = Cards()
+    parser.feed(payload)
+    parser.close()
+    if not links:
+        raise ValueError("No unclosed reference paths; vacancy absence unproven")
     return {"detail_urls": list(links)[:30], "discovered": len(links),
             "detail_cap_reached": len(links) > 30, "coverage_verified": False}

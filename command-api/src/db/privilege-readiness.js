@@ -1,13 +1,14 @@
 import { devTestSharedDbRoleAllowed } from './config.js';
 import { getPool } from './pool.js';
 
-import { PERSONAL_TABLES } from './personal-table-registry.js';
+import { PERSONAL_TABLES,personalTablesForEnvironment } from './personal-table-registry.js';
 export const TENANT_AWARE_TABLES = PERSONAL_TABLES;
 
 // Compatibility alias for older callers/tests; RLS is no longer the enforcement model.
 export const PROTECTED_RLS_TABLES = TENANT_AWARE_TABLES;
 
 export async function runtimePrivilegeReadiness(env = process.env, { db = getPool(env) } = {}) {
+  const activeTables=personalTablesForEnvironment(env);
   const roleResult = await db.query(
     `SELECT current_user AS role_name,
             r.rolsuper,
@@ -41,11 +42,11 @@ export async function runtimePrivilegeReadiness(env = process.env, { db = getPoo
         AND c.relkind='r'
         AND c.relname = ANY($1::text[])
       ORDER BY c.relname`,
-    [TENANT_AWARE_TABLES],
+    [activeTables],
   );
 
   const byName = new Map((tableResult.rows || []).map(item => [String(item.table_name), item]));
-  const tenantTables = TENANT_AWARE_TABLES.map(tableName => {
+  const tenantTables = activeTables.map(tableName => {
     const item = byName.get(tableName);
     return {
       table:tableName,

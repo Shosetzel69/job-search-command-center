@@ -66,3 +66,12 @@ export async function migrate({ env = process.env, db = getMigrationPool(env), d
     else client.release();
   }
 }
+
+ // Separate opt-in DEV schema inventory. Generic migrations intentionally stop at 017.
+ export async function loadPrivate018Inventory(){
+   const base=await loadMigrations();
+   if(base.length!==17||base[16].name!=='017_email_auth.sql')throw Error('PRIVATE018_BASE_INVENTORY_DENIED');
+   const name='018_private_source_posting.sql';
+   const sql=await readFile(new URL('../../migration-candidates/'+name,import.meta.url),'utf8');
+   return [...base,{version:'018',name,sql,checksum:migrationChecksum(sql)}];
+ }
