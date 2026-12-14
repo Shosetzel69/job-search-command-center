@@ -1,0 +1,645 @@
+{
+  "version": 1,
+  "scope": "WP6 discovery only; not runtime registry",
+  "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
+  "source_issue": 765,
+  "activation_authorized": false,
+  "candidates": [
+    {
+      "id": 1,
+      "name": "Freelancermap",
+      "catalog_match": "src-6351e67a",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "PERMISSION_PENDING",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://www.freelancermap.com/term-and-conditions.html"
+    },
+    {
+      "id": 2,
+      "name": "emagine",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 3,
+      "name": "Malt",
+      "catalog_match": "src-b1f34459",
+      "discovery": "POLICY_EXCLUDED: preserve current exclusion, no activation.",
+      "permission": "POLICY_EXCLUDED",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://www.malt.com/"
+    },
+    {
+      "id": 4,
+      "name": "WorkRemotely.eu",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 5,
+      "name": "Euro Remote Talent",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 6,
+      "name": "InsideJobs",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 7,
+      "name": "Work Across",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 8,
+      "name": "Outvise",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 9,
+      "name": "Consultport",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 10,
+      "name": "Riverflex",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 11,
+      "name": "Uptalen",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 12,
+      "name": "Jobgether",
+      "catalog_match": "src-c449712a",
+      "discovery": "EXISTING / POLICY_REVIEW: existing run authentication denial; Terms prohibit scraping https://jobgether.com/terms-of-use; official search API https://jobgether.com/developers describes edge rate limiting, cache and high-volume contact. API contract/aggregation permission pending; do not retry legacy endpoint or browser fallback.",
+      "permission": "PERMISSION_PENDING",
+      "method": "OFFICIAL_API",
+      "enabled": false,
+      "evidence_url": "https://jobgether.com/developers"
+    },
+    {
+      "id": 13,
+      "name": "Freelance.de",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 14,
+      "name": "GULP",
+      "catalog_match": null,
+      "discovery": "IDENTITY_CONFIRMED: Randstad Professional former GULP https://www.gulp.de/freelancing/projekte ; access/route/permission pending.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 15,
+      "name": "Hays Germany",
+      "catalog_match": null,
+      "discovery": "RELATED_BRAND: Hays Romania src-6d75d5ec is existing distinct geography; do not equate or add before exact German URL/route confirmation.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 16,
+      "name": "SOLCOM",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 17,
+      "name": "Etengo",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 18,
+      "name": "Westhouse",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 19,
+      "name": "Interlance",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 20,
+      "name": "Projekt-Pool",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 21,
+      "name": "ProjectMatch",
+      "catalog_match": null,
+      "discovery": "AGGREGATOR_DEDUP_REQUIRED: official https://projectmatch.io/en identifies underlying boards (count varies by page); need origin IDs/links and reuse permission, not aggregate count as unique supply.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 22,
+      "name": "Uplink",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 23,
+      "name": "Nemensis",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 24,
+      "name": "Mund Consulting",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 25,
+      "name": "Megapart",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 26,
+      "name": "Free-Work",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://www.free-work.com/fr/terms"
+    },
+    {
+      "id": 27,
+      "name": "LeHibou",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 28,
+      "name": "Mindquest",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 29,
+      "name": "Freelance Informatique",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 30,
+      "name": "Silkhom",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 31,
+      "name": "Insitoo Freelances",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 32,
+      "name": "Comet",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 33,
+      "name": "Cherry Pick",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 34,
+      "name": "FreelanceRepublik",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 35,
+      "name": "LittleBig Connection",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 36,
+      "name": "Freelance.com",
+      "catalog_match": null,
+      "discovery": "DISTINCT_NAME_CHECK: do not conflate with Freelancer.com src-198c2c6d; identity/domain/permission pending.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 37,
+      "name": "Freeling",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 38,
+      "name": "Wisefreelance",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 39,
+      "name": "ProUnity",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 40,
+      "name": "Connecting Expertise",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 41,
+      "name": "BrainBridge",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 42,
+      "name": "Beelance",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 43,
+      "name": "Staff-IT",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 44,
+      "name": "Striive",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 45,
+      "name": "Freelance.nl",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 46,
+      "name": "Funle",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 47,
+      "name": "Freelapp",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 48,
+      "name": "Editx",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 49,
+      "name": "Ework/Verama",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 50,
+      "name": "Brainville",
+      "catalog_match": null,
+      "discovery": "LICENSE_REQUIRED: https://developer.brainville.com/assignment-export/overview/ and https://developer.brainville.com/api/v2/market/ ; license holder restriction; no paid integration.",
+      "permission": "LICENSE_REQUIRED",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://developer.brainville.com/assignment-export/overview/"
+    },
+    {
+      "id": 51,
+      "name": "Right People Group",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 52,
+      "name": "7N",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 53,
+      "name": "KeyMan",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 54,
+      "name": "Witted",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 55,
+      "name": "No Fluff Jobs",
+      "catalog_match": "src-418d4402",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 56,
+      "name": "Just Join IT",
+      "catalog_match": "src-08e07524",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 57,
+      "name": "TITANS",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 58,
+      "name": "Bulldogjob",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 59,
+      "name": "The Protocol",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 60,
+      "name": "Inhire",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 61,
+      "name": "ITDS",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 62,
+      "name": "CoolPeople",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 63,
+      "name": "JobServe",
+      "catalog_match": null,
+      "discovery": "RSS_CANDIDATE: official saved-search RSS alerts https://www.jobserve.com/ie/en/content/about/candidate-services.htm ; feed URL, access, scope and shared-ingestion rights pending.",
+      "permission": "PERMISSION_PENDING",
+      "method": "RSS",
+      "enabled": false,
+      "evidence_url": "https://www.jobserve.com/je/en/content/help/faqs/candidate.htm"
+    },
+    {
+      "id": 64,
+      "name": "TechnoJobs",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 65,
+      "name": "Contractor UK",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 66,
+      "name": "CWJobs",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 67,
+      "name": "IT Jobs Watch",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 68,
+      "name": "Next Ventures",
+      "catalog_match": "src-5e2000e7",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 69,
+      "name": "RED Global",
+      "catalog_match": "src-022e1882",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    },
+    {
+      "id": 70,
+      "name": "YunoJuno",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false
+    }
+  ]
+}
