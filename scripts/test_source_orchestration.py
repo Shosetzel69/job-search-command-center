@@ -283,6 +283,7 @@ class OrchestrationTests(unittest.TestCase):
         jobs_pipe = next(item for item in status["source_results"] if item["source"] == "JobsPipe")
         self.assertEqual(jobs_pipe["outcome"], "partial")
         self.assertEqual(jobs_pipe["records"], 1)
+        self.assertEqual(jobs_pipe["subresult_failure_counts"], {"fetch:CONNECTOR_ERROR:-": 1})
         self.assertEqual(status["records_inspected"], 2)
 
     def test_disabled_jobspipe_does_not_disable_other_sources(self):

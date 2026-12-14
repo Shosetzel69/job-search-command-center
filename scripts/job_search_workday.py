@@ -6,6 +6,9 @@ deduplication and scoring remain in the canonical search engine.
 
 import json
 import time
+import math
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
 import re
 from html.parser import HTMLParser
@@ -73,10 +76,19 @@ def _request_json(request, opener=urlopen, max_attempts=3):
             # Honor the provider's Retry-After rather than retrying earlier.
             # A long cooldown is deferred to the next authorized run.
             retry_after = 0
-            try:
-                retry_after = int((exc.headers or {}).get("Retry-After") or 0)
-            except (TypeError, ValueError):
-                retry_after = 0
+            raw = (exc.headers or {}).get("Retry-After")
+            if raw is not None:
+                try:
+                    if str(raw).strip().isdigit():
+                        retry_after = int(raw)
+                    else:
+                        date = parsedate_to_datetime(str(raw))
+                        if date.tzinfo is None:
+                            raise ValueError("Retry-After date has no timezone")
+                        retry_after = max(0, math.ceil((date - datetime.now(timezone.utc)).total_seconds()))
+                except (TypeError, ValueError, OverflowError):
+                    # A malformed explicit cooldown is not permission to retry early.
+                    raise exc
             if retry_after > 20:
                 raise
             time.sleep(max(1, retry_after or 2 ** attempt))

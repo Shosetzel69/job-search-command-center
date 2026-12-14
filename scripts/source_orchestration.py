@@ -340,6 +340,7 @@ def emit_source_final(run_id, item):
         quality_disposition=item.get("quality_disposition"),
         quality_counts=item.get("quality_counts"),
         quality_issues=item.get("quality_issues"),
+        subresult_failure_counts=item.get("subresult_failure_counts"),
         error_code=item.get("error_code"),
         failure_stage=item.get("failure_stage"),
         http_status=item.get("http_status"),
@@ -942,6 +943,14 @@ def record_results(item, results):
     if item.get("error") and not item.get("failure_reason"):
         item["failure_reason"] = item["error"]
 
+    # Preserve bounded structured causes independently of the legacy hard-failure fields.
+    causes = {}
+    for result in failed:
+        code = result.error_code or error_code_for_http_status(result.http_status) or "CONNECTOR_ERROR"
+        stage = result.failure_stage or "fetch"
+        key = f"{stage}:{code}:{result.http_status if result.http_status is not None else '-'}"
+        causes[key] = causes.get(key, 0) + 1
+    item["subresult_failure_counts"] = dict(sorted(causes.items()))
     item["queries"] = [{
         "query": result.query,
         "status": "completed" if result.ok else "failed",

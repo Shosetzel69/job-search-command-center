@@ -3797,7 +3797,7 @@ def _wellfound_applicant_geography(html, expected_title, detail):
     detail["_jscc_field_provenance"]["work_mode"] = "JOB_DETAIL_HTML" if "Remote only" in header else detail["_jscc_field_provenance"].get("work_mode", "JOB_DETAIL_JSONLD")
 
 
-def protect_context_records(records, name, kind, listing_url, *, max_details=4, max_seconds=10, config=None):
+def protect_context_records(records, name, kind, listing_url, *, max_details=4, max_seconds=10, config=None, detail_diagnostics=None):
     """Try only bounded same-origin individual detail URLs; otherwise keep
     the title/identity and make unverified fields unknown, never reuse card prose.
     """
@@ -3820,6 +3820,7 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
             return 0
         return 1 if family == "UNKNOWN" else 2
     ordered = sorted(records, key=priority) if families else records
+    stop_reason = None
     for raw in ordered:
         record = dict(raw)
         if (record.get("_jscc_field_provenance") or {}).get("description") in {"ATS_FIELD", "JOB_DETAIL_JSONLD", "JOB_DETAIL_HTML"}:
@@ -3834,7 +3835,10 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
         except ValueError:
             same_detail = False
         detail = None
-        if same_detail and attempted < max_details and time.monotonic() < deadline:
+        reason = ("UNTRUSTED_DETAIL_URL" if not same_detail else stop_reason or
+                  ("DETAIL_TIME_BUDGET" if time.monotonic() >= deadline else
+                   "DETAIL_REQUEST_CAP" if attempted >= max_details else "DETAIL_PARSE_UNVERIFIED"))
+        if same_detail and stop_reason is None and attempted < max_details and time.monotonic() < deadline:
             attempted += 1
             try:
                 final, html = PublicClient(deadline).get(link)
@@ -3864,8 +3868,20 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
                                 provenance.pop("date_posted", None)
                     elif not detail:
                         detail = labelled if labelled and labelled.get("description") else None
-            except (FetchError, OSError, ValueError, TypeError):
-                pass
+            except FetchError as exc:
+                status = exc.status_code
+                reason = ("AUTH_REQUIRED" if status == 401 else "RATE_LIMITED" if status == 429 else
+                          "ACCESS_DENIED" if status == 403 or exc.kind == "blocked" else
+                          "HTTP_SERVER_ERROR" if isinstance(status, int) and status >= 500 else
+                          "HTTP_CLIENT_ERROR" if isinstance(status, int) and status >= 400 else "DETAIL_FETCH_ERROR")
+                if reason in {"AUTH_REQUIRED", "RATE_LIMITED", "ACCESS_DENIED"}:
+                    stop_reason = reason
+            except TimeoutError:
+                reason = "DETAIL_TIMEOUT"
+            except OSError:
+                reason = "DETAIL_FETCH_ERROR"
+            except (ValueError, TypeError):
+                reason = "DETAIL_PARSE_UNVERIFIED"
         if detail:
             record.update(detail)
             if detail.get("company"):
@@ -3875,6 +3891,8 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
                 record["company_provenance"] = "UNKNOWN"
         else:
             unresolved += 1
+            if detail_diagnostics is not None:
+                detail_diagnostics[reason] = detail_diagnostics.get(reason, 0) + 1
             context = str(record.get("description") or "")
             location = str(record.get("location") or "")
             # Preserve only an explicitly isolated per-posting description.
@@ -4086,12 +4104,13 @@ def collect(source, config=None):
                 scope_evidence["listing_cap_reached"]=bool(payload.get("nextCursor") or payload.get("hasMore") is True or len(payload.get("jobs") or [])>=20)
                 scope_evidence["listing_valid"]=len(records)
     unresolved = 0
+    detail_diagnostics = {}
     if name in CONTEXT_RISK_SOURCES:
         # Preserve same-origin and time limits; expand detail budget only for confirmed defect sources.
         if name in {"Hipo", "Just Join IT", "SkipTheDrive", "Wellfound", "No Fluff Jobs", "Societe Generale"}:
-            records, unresolved = protect_context_records(records, name, kind, url, max_details=30, max_seconds=25, config=config)
+            records, unresolved = protect_context_records(records, name, kind, url, max_details=30, max_seconds=25, config=config, detail_diagnostics=detail_diagnostics)
         else:
-            records, unresolved = protect_context_records(records, name, kind, url, config=config)
+            records, unresolved = protect_context_records(records, name, kind, url, config=config, detail_diagnostics=detail_diagnostics)
     result = [engine.CollectionResult("public_board", kind, True, records, len(records))]
     if scope_evidence is not None:
         result[0].provider_scope_details=scope_evidence
@@ -4100,11 +4119,14 @@ def collect(source, config=None):
                 "Himalayas listing may continue beyond the existing single-request cap",
                 error_code="CONNECTOR_ERROR",failure_stage="fetch"))
     if unresolved:
-        result.append(engine.CollectionResult(
-            "public_board", "unverified_detail", False, [], 0,
-            f"{unresolved} job(s) have unverified individual detail fields",
-            error_code="SCHEMA_ERROR", failure_stage="parse",
-        ))
+        for reason, count in sorted(detail_diagnostics.items()):
+            stage = "parse" if reason in {"DETAIL_PARSE_UNVERIFIED", "UNTRUSTED_DETAIL_URL"} else "fetch"
+            result.append(engine.CollectionResult(
+                "public_board", "unverified_detail", False, [], 0,
+                f"{count} job(s) have unverified individual detail fields: {reason}",
+                error_code=reason, failure_stage=stage,
+                http_status={"AUTH_REQUIRED": 401, "ACCESS_DENIED": 403, "RATE_LIMITED": 429}.get(reason),
+            ))
     invalid = partial_diagnostics.get("invalid_postings", 0) + partial_diagnostics.get("unprocessed_postings", 0)
     if invalid:
         result.append(engine.CollectionResult(

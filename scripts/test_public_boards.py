@@ -1850,12 +1850,24 @@ class RetrievePublicDetailTests(unittest.TestCase):
                 for i,title in enumerate(["Software Engineer","Delivery Manager"])]
         config = {"target_role_families":["PROJECT_DELIVERY_MANAGEMENT"],
                   "target_role_subfamilies":["delivery_management"]}
+        reasons = {}
         with patch.object(boards.PublicClient, "get", side_effect=ValueError("detail unavailable")) as get:
             result, unresolved = boards.protect_context_records(rows, "Societe Generale", "socgen",
-                "https://example.com/jobs", max_details=1, config=config)
+                "https://example.com/jobs", max_details=1, config=config, detail_diagnostics=reasons)
+        self.assertEqual(reasons, {"DETAIL_PARSE_UNVERIFIED": 1, "DETAIL_REQUEST_CAP": 1})
         self.assertEqual(get.call_args.args[0], "https://example.com/jobs/1")
         self.assertEqual({row["id"] for row in result}, {"0","1"})
         self.assertEqual(unresolved,2)
+
+    def test_detail_denial_stops_same_origin_followups(self):
+        rows = [{"id": str(i), "job_title": "Project Manager", "source_url": f"https://example.com/jobs/{i}"} for i in range(3)]
+        reasons = {}
+        with patch.object(boards.PublicClient, "get", side_effect=boards.FetchError("denied", "blocked", 403)) as get:
+            retained, unresolved = boards.protect_context_records(rows, "Wellfound", "linked_jobs", "https://example.com/jobs", detail_diagnostics=reasons)
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(len(retained), 3)
+        self.assertEqual(unresolved, 3)
+        self.assertEqual(reasons, {"ACCESS_DENIED": 3})
 
     def test_crossover_card_salary_never_becomes_description_location_or_employer(self):
         raw = {"id":"legacy-1","job_title":"Project Manager","company":"$100,000 USD/year","source_url":"https://www.crossover.com/jobs","description":"$100,000 USD/year","location":"$100,000 USD/year","date_posted":"2026-11-14"}
