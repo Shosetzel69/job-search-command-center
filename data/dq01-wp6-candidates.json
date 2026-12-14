@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -86,12 +86,14 @@
       "name": "InsideJobs",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_TERMS",
+        "route": "https://www.insidejobs.tech/terms",
+        "restriction": "Explicit scraping and bulk-export ban; identity matched to InsideJobs.tech"
       }
     },
     {
@@ -197,10 +199,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://www.freelance.de/",
-        "restriction": "Public project route and terms pending"
+        "route": "https://www.freelance.de/IT-Projekte",
+        "restriction": "Public list; paid filters not used; terms/robots pending"
       }
     },
     {
@@ -298,8 +300,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://projekt-pool.de/projekte/",
+        "restriction": "Public IT assignments; terms/robots pending"
       }
     },
     {
@@ -356,8 +360,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://mund-consulting.de/projekte/",
+        "restriction": "Public assignments; q parameter observed, terms/robots pending"
       }
     },
     {
@@ -369,10 +375,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://www.megapart.de/kandidaten/freiberuflich-mit-megapart",
-        "restriction": "Identity confirmed; listing route pending"
+        "route": "https://www.megapart.de/jobs",
+        "restriction": "Official listings route confirmed; current crawl found no offers; not proof of empty runtime"
       }
     },
     {
@@ -430,8 +436,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelance-informatique.fr/offres-freelance",
+        "restriction": "Public assignments; terms/robots pending"
       }
     },
     {
@@ -473,8 +481,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://app.comet.co/",
+        "restriction": "Profile matching and qualification, anonymous assignment list not established"
       }
     },
     {
@@ -486,8 +496,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://app.cherry-pick.io/",
+        "restriction": "Profile platform; third-party Free-Work route restricted; no anonymous contract inventory confirmed"
       }
     },
     {
@@ -499,10 +511,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.freelancerepublik.com/freelance",
-        "restriction": "Matching platform; anonymous listing route not established"
+        "restriction": "Public mission previews; detail identity, terms and robots pending"
       }
     },
     {
@@ -529,10 +541,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "ACCOUNT_FALLBACK",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://plateforme.freelance.com/freelances",
-        "restriction": "Distinct from Freelancer.com; listing route pending"
+        "restriction": "Platform matching/profile; public contract listing not established"
       }
     },
     {
@@ -708,12 +720,14 @@
       "name": "Editx",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_TERMS",
+        "route": "https://editx.eu/en/terms-of-use",
+        "restriction": "Explicit scraping restriction; public lists do not override it"
       }
     },
     {
@@ -725,10 +739,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://www.eworkgroup.com/contact-us",
-        "restriction": "Verama identified; exact assignment route pending"
+        "route": "https://app.verama.com/en/job-requests",
+        "restriction": "Public inventory; numeric individual detail path; public automated use and robots pending"
       }
     },
     {
@@ -755,11 +769,12 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://rightpeoplegroup.com/become-a-right-people-group-consultant",
-        "restriction": "Open assignments link advertised; exact route pending"
-      }
+        "route": "https://rightpeoplegroup.com/open-assignments",
+        "restriction": "Public assignments; exact child link shape observed; terms/robots pending"
+      },
+      "adapter": "OFFLINE_LISTING_LINK_CANDIDATE"
     },
     {
       "id": 52,
@@ -770,8 +785,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ROUTE_UNAVAILABLE",
+        "evidence_status": "ROUTE_CHECK_UNSUCCESSFUL",
+        "route": "https://jobs.7n.com/",
+        "restriction": "Official careers link returns 404; consultant network exists; no anonymous assignment route established"
       }
     },
     {
@@ -798,8 +815,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://witted.com/for-talents/partners",
+        "restriction": "Partner contact/matching; anonymous project inventory not established"
       }
     },
     {
@@ -852,8 +871,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://bulldogjob.com/companies/jobs",
+        "restriction": "Public listings; B2B and country-restricted remote evidence available; terms/robots pending"
       }
     },
     {
@@ -865,10 +886,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://theprotocol.it/szczegoly/praca/technical-business-analyst-integration-warszawa%2Coferta%2C01000000-9728-3687-d8aa-08df56a963c4",
-        "restriction": "Individual posting confirmed, listing route pending"
+        "route": "https://theprotocol.it/praca",
+        "restriction": "Public listings; B2B and work mode visible; terms/robots pending"
       }
     },
     {
@@ -880,8 +901,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://app.inhire.io/offers",
+        "restriction": "Public listings; explicit Poland-only remote restrictions must not be generalized"
       }
     },
     {
@@ -893,8 +916,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://itds.pl/it-jobs/",
+        "restriction": "Public listings; avoid add-to-cart/apply actions; terms/robots pending"
       }
     },
     {
@@ -906,8 +931,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.cooljobs.eu/en/",
+        "restriction": "CoolPeople official link to CoolJobs; exclude candidate pool and internal careers; terms/robots pending"
       }
     },
     {
@@ -967,8 +994,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ROUTE_UNAVAILABLE",
+        "evidence_status": "ROUTE_CHECK_UNSUCCESSFUL",
+        "route": "https://www.cwjobs.co.uk/jobs/contract",
+        "restriction": "Direct route not accessible in research tool; no verified permission or official reader API; UK-only remote not assumed EU"
       }
     },
     {

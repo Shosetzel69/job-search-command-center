@@ -143,3 +143,43 @@ def staffit_detail(payload, url):
             "work_arrangement": "unknown", "remote": False, "hybrid": False,
             "_jscc_field_provenance": {"title": "JOB_DETAIL_HTML"},
             "sources": [{"provider": "Staff-IT"}]}
+
+
+def right_people_group_links(payload):
+    """Offline discovery from observed /open-assignments/<slug> links.
+    Anchor text may contain card metadata; never treat it as verified job title.
+    No network, no remote inference, no claim of completeness or empty vacancies.
+    """
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid listing size/type")
+    origin = "https://rightpeoplegroup.com/open-assignments"
+
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.urls = {}
+        def handle_starttag(self, tag, attrs):
+            if tag != "a":
+                return
+            href = dict(attrs).get("href")
+            if not isinstance(href, str) or not href:
+                return
+            try:
+                url = _link(urljoin(origin, href), "rightpeoplegroup.com")
+                p = urlsplit(url)
+            except ValueError:
+                return
+            if p.query or p.fragment or not re.fullmatch(r"/open-assignments/[a-z0-9]+(?:-[a-z0-9]+)*/?", p.path):
+                return
+            canonical = "https://rightpeoplegroup.com" + p.path.rstrip("/")
+            self.urls[canonical] = None
+
+    parser = Links()
+    parser.feed(payload)
+    parser.close()
+    if not parser.urls:
+        raise ValueError("No verified assignment links; absence unproven")
+    return {"detail_urls": list(parser.urls)[:30], "discovered": len(parser.urls),
+            "detail_cap_reached": len(parser.urls) > 30, "coverage_verified": False}

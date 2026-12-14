@@ -1879,6 +1879,24 @@ class WP6StaffITOfflineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.staffit_detail("<h1>Project Manager (IT) - Expert</h1>", "https://evil.example/jobs/17325-project-manager-it-expert")
 
+
+
+class WP6RightPeopleGroupTests(unittest.TestCase):
+    def test_assignment_link_discovery_is_bounded_and_same_origin(self):
+        import dq01_wp6_adapters as adapter
+        good = '<a href="/open-assignments/project-manager">Project manager</a>'
+        html = good + good + '<a href="https://evil.example/open-assignments/other">bad</a><a href="/open-assignments">list</a>'
+        result = adapter.right_people_group_links(html)
+        self.assertEqual(result["detail_urls"], ["https://rightpeoplegroup.com/open-assignments/project-manager"])
+        self.assertFalse(result["coverage_verified"])
+        self.assertFalse(result["detail_cap_reached"])
+        many = "".join(f'<a href="/open-assignments/role-{i}">role</a>' for i in range(31))
+        result = adapter.right_people_group_links(many)
+        self.assertEqual(len(result["detail_urls"]), 30)
+        self.assertTrue(result["detail_cap_reached"])
+        with self.assertRaises(ValueError):
+            adapter.right_people_group_links("<h1>Access denied</h1>")
+
 if __name__ == "__main__":
     unittest.main()
 
