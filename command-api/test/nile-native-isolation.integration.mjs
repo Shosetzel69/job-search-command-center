@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {savePrivatePostingsTx,readPrivateFeedTx} from '../src/private-source-posting.js';
+import {savePrivatePostingsTx,readPrivateFeedTx,expirePrivatePostingsTx} from '../src/private-source-posting.js';
 import {admitNileCi,attestNativeDatabase} from '../scripts/nile-ci-local-admission.mjs';
 admitNileCi();
 const {default:pg}=await import('pg');
@@ -111,6 +111,14 @@ test('W025 Nile tenant-native T01-T05',async t=>{
      assert.deepEqual(out.items.map(x=>x.title),[label]);
      await assert.rejects(()=>readPrivateFeedTx(tx(tenant),{auth:auth(other),environment:'dev',asOf:anchor}),/tenant boundary/);
      assert.equal((await c.query('SELECT title FROM private_source_posting WHERE tenant_id=$1',[other])).rowCount,0);
+    });
+    await scoped(A,async()=>{
+      const deleted=await expirePrivatePostingsTx(tx(A),{auth:auth(A),environment:'dev',asOf:'2026-12-22T08:00:00Z'});
+      assert.equal(deleted.deleted,5);
+    },true);
+    await scoped(B,async()=>{
+      const out=await readPrivateFeedTx(tx(B),{auth:auth(B),environment:'dev',asOf:anchor});
+      assert.deepEqual(out.items.map(x=>x.title),['owner B']);
     });
     await context();
    }finally{await c.query('DROP TABLE private_source_posting');}

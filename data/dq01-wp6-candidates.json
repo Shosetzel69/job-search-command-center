@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -276,8 +276,11 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://www.westhouse-group.com/en/find-projects-jobs/"
-      }
+        "route": "https://www.westhouse-group.com/en/find-projects-jobs/",
+        "additional_evidence": "https://www.westhouse-group.com/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote/",
+        "restriction": "Official list and joblisting route; remote percentage is not applicant eligibility. Terms/robots and current posting verification pending. Synthetic fixture."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 19,
@@ -445,8 +448,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.freelance-informatique.fr/offres-freelance",
-        "restriction": "Public assignments; terms/robots pending"
-      }
+        "restriction": "Official list and mission detail identity pattern; exclude occupation/category links. Terms/robots and current posting verification pending. Synthetic fixture.",
+        "additional_evidence": "https://www.freelance-informatique.fr/mission-chef-de-projet-it-260825D002"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 30,

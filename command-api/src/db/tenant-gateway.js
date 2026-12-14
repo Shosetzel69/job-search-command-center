@@ -192,6 +192,10 @@ export async function verifyTenantPersonalResidue(
     [tenantId],
   );
   const counts = result.rows?.[0];
+  if (env.APP_ENV==='dev' && env.JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED==='true') {
+    const privateResidue=await db.query('SELECT count(*)::integer AS count FROM private_source_posting WHERE tenant_id=$1',[tenantId]);
+    if(privateResidue.rows?.[0]?.count!==0)throw httpError('Tenant deletion left private posting residue',503);
+  }
   if (!counts || ['tenants', ...PERSONAL_TABLES].some(table =>
     counts[table] === undefined || counts[table] === null || Number(counts[table]) !== 0
   )) {
@@ -266,6 +270,8 @@ export async function purgeDevJobProjections(authContext, env = process.env, { d
   if (guard.rows?.[0]?.database !== 'jobsearch_dev') throw httpError('DEV database required', 503);
   const tenants = await db.query('SELECT id FROM tenants ORDER BY id');
   const counts = { profile_job_evaluation:0, profile_job_state:0, profile_job_count_snapshots:0, refresh_requests:0 };
+  const privateLifecycle=env.JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED==='true';
+  if(privateLifecycle)counts.private_source_posting=0;
   for (const row of tenants.rows || []) {
     await assertHeld();
     const tenantId = requireUuid(row.id, 'maintenance tenant');
@@ -278,6 +284,7 @@ export async function purgeDevJobProjections(authContext, env = process.env, { d
         profile_job_state:(await tx.query('DELETE FROM profile_job_state WHERE tenant_id=$1',[tenantId])).rowCount,
         profile_job_count_snapshots:(await tx.query('DELETE FROM profile_job_count_snapshots WHERE tenant_id=$1',[tenantId])).rowCount,
         refresh_requests:(await tx.query('DELETE FROM refresh_requests WHERE tenant_id=$1',[tenantId])).rowCount,
+        ...(privateLifecycle?{private_source_posting:(await tx.query('DELETE FROM private_source_posting WHERE tenant_id=$1',[tenantId])).rowCount}:{}),
       };
     }, { env, db });
     for (const key of Object.keys(counts)) counts[key] += Number(removed[key] || 0);
@@ -291,6 +298,10 @@ export async function purgeDevJobProjections(authContext, env = process.env, { d
     (SELECT count(*)::int FROM refresh_requests) AS requests`);
   if (!residue.rows?.[0] || Object.values(residue.rows[0]).some(n => Number(n) !== 0)) {
     throw httpError('Job projection residue; maintenance lock retained', 503);
+  }
+  if(privateLifecycle){
+    const privateResidue=await db.query('SELECT count(*)::integer AS count FROM private_source_posting');
+    if(privateResidue.rows?.[0]?.count!==0)throw httpError('Private posting residue; maintenance lock retained',503);
   }
   return counts;
 }

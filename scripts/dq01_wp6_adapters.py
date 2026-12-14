@@ -421,6 +421,8 @@ def verama_rendered_links(payload):
 # Reference-only adapters: detail HTML has not been verified. Never dispatch
 # through public_candidate_detail or collect_public_candidate.
 REFERENCE_ONLY_ROUTES = {
+    "Westhouse": ("https://www.westhouse-group.com/en/find-projects-jobs/", "westhouse-group.com", r"/(?:en/)?joblisting/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
+    "Freelance Informatique": ("https://www.freelance-informatique.fr/offres-freelance", "freelance-informatique.fr", r"/mission-[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]{6}[A-Z][0-9]{3}/?"),
     "ProUnity": ("https://www.pro-unity.com/freelance-missions/", "pro-unity.com", r"/(?:(?:en|nl|fr)/)?job/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/?"),
     "BrainBridge": ("https://www.brainbridge-itstaffing.be/jobs/", "brainbridge-itstaffing.be", r"/job/[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*/?"),
     "SOLCOM": ("https://www.solcom.de/fuer-freelancer/projektliste", "solcom.de", r"/de/projektportal/projektangebote/[a-z0-9]+(?:-[a-z0-9]+)*-[0-9]+/?"),

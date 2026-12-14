@@ -1993,6 +1993,16 @@ class WP6ProUnityReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.public_candidate_detail("ProUnity", "<h1>PM</h1>", "https://pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef")
 
+
+class WP6WesthouseFreelanceInformatiqueTests(unittest.TestCase):
+    def test_reference_only_detail_identity_and_no_category_links(self):
+        import dq01_wp6_adapters as adapter
+        self.assertEqual(adapter.reference_only_links("Westhouse", '<a href="/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote/">PM</a><a href="/en/career/">career</a>')["detail_urls"], ["https://westhouse-group.com/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote"])
+        html='<a href="/mission-chef-de-projet-it-260825D002">PM</a><a href="/mission-chef-de-projet-n11582">category</a>'
+        self.assertEqual(adapter.reference_only_links("Freelance Informatique", html)["detail_urls"], ["https://freelance-informatique.fr/mission-chef-de-projet-it-260825D002"])
+        with self.assertRaises(ValueError):
+            adapter.reference_only_links("Freelance Informatique", '<a href="/mission-chef-de-projet-n11582">category</a>')
+
 if __name__ == "__main__":
     unittest.main()
 

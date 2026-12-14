@@ -54,3 +54,12 @@ export async function readPrivateFeedTx(tx,{auth,environment,asOf,limit=30}){
  ORDER BY publication_at DESC,source_id,provider_posting_id LIMIT $3`,[tenant,anchor,limit]);
  return {items:result.rows.map(({source_id,provider_posting_id,source_url,title,publication_at,observed_at})=>({source_id,provider_posting_id,source_url,title,publication_at,observed_at})),scope:'PRIVATE_OWNER_ONLY'};
 }
+
+ // Bounded to the authenticated tenant; caller owns the server clock.
+ export async function expirePrivatePostingsTx(tx,{auth,environment,asOf}){
+  const tenant=owner(tx,auth);
+  if(environment!=='dev')throw err('DEV only',403);
+  const anchor=date(asOf).toISOString();
+  const result=await tx.query('DELETE FROM private_source_posting WHERE tenant_id=$1 AND retention_until<=$2::timestamptz',[tenant,anchor]);
+  return {deleted:result.rowCount};
+ }

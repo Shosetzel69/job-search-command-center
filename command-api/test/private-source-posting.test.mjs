@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {savePrivatePostingsTx,readPrivateFeedTx,normalizePrivatePosting} from '../src/private-source-posting.js';
+import {savePrivatePostingsTx,readPrivateFeedTx,normalizePrivatePosting,expirePrivatePostingsTx} from '../src/private-source-posting.js';
 const profile='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222';
 const auth={status:'ACTIVE',profile_id:profile,user_id:user};
 const source={id:41,enabled:true,method:'PUBLIC_HTML',detail_hosts:['brainbridge-itstaffing.be']};
@@ -28,4 +28,13 @@ test('private Feed only uses tenant-bound, verified recent open eligible rows',a
  const call=tx.calls[0];assert.deepEqual(call.params,[profile,'2026-12-14T08:00:00.000Z',30]);
  assert.match(call.sql,/tenant_id=\$1/);assert.match(call.sql,/posting_status='OPEN'/);assert.match(call.sql,/eligibility_state='ELIGIBLE'/);assert.match(call.sql,/interval '24 hours'/);assert.match(call.sql,/retention_until>/);
  const foreign=transaction(user);await assert.rejects(()=>readPrivateFeedTx(foreign,{auth,environment:'dev',asOf:observedAt}));assert.equal(foreign.calls.length,0);
+});
+
+test('retention cleanup is tenant-bound, server time and DEV only',async()=>{
+ const tx=transaction();
+ tx.query=async(sql,params)=>{assert.match(sql,/DELETE FROM private_source_posting WHERE tenant_id=\$1 AND retention_until<=\$2/);assert.deepEqual(params,[profile,'2026-12-14T08:00:00.000Z']);return {rowCount:2};};
+ assert.deepEqual(await expirePrivatePostingsTx(tx,{auth,environment:'dev',asOf:observedAt}),{deleted:2});
+ const foreign=transaction(user);
+ await assert.rejects(()=>expirePrivatePostingsTx(foreign,{auth,environment:'dev',asOf:observedAt}));
+ assert.equal(foreign.calls.length,0);
 });
