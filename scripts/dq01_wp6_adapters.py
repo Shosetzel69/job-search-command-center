@@ -517,6 +517,10 @@ def titans_open_reference_links(payload):
 # not authorize requests, and do not produce verified vacancies. Canonical
 # identity and route are provider-specific; never dispatch to shared Retrieve.
 WP6_REFERENCE_BATCH = {
+    "Nemensis": ("https://jobs.nemensis.de/en", "jobs.nemensis.de", r"/en/job/([0-9]+)/[a-z0-9-]+/?"),
+    "LittleBig Connection": ("https://www.littlebigconnection.com/en/rfp", "www.littlebigconnection.com", r"/v2/project-brief/[a-z0-9-]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?"),
+    "Wisefreelance": ("https://wisefreelance.com/", "wisefreelance.com", r"/missions/[a-z0-9-]+-([0-9]+)/?"),
+    "FreelanceRepublik": ("https://www.freelancerepublik.com/freelance", "www.freelancerepublik.com", r"/missions/[a-z0-9-]+-([0-9a-f]{8})/?"),
     "emagine": ("https://portal.emagine.org/jobs", "portal.emagine.org", r"/jobs/([0-9]+)/[a-z0-9-]+/?"),
     "Silkhom": ("https://www.silkhom.com/nos-offres-demploi/", "www.silkhom.com", r"/annonce/([a-z0-9-]+)/?"),
     "CoolPeople": ("https://www.cooljobs.eu/en/", "www.cooljobs.eu", r"/en/[a-z0-9-]+/([0-9]+)/?"),
@@ -591,3 +595,14 @@ def wp6_reference_batch_links(provider, payload):
         raise ValueError("No verified reference paths; vacancy absence unproven")
     return {"detail_urls": list(links.values())[:30], "discovered": len(links),
             "detail_cap_reached": len(links) > 30, "coverage_verified": False}
+
+
+def project_pool_listing_references(rendered_text):
+    """IDs in a public inline listing; no direct detail URL or freshness claim."""
+    if not isinstance(rendered_text, str) or len(rendered_text) > 2 * 1024 * 1024:
+        raise ValueError("Invalid rendered listing size/type")
+    ids = list(dict.fromkeys(re.findall(r"\bProjekt\s+Nr\.\s*:\s*([0-9]{3,12})\b", rendered_text, re.I)))
+    if not ids:
+        raise ValueError("No verified project IDs; vacancy absence unproven")
+    return {"references": [{"provider_posting_id": p, "source_page": "https://projekt-pool.de/projekte/"} for p in ids[:30]],
+            "discovered": len(ids), "detail_cap_reached": len(ids)>30, "coverage_verified": False}

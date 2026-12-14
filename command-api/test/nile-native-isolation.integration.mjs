@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareOrApplyPrivate018} from '../scripts/db-private-migrate-018.mjs';
+import {acquirePrivateSource} from '../src/private-acquisition.js';
 import {savePrivatePostingsTx,readPrivateFeedTx,expirePrivatePostingsTx} from '../src/private-source-posting.js';
 import {admitNileCi,attestNativeDatabase} from '../scripts/nile-ci-local-admission.mjs';
 admitNileCi();
@@ -120,6 +121,17 @@ test('W025 Nile tenant-native T01-T05',async t=>{
      assert.deepEqual(out.items.map(x=>x.title),[label]);
      await assert.rejects(()=>readPrivateFeedTx(tx(tenant),{auth:auth(other),environment:'dev',asOf:anchor}),/tenant boundary/);
      assert.equal((await c.query('SELECT title FROM private_source_posting WHERE tenant_id=$1',[other])).rowCount,0);
+    });
+    // E2E synthetic acquisition -> repository -> actual Nile Feed; rollback fixture.
+    await scoped(A,async()=>{
+      const privateEnv={APP_ENV:'dev',JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED:'true',JSCC_PRIVATE_ACQUISITION_ENABLED:'true',JSCC_PRIVATE_FEED_OWNER_USER_ID:A,JSCC_PRIVATE_FEED_OWNER_PROFILE_ID:A};
+      const verified={...source,permission:'APPROVED_PRIVATE',adapter_status:'VERIFIED_RUNTIME'};
+      const outcome=await acquirePrivateSource({env:privateEnv,auth:auth(A),source:verified,policy:policy(A)},{
+       collect:async()=>({source_id:41,storage:'PRIVATE_OWNER_ONLY',records:[row('acquired','synthetic acquisition',{evidence:{publication:'synthetic date',availability:'synthetic open',eligibility:'synthetic geography'}})]}),
+       transaction:async(_a,fn)=>fn(tx(A)),guard:async()=>{},now:()=>new Date(anchor)});
+      assert.equal(outcome.accepted,1);
+      const feed=await readPrivateFeedTx(tx(A),{auth:auth(A),environment:'dev',asOf:anchor});
+      assert.ok(feed.items.some(x=>x.title==='synthetic acquisition'));
     });
     await scoped(A,async()=>{
       const deleted=await expirePrivatePostingsTx(tx(A),{auth:auth(A),environment:'dev',asOf:'2026-12-22T08:00:00Z'});

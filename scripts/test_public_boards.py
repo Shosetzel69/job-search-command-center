@@ -2040,6 +2040,28 @@ class WP6BatchReferenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 adapter.wp6_reference_batch_links(provider, '<a href="' + href + '">bad</a>')
 
+
+class WP6FinalReferenceTests(unittest.TestCase):
+    def test_four_more_reference_routes(self):
+        import dq01_wp6_adapters as adapter
+        fixtures = [["Nemensis","/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen","https://jobs.nemensis.de/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen"],["LittleBig Connection","/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849","https://www.littlebigconnection.com/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849"],["Wisefreelance","/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931","https://wisefreelance.com/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931"],["FreelanceRepublik","/missions/chef-de-projet-technique-technico-fonctionnel-7a293316","https://www.freelancerepublik.com/missions/chef-de-projet-technique-technico-fonctionnel-7a293316"]]
+        for provider, href, expected in fixtures:
+            with self.subTest(provider=provider):
+                self.assertEqual(adapter.wp6_reference_batch_links(provider, '<a href="'+href+'">job</a>')["detail_urls"], [expected])
+                with self.assertRaises(ValueError):
+                    adapter.wp6_reference_batch_links(provider, '<a href="https://evil.example'+href+'">bad</a>')
+        with self.assertRaises(ValueError):
+            adapter.wp6_reference_batch_links("Nemensis", '<a href="/en/apply/77525/nearshore-100-remote-seo-project-manager">apply</a>')
+
+    def test_project_pool_inline_ids_not_vacancies(self):
+        import dq01_wp6_adapters as adapter
+        out=adapter.project_pool_listing_references("Projekt Nr.:\n29813\nRegion: Bundesweit\nProjekt Nr.: 29813\nProjekt Nr.: 29810")
+        self.assertEqual([x["provider_posting_id"] for x in out["references"]], ["29813","29810"])
+        self.assertFalse(out["coverage_verified"])
+        self.assertNotIn("source_url",out["references"][0])
+        with self.assertRaises(ValueError):
+            adapter.project_pool_listing_references("no offers")
+
 if __name__ == "__main__":
     unittest.main()
 

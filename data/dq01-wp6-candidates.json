@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -221,7 +221,10 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://www.gulp.de/job-projektboerse"
+        "route": "https://www.gulp.de/gulp2/g/projekte",
+        "additional_evidence": "https://www.gulp.de/freelancing/projekte",
+        "restriction": "Full inventory requires JavaScript. Public landing preview is not complete; no individual project route validated. Terms/robots pending; manual directory retained.",
+        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED"
       }
     },
     {
@@ -319,8 +322,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://projekt-pool.de/projekte/",
-        "restriction": "Public IT assignments; terms/robots pending"
-      }
+        "restriction": "Public rendered list exposes Projekt Nr. and inline metadata; no verified direct posting URL or publication timestamp. Reference IDs only; no application action. Terms/robots pending.",
+        "additional_evidence": "https://projekt-pool.de/projekte/"
+      },
+      "adapter": "OFFLINE_INLINE_REFERENCE_ONLY"
     },
     {
       "id": 21,
@@ -363,9 +368,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://jobs.nemensis.de/en",
-        "additional_evidence": "https://www.nemensis.com/en/jobs/",
-        "restriction": "German engagement hub distinct from Swiss jobs; terms and robots pending"
-      }
+        "additional_evidence": "https://jobs.nemensis.de/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen",
+        "restriction": "Indexed public numeric detail. Excludes /apply route; direct open unavailable. Terms/robots pending, synthetic fixture only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 24,
@@ -397,7 +403,9 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.megapart.de/jobs",
-        "restriction": "Official listings route confirmed; current crawl found no offers; not proof of empty runtime"
+        "restriction": "Unrendered template includes job.id and job.jobTitle bindings; no actual rows or unique detail route verified. Terms/robots pending; manual directory retained.",
+        "additional_evidence": "https://www.megapart.de/jobs",
+        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED"
       }
     },
     {
@@ -542,8 +550,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.freelancerepublik.com/freelance",
-        "restriction": "Public mission previews; detail identity, terms and robots pending"
-      }
+        "restriction": "Public historical detail opened; visible 8-hex URL suffix corresponds to end of full mission UUID. Use URL suffix only for reference dedup, full UUID required for ingestion. Profile matching remains separate. Terms/robots pending, synthetic fixture only.",
+        "additional_evidence": "https://www.freelancerepublik.com/missions/chef-de-projet-technique-technico-fonctionnel-7a293316"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 35,
@@ -557,8 +567,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.littlebigconnection.com/en/rfp",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Public UUID project brief indexed; direct open unavailable; category and apply links excluded. Terms/robots pending, synthetic fixture only.",
+        "additional_evidence": "https://www.littlebigconnection.com/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 36,
@@ -604,8 +616,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://wisefreelance.com/",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Public numeric mission reference indexed; direct open unavailable; original provenance pending. Terms/robots pending, synthetic fixture only.",
+        "additional_evidence": "https://wisefreelance.com/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 39,
@@ -955,7 +969,9 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://app.inhire.io/offers",
-        "restriction": "Public listings; explicit Poland-only remote restrictions must not be generalized"
+        "restriction": "Search index exposes job listings; direct fetch produced no readable lines. Browser contract/detail identity not verified. Terms/robots pending; manual directory retained.",
+        "additional_evidence": "https://app.inhire.io/offers",
+        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED"
       }
     },
     {
@@ -1071,8 +1087,10 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://www.itjobswatch.co.uk/search?q=Contracts+Manager",
-        "restriction": "Representative search URL only; terms and original provenance pending"
+        "route": "https://www.itjobswatch.co.uk/search?j=1&q=Project+Manager&s=date",
+        "restriction": "Search index contains syndicated job summaries; direct open unavailable, original employer link and dedup unverified. UK remote is not EU eligibility. Terms/robots pending; manual directory retained.",
+        "additional_evidence": "https://www.itjobswatch.co.uk/search?j=1&q=Project+Manager&s=date",
+        "technical_blocker": "ORIGINAL_PROVENANCE_UNVERIFIED"
       }
     },
     {
