@@ -1931,6 +1931,31 @@ class WP6PublicCandidateCollectorTests(unittest.TestCase):
         self.assertEqual(result["failure_counts"], {"ACCESS_OR_RATE_LIMIT":1})
         self.assertFalse(result["coverage_verified"])
 
+
+
+class WP6InsitooVeramaTests(unittest.TestCase):
+    def test_insitoo_rejects_filled_and_unverified_mission(self):
+        import dq01_wp6_adapters as adapter
+        url = "https://insitoo.com/mission-freelance/project-manager/"
+        html = "<h1>Project manager</h1><h1>Trouvez votre mission freelance</h1><h3>Project manager</h3><p>Référence : REF-1</p>"
+        row = adapter.public_candidate_detail("Insitoo Freelances", html, url)
+        self.assertEqual(row["job_title"], "Project manager")
+        self.assertEqual(row["remote_scope"], "unknown")
+        self.assertIsNone(row["date_posted"])
+        for bad in (html+"<p>Poste pourvu !</p>", "<h3>Project manager</h3>", html.replace("<h3>Project manager</h3>", "<h3>Other</h3>")):
+            with self.assertRaises(ValueError):
+                adapter.public_candidate_detail("Insitoo Freelances", bad, url)
+        self.assertEqual(adapter.public_candidate_links("Insitoo Freelances", '<a href="/mission-freelance/project-manager/">PM</a>')["detail_urls"], [url.rstrip("/")])
+
+    def test_verama_rendered_only_and_same_origin(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/job-requests/86790">PM</a><a href="/en/job-requests/86790">dup</a><a href="https://evil.example/job-requests/1">bad</a>'
+        result = adapter.verama_rendered_links(html)
+        self.assertEqual(result["detail_urls"], ["https://app.verama.com/job-requests/86790"])
+        self.assertFalse(result["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.verama_rendered_links("<noscript>Please enable JavaScript</noscript>")
+
 if __name__ == "__main__":
     unittest.main()
 

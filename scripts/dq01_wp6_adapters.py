@@ -190,6 +190,7 @@ def right_people_group_links(payload):
 PUBLIC_CANDIDATES = {
     "Staff-IT": ("https://staffit.be/jobs", "staffit.be", r"/jobs/[0-9]+-[a-z0-9-]+/?"),
     "Mund Consulting": ("https://mund-consulting.de/projekte/", "mund-consulting.de", r"/projekt/[0-9]+/?"),
+    "Insitoo Freelances": ("https://insitoo.com/en/mission-freelance/", "insitoo.com", r"/(?:en/)?mission-freelance/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
     "Right People Group": ("https://rightpeoplegroup.com/open-assignments", "rightpeoplegroup.com",
                           r"/open-assignments/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
 }
@@ -232,6 +233,8 @@ def public_candidate_detail(provider, payload, url):
     from html.parser import HTMLParser
     if provider == "Staff-IT":
         return staffit_detail(payload, url)
+    if provider == "Insitoo Freelances":
+        return insitoo_detail(payload, url)
     if provider not in PUBLIC_CANDIDATES:
         raise ValueError("Unsupported candidate")
     _, host, pattern = PUBLIC_CANDIDATES[provider]
@@ -326,3 +329,90 @@ def collect_public_candidate(provider, *, owner_scope, permission_review, client
     return {"records": records, "discovered": discovery["discovered"],
             "details_attempted": attempted, "failure_counts": reasons,
             "coverage_verified": False, "storage": "EPHEMERAL_OWNER_ONLY"}
+
+
+def insitoo_detail(payload, url):
+    """The provider uses page H1s plus a mission H3 and an explicit filled marker.
+    An old real detail page informed this schema; fixtures are synthetic.
+    """
+    from html.parser import HTMLParser
+    url = _link(url, "insitoo.com")
+    parsed = urlsplit(url)
+    if parsed.query or parsed.fragment or not re.fullmatch(PUBLIC_CANDIDATES["Insitoo Freelances"][2], parsed.path):
+        raise ValueError("Invalid mission URL")
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid detail size/type")
+    class Mission(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.heading = None
+            self.titles = []
+            self.text = []
+            self.ignore = 0
+        def handle_starttag(self, tag, attrs):
+            if tag in {"script", "style", "template"}:
+                self.ignore += 1
+            if not self.ignore and tag == "h3":
+                self.heading = []
+        def handle_endtag(self, tag):
+            if tag in {"script", "style", "template"}:
+                self.ignore = max(0, self.ignore - 1)
+            if tag == "h3" and self.heading is not None:
+                self.titles.append(" ".join(" ".join(self.heading).split()))
+                self.heading = None
+        def handle_data(self, data):
+            if self.ignore:
+                return
+            self.text.append(data)
+            if self.heading is not None:
+                self.heading.append(data)
+    p = Mission()
+    p.feed(payload)
+    p.close()
+    visible = " ".join(" ".join(p.text).split())
+    if re.search(r"poste\s+pourvu|mission\s+pourvue|position\s+filled|assignment\s+filled|mission\s+fermée|offre\s+expirée", visible, re.I):
+        raise ValueError("Mission explicitly closed")
+    if not re.search(r"\b(?:référence|reference)\s*:\s*[\w-]+", visible, re.I):
+        raise ValueError("Missing mission reference")
+    slug = parsed.path.rstrip("/").rsplit("/", 1)[-1]
+    matches = [title for title in p.titles if re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-") == slug]
+    if len(matches) != 1:
+        raise ValueError("Unverified mission title")
+    return {"id": "insitoo:" + slug, "job_title": matches[0],
+            "source_url": url, "company": "Nespecificata",
+            "description": "", "date_posted": None, "location": "",
+            "country_codes": [], "remote_scope": "unknown", "work_mode": "unknown",
+            "work_arrangement": "unknown", "remote": False, "hybrid": False,
+            "_jscc_field_provenance": {"title": "JOB_DETAIL_HTML"},
+            "sources": [{"provider": "Insitoo Freelances"}]}
+
+
+def verama_rendered_links(payload):
+    """Only parse supplied rendered HTML, never bypass JS or access controls."""
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid rendered listing size/type")
+    links = {}
+    class Links(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag != "a":
+                return
+            href = dict(attrs).get("href")
+            if not isinstance(href, str) or not href:
+                return
+            try:
+                url = _link(urljoin("https://app.verama.com/en/job-requests", href), "app.verama.com")
+                p = urlsplit(url)
+            except ValueError:
+                return
+            if p.query or p.fragment or not re.fullmatch(r"/(?:en/)?job-requests/[0-9]+/?", p.path):
+                return
+            links["https://app.verama.com/job-requests/" + p.path.rstrip("/").rsplit("/", 1)[-1]] = None
+    p = Links()
+    p.feed(payload)
+    p.close()
+    if not links:
+        raise ValueError("No verified rendered links; listing coverage unknown")
+    return {"detail_urls": list(links)[:30], "discovered": len(links),
+            "detail_cap_reached": len(links) > 30, "coverage_verified": False}

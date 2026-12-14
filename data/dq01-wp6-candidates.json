@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -472,8 +472,11 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://insitoo.com/en/mission-freelance/",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Public listing/detail evidence; example marked Poste pourvu; exclude closed positions. Terms/robots pending, synthetic fixtures only.",
+        "additional_evidence": "https://insitoo.com/mission-freelance/project-manager/",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
+      },
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
     },
     {
       "id": 32,
@@ -746,8 +749,11 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://app.verama.com/en/job-requests",
-        "restriction": "Public inventory; numeric individual detail path; public automated use and robots pending"
-      }
+        "restriction": "JS required on direct listing; rendered-link parser only. No account data, no bypass, permission review pending.",
+        "additional_evidence": "https://app.verama.com/job-requests/86790",
+        "terms_evidence": "https://app.verama.com/en/legal-information"
+      },
+      "adapter": "OFFLINE_RENDERED_LINK_CANDIDATE"
     },
     {
       "id": 50,
@@ -1075,6 +1081,7 @@
     ],
     "limits": "minimal metadata and source links; bounded requests, honor cooldowns, no access-control circumvention",
     "activation_authorized": false,
-    "approved": "2026-12-14"
+    "approved": "2026-12-14",
+    "runtime_boundary": "Shared Retrieve writes canonical_jobs/source_postings globally. WP6 private-only sources must not enter that path; separate tenant storage/feed required before runtime activation."
   }
 }
