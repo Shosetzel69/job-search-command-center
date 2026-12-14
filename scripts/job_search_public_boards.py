@@ -3465,7 +3465,7 @@ CONTEXT_LOCATION_KINDS = frozenset((
 ))
 
 
-def _single_detail_jobposting(html, expected_title, source=None):
+def _single_detail_jobposting(html, expected_title, source=None, *, labelled_mode=None):
     # Only one individually fetched posting may supply fields. Nested schema.org
     # variants are allowed, but multiple JobPosting nodes remain ambiguous.
     from job_search_web import Page, objects, is_type, as_list
@@ -3520,6 +3520,11 @@ def _single_detail_jobposting(html, expected_title, source=None):
         mode = "onsite"
     else:
         mode = ""
+    structured_mode = mode
+    # Hipo uses TELECOMMUTE even for postings explicitly labelled Hybrid.
+    # Resolve mode before assigning office versus applicant geography.
+    if source == "Hipo" and labelled_mode in {"remote", "hybrid", "onsite"}:
+        mode = labelled_mode
     restrictions = list(dict.fromkeys(area(x) for x in as_list(job.get("applicantLocationRequirements")) if area(x)))
     # Office addresses are not evidence of where a remote applicant may work.
     countries = restrictions if mode == "remote" else office_countries
@@ -3538,6 +3543,9 @@ def _single_detail_jobposting(html, expected_title, source=None):
               "date_posted": job.get("datePosted"),
               "date_updated": job.get("dateModified"),
               "_jscc_field_provenance": provenance}
+    if source == "Hipo" and labelled_mode in {"remote", "hybrid", "onsite"}:
+        provenance["work_mode"] = "JOB_DETAIL_HTML"
+        result["work_mode_evidence"] = {"jsonld": structured_mode or None, "html": labelled_mode}
     if restrictions and mode == "remote":
         result["remote_locations"] = restrictions
     if source == "Wellfound":
@@ -3832,18 +3840,18 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
                 final, html = PublicClient(deadline).get(link)
                 target = urlsplit(final)
                 if (target.scheme, target.netloc, target.path, target.query) == (parts.scheme, parts.netloc, parts.path, parts.query):
-                    detail = _single_detail_jobposting(html, record.get("job_title"), name)
+                    labelled = _labelled_detail(html, record.get("job_title"), name) if name == "Hipo" else None
+                    detail = _single_detail_jobposting(html, record.get("job_title"), name,
+                                                       labelled_mode=labelled.get("work_mode") if labelled else None)
                     if name == "Wellfound":
                         _wellfound_applicant_geography(html, record.get("job_title"), detail)
-                    labelled = _labelled_detail(html, record.get("job_title"), name) if name == "Hipo" or not detail else None
+                    if not detail and name != "Hipo":
+                        labelled = _labelled_detail(html, record.get("job_title"), name)
                     if detail and labelled and name == "Hipo":
-                        # Exact-title source HTML complements incomplete structured fields.
+                        # Work mode was resolved before selecting geography. The
+                        # HTML city/office label is not remote applicant evidence.
                         provenance = detail["_jscc_field_provenance"]
-                        if labelled.get("work_mode") and not detail.get("work_mode"):
-                            for key in ("work_arrangement", "work_mode", "remote", "hybrid"):
-                                detail[key] = labelled[key]
-                            provenance["work_mode"] = "JOB_DETAIL_HTML"
-                        if labelled.get("countries") and not detail.get("countries"):
+                        if labelled.get("countries") and not detail.get("countries") and detail.get("work_mode") != "remote":
                             detail.update(location=labelled["location"], countries=labelled["countries"], country_codes=[])
                             provenance["location"] = "JOB_DETAIL_HTML"
                         if len(labelled.get("description", "")) > len(detail.get("description", "")):
