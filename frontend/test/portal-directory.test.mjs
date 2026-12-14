@@ -9,8 +9,9 @@ test('WP6 directory exposes all 70 candidates including blocked and account rout
   assert.equal(rows.length,70);
   assert.equal(new Set(rows.map(row=>row.id)).size,70);
   assert.equal(rows.filter(row=>row.registryActive).length,0);
-  assert.equal(portalDirectoryRows(inventory,[],{filter:'RESTRICTED'}).length,6);
-  assert.equal(portalDirectoryRows(inventory,[],{filter:'ACCOUNT_FALLBACK'}).length,10);
+  assert.deepEqual(portalDirectoryRows(inventory,[],{filter:'RESTRICTED'}).map(x=>x.id).sort((a,b)=>a-b),inventory.candidates.filter(x=>x.personal_review.disposition==='RESTRICTED').map(x=>x.id).sort((a,b)=>a-b));
+  assert.ok(portalDirectoryRows(inventory,[],{filter:'RESTRICTED'}).some(x=>x.name==='InsideJobs'));
+  assert.deepEqual(portalDirectoryRows(inventory,[],{filter:'ACCOUNT_FALLBACK'}).map(x=>x.id).sort((a,b)=>a-b),inventory.candidates.filter(x=>x.personal_review.disposition==='ACCOUNT_FALLBACK').map(x=>x.id).sort((a,b)=>a-b));
   assert.equal(portalDirectoryRows(inventory,[],{query:'Staff-IT'}).length,1);
 });
 test('existing catalog match shows current status only; directory never mutates registry',()=>{

@@ -1,5 +1,5 @@
 {
-  "version": 11,
+  "version": 12,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -31,8 +31,11 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://portal.emagine.org/jobs"
-      }
+        "route": "https://portal.emagine.org/jobs",
+        "additional_evidence": "https://portal.emagine.org/jobs/178191/project-manager-junior-mid-senior",
+        "restriction": "Indexed numeric detail; expired marker observed on other postings; direct open unavailable. Terms/robots and real parser fixture pending. Synthetic reference test only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 3,
@@ -232,8 +235,11 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://www.hays.de/jobsuche/stellenangebote-jobs"
-      }
+        "route": "https://www.hays.de/jobsuche/stellenangebote-jobs",
+        "additional_evidence": "https://www.hays.de/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&prospectNr=903056%2F1",
+        "restriction": "Query detail with exact prospect number; distinct from Hays Romania. Terms/robots and real parser fixture pending. Synthetic reference test only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 16,
@@ -296,8 +302,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.interlance.de/pages/jobs.php",
-        "restriction": "Public project list; terms and robots pending"
-      }
+        "restriction": "Numeric bn reference; no other query/action accepted. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.interlance.de/pages/jobs.php?bn=52867&bx="
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 20,
@@ -469,8 +477,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.silkhom.com/nos-offres-demploi/",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Public historical detail opened; reference SK-26-002055 and date displayed, no current opening asserted. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.silkhom.com/annonce/chef-de-projet-applicatif-gpao-2/"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 31,
@@ -577,8 +587,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.freeling.fr/missions",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Off-market source; original provenance/dedup review required; no copied job descriptions. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.freeling.fr/missions-marche/cmxg1jnzc008o4r94bs8g9zh1"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 38,
@@ -689,8 +701,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://striive.com/nl/freelance/opdrachten/",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Exact UUID query; freelance eligibility not inferred from listing. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://striive.com/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 45,
@@ -704,8 +718,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.freelance.nl/opdrachten",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Public numeric detail; account-only features excluded. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.freelance.nl/opdracht/1195299-projectmanager-crm-erp"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 46,
@@ -922,8 +938,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://theprotocol.it/praca",
-        "restriction": "Public listings; B2B and work mode visible; terms/robots pending"
-      }
+        "restriction": "UUID and offer route; B2B not evidence of cross-border eligibility. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://theprotocol.it/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 60,
@@ -970,8 +988,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.cooljobs.eu/en/",
-        "restriction": "CoolPeople official link to CoolJobs; exclude candidate pool and internal careers; terms/robots pending"
-      }
+        "restriction": "Official CoolJobs numeric detail, no applicant eligibility inference. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.cooljobs.eu/en/project-manager/44561"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 63,
@@ -1003,8 +1023,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://technojobs.co.uk/contract-it-jobs",
-        "restriction": "UK-remote is not EU-remote; terms/robots pending"
-      }
+        "restriction": "UUID detail, UK restrictions must be evaluated explicitly. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://technojobs.co.uk/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 65,
@@ -1018,8 +1040,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.contractoruk.com/contract-jobs/in-remote?page=1",
-        "restriction": "Terms/robots and origin dedup pending"
-      }
+        "restriction": "Numeric detail; IR35 and UK remote not proof of Romania eligibility. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.contractoruk.com/job/546349-project_manager"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 66,

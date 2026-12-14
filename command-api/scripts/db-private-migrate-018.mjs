@@ -18,6 +18,14 @@ export function ledgerPrivate018(files,rows){
  if(![17,18].includes(rows.length)||rows.some((r,i)=>String(r.version)!==files[i].version||r.name!==files[i].name||r.checksum!==files[i].checksum))fail('PRIVATE018_LEDGER_MISMATCH');
  return rows.length===17?'PENDING_018':'ALREADY_APPLIED';
 }
+export function assertPrivate018Indexes(indexes){
+ const expected={
+  private_source_posting_feed_idx:/\bUSING btree\s*\(tenant_id,\s*publication_at DESC,\s*source_id,\s*provider_posting_id\)$/i,
+  private_source_posting_retention_idx:/\bUSING btree\s*\(tenant_id,\s*retention_until\)$/i,
+ };
+ if(!Array.isArray(indexes)||indexes.length!==2||new Set(indexes.map(i=>i.indexname)).size!==2||
+ indexes.some(i=>i.indisvalid!==true||i.indisready!==true||!expected[i.indexname]?.test(String(i.indexdef||''))))fail('PRIVATE018_INDEX_DRIFT');
+}
 async function inspect(client,files){
  const rows=(await client.query('SELECT version,name,checksum FROM schema_migrations ORDER BY version')).rows;
  const state=ledgerPrivate018(files,rows);
@@ -27,10 +35,16 @@ async function inspect(client,files){
   const cols=(await client.query("SELECT column_name,data_type,is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='private_source_posting' ORDER BY column_name")).rows;
   const expected={tenant_id:'uuid',source_id:'integer',provider_posting_id:'text',source_url:'text',title:'text',publication_at:'timestamp with time zone',observed_at:'timestamp with time zone',retention_until:'timestamp with time zone',posting_status:'text',eligibility_state:'text'};
   if(cols.length!==Object.keys(expected).length||cols.some(c=>expected[c.column_name]!==c.data_type||c.is_nullable!==(c.column_name==='publication_at'?'YES':'NO')))fail('PRIVATE018_COLUMN_DRIFT');
-  for(const name of ['private_source_posting_feed_idx','private_source_posting_retention_idx']){
-   const found=(await client.query('SELECT to_regclass($1) IS NOT NULL AS present',['public.'+name])).rows[0]?.present;
-   if(found!==true)fail('PRIVATE018_INDEX_DRIFT');
-  }
+  // Nile exposes logical tenant indexes through their parent table OID.
+  // Match the established migration 013 catalog path and reject drift.
+  const indexes=(await client.query(`
+    SELECT idx.relname AS indexname,pg_get_indexdef(i.indexrelid) AS indexdef,
+           i.indisvalid,i.indisready
+      FROM pg_catalog.pg_index i JOIN pg_catalog.pg_class idx ON idx.oid=i.indexrelid
+     WHERE i.indrelid=to_regclass('public.private_source_posting')
+       AND idx.relname::text=ANY($1::text[])
+  `,[['private_source_posting_feed_idx','private_source_posting_retention_idx']])).rows;
+  assertPrivate018Indexes(indexes);
  }
  return state;
 }
@@ -55,9 +69,11 @@ export async function prepareOrApplyPrivate018({env=process.env,buildIdentity,db
    await client.query('INSERT INTO schema_migrations(version,name,checksum) VALUES ($1,$2,$3)',[m.version,m.name,m.checksum]);
    applied=true;
   }
+  await client.query('COMMIT');committed=true;
+  // Distributed DDL metadata is checked after commit, as in 013/017.
+  // Failure here means reconciliation required, not an automatic retry or rollback.
   const after=applied?await inspect(client,files):before;
   if(applied&&after!=='ALREADY_APPLIED')fail('PRIVATE018_POSTCHECK_FAILED');
-  await client.query('COMMIT');committed=true;
   return {status:'ok',environment:'dev',source_sha:source,mode,before,after,applied,migration:TARGET};
  }catch(e){if(!committed){try{await client.query('ROLLBACK');}catch{discard=true;}}throw e;}
  finally{if(discard)client.release(true);else client.release();}

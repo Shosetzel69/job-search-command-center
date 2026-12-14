@@ -2014,6 +2014,32 @@ class WP6TitansReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.titans_open_reference_links('<a href="/en/it-project-manager-atlassian-cloud-migration-260623ACZ">Position filled</a>')
 
+
+class WP6BatchReferenceTests(unittest.TestCase):
+    def test_reference_batch_offline_and_same_origin(self):
+        import dq01_wp6_adapters as adapter
+        fixtures = [["emagine","/jobs/178191/project-manager-junior-mid-senior","https://portal.emagine.org/jobs/178191/project-manager-junior-mid-senior"],["Silkhom","/annonce/chef-de-projet-applicatif-gpao-2/","https://www.silkhom.com/annonce/chef-de-projet-applicatif-gpao-2/"],["CoolPeople","/en/project-manager/44561","https://www.cooljobs.eu/en/project-manager/44561"],["TechnoJobs","/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e","https://technojobs.co.uk/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e"],["Contractor UK","/job/546349-project_manager","https://www.contractoruk.com/job/546349-project_manager"],["The Protocol","/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b","https://theprotocol.it/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b"],["Freeling","/missions-marche/cmxg1jnzc008o4r94bs8g9zh1","https://www.freeling.fr/missions-marche/cmxg1jnzc008o4r94bs8g9zh1"],["Freelance.nl","/opdracht/1195299-projectmanager-crm-erp","https://www.freelance.nl/opdracht/1195299-projectmanager-crm-erp"],["Hays Germany","/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&amp;prospectNr=903056%2F1","https://www.hays.de/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&prospectNr=903056%2F1"],["Interlance","/pages/jobs.php?bn=52867&amp;bx=","https://www.interlance.de/pages/jobs.php?bn=52867&bx="],["Striive","/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15","https://striive.com/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15"]]
+        for provider, href, expected in fixtures:
+            with self.subTest(provider=provider):
+                html = '<a href="' + href + '">Job</a>'
+                result = adapter.wp6_reference_batch_links(provider, html + html)
+                self.assertEqual(result["detail_urls"], [expected])
+                self.assertFalse(result["coverage_verified"])
+                with self.assertRaises(ValueError):
+                    adapter.wp6_reference_batch_links(provider, '<a href="https://evil.example' + href + '">bad</a>')
+                with self.assertRaises(ValueError):
+                    adapter.wp6_reference_batch_links(provider, '<a href="/">category</a>')
+
+    def test_query_actions_not_references(self):
+        import dq01_wp6_adapters as adapter
+        for provider, href in [
+            ("Hays Germany", "/jobsuche/stellenangebote-jobs-detail?description=role&prospectNr=12%2F1&apply=true"),
+            ("Interlance", "/pages/jobs.php?bn=1&bx=apply"),
+            ("Striive", "/nl/opdrachten?id=1"),
+        ]:
+            with self.assertRaises(ValueError):
+                adapter.wp6_reference_batch_links(provider, '<a href="' + href + '">bad</a>')
+
 if __name__ == "__main__":
     unittest.main()
 

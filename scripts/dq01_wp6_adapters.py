@@ -511,3 +511,83 @@ def titans_open_reference_links(payload):
         raise ValueError("No unclosed reference paths; vacancy absence unproven")
     return {"detail_urls": list(links)[:30], "discovered": len(links),
             "detail_cap_reached": len(links) > 30, "coverage_verified": False}
+
+
+# Public reference contracts derived from official indexed examples. These do
+# not authorize requests, and do not produce verified vacancies. Canonical
+# identity and route are provider-specific; never dispatch to shared Retrieve.
+WP6_REFERENCE_BATCH = {
+    "emagine": ("https://portal.emagine.org/jobs", "portal.emagine.org", r"/jobs/([0-9]+)/[a-z0-9-]+/?"),
+    "Silkhom": ("https://www.silkhom.com/nos-offres-demploi/", "www.silkhom.com", r"/annonce/([a-z0-9-]+)/?"),
+    "CoolPeople": ("https://www.cooljobs.eu/en/", "www.cooljobs.eu", r"/en/[a-z0-9-]+/([0-9]+)/?"),
+    "TechnoJobs": ("https://technojobs.co.uk/contract-it-jobs", "technojobs.co.uk", r"/jobs/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?"),
+    "Contractor UK": ("https://www.contractoruk.com/contract_jobs", "www.contractoruk.com", r"/job/([0-9]+)-[a-z0-9_-]+/?"),
+    "The Protocol": ("https://theprotocol.it/praca", "theprotocol.it", r"/(?:szczegoly/)?praca/[a-z0-9-]+(?:%2[cC]|,)oferta(?:%2[cC]|,)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?"),
+    "Freeling": ("https://www.freeling.fr/missions-marche", "www.freeling.fr", r"/missions-marche/([a-z0-9]{20,40})/?"),
+    "Freelance.nl": ("https://www.freelance.nl/opdrachten", "www.freelance.nl", r"/opdracht/([0-9]+)-[a-z0-9-]+/?"),
+    "Hays Germany": ("https://www.hays.de/jobsuche/stellenangebote-jobs", "www.hays.de", None),
+    "Interlance": ("https://www.interlance.de/pages/jobs.php", "www.interlance.de", None),
+    "Striive": ("https://striive.com/nl/opdrachten", "striive.com", None),
+}
+
+def wp6_reference_batch_links(provider, payload):
+    """Deduplicate by observed identity, preserve only supported detail queries."""
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin, parse_qsl, urlencode
+    if provider not in WP6_REFERENCE_BATCH:
+        raise ValueError("Unsupported reference provider")
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid listing size/type")
+    listing, host, pattern = WP6_REFERENCE_BATCH[provider]
+    links = {}
+    class Links(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag != "a":
+                return
+            href = dict(attrs).get("href")
+            if not isinstance(href, str) or not href:
+                return
+            try:
+                p = urlsplit(urljoin(listing, href))
+                if p.scheme != "https" or p.hostname != host or p.username or p.password or p.port or p.fragment:
+                    return
+                pairs = parse_qsl(p.query, keep_blank_values=True, max_num_fields=4)
+                query = dict(pairs)
+                if len(query) != len(pairs):
+                    return
+            except ValueError:
+                return
+            path = p.path
+            suffix = ""
+            if pattern:
+                match = re.fullmatch(pattern, path)
+                if not match or query:
+                    return
+                identity = match.group(1)
+            elif provider == "Hays Germany":
+                if path not in {"/jobsuche/stellenangebote-jobs-detail","/en/jobsuche/stellenangebote-jobs-detail"} or set(query) != {"description","prospectNr"}:
+                    return
+                identity = query["prospectNr"]
+                if not re.fullmatch(r"[0-9]+/[0-9]+",identity) or not re.fullmatch(r"[a-z0-9-]+",query["description"]):
+                    return
+                suffix = "?" + urlencode({"description":query["description"],"prospectNr":identity})
+            elif provider == "Interlance":
+                if path != "/pages/jobs.php" or set(query) not in ({"bn"},{"bn","bx"}) or query.get("bx","") != "" or not re.fullmatch(r"[0-9]+",query.get("bn","")):
+                    return
+                identity = query["bn"]
+                suffix = "?" + urlencode({"bn":identity,"bx":""})
+            else:
+                if path.rstrip("/") not in {"/nl/opdrachten","/en/assignments"} or set(query) != {"id"}:
+                    return
+                identity=query["id"]
+                if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",identity):
+                    return
+                suffix = "?" + urlencode({"id":identity})
+            links.setdefault(identity, "https://" + host + path + suffix)
+    parser = Links()
+    parser.feed(payload)
+    parser.close()
+    if not links:
+        raise ValueError("No verified reference paths; vacancy absence unproven")
+    return {"detail_urls": list(links.values())[:30], "discovered": len(links),
+            "detail_cap_reached": len(links) > 30, "coverage_verified": False}

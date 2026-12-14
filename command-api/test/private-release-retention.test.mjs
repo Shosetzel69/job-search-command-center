@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {admitPrivate018,ledgerPrivate018} from '../scripts/db-private-migrate-018.mjs';
+import {admitPrivate018,ledgerPrivate018,assertPrivate018Indexes} from '../scripts/db-private-migrate-018.mjs';
 import {loadPrivate018Inventory,loadMigrations} from '../src/db/migrations.js';
 import {personalTablesForEnvironment,PERSONAL_TABLES} from '../src/db/personal-table-registry.js';
 import {runPrivateRetention} from '../src/private-retention.js';
@@ -29,4 +29,12 @@ test('retention defaults off, exact owner and daily marker, no shared query',asy
  assert.equal((await runPrivateRetention({},deps)).reason,'DISABLED');assert.equal(calls,0);
  assert.deepEqual(await runPrivateRetention(env,deps),{outcome:'COMPLETED',deleted:2});
  assert.equal((await runPrivateRetention(env,deps)).reason,'ALREADY_COMPLETED');assert.equal(runs,1);
+});
+
+test('018 native catalog requires exact ready valid index definitions',()=>{
+ const indexes=[
+ {indexname:'private_source_posting_feed_idx',indexdef:'CREATE INDEX private_source_posting_feed_idx ON public.private_source_posting USING btree (tenant_id, publication_at DESC, source_id, provider_posting_id)',indisready:true,indisvalid:true},
+ {indexname:'private_source_posting_retention_idx',indexdef:'CREATE INDEX private_source_posting_retention_idx ON public.private_source_posting USING btree (tenant_id, retention_until)',indisready:true,indisvalid:true}];
+ assert.doesNotThrow(()=>assertPrivate018Indexes(indexes));
+ for(const bad of [indexes.slice(0,1),[indexes[0],{...indexes[1],indisvalid:false}],[indexes[0],{...indexes[1],indexdef:indexes[1].indexdef.replace('retention_until','title')}],[indexes[0],indexes[0]]])assert.throws(()=>assertPrivate018Indexes(bad),/INDEX_DRIFT/);
 });
