@@ -303,6 +303,8 @@ class SharedCorpusProjectionTests(unittest.TestCase):
             self.assertEqual(repository._work_mode({"work_mode": "Hybrid"}), "hybrid")
             self.assertEqual(repository._work_mode({"mode": "Onsite"}), "onsite")
             self.assertEqual(repository._work_mode({"work_mode": "provider-special"}), "unknown")
+            self.assertEqual(repository._work_mode({"work_mode": "hybrid", "remote": True}), "hybrid")
+            self.assertEqual(repository._work_mode({"remote": True, "hybrid": True}), "unknown")
 
     def test_url_is_fallback_identity(self):
         with patch.object(repository, "_role_family", return_value=("UNKNOWN", "unknown")):

@@ -1,6 +1,6 @@
 {
   "version": "geo-evidence-v1",
-  "source": "ISO 3166-1 names/codes from pycountry 24.6.1 (local snapshot), existing JSCC nomenclature aliases; region sets are explicit operational definitions, not proof of provider-specific authorization.",
+  "source": "ISO 3166-1 names/codes from pycountry 24.6.1 (local snapshot), existing JSCC nomenclature aliases; region sets are explicit operational definitions, not proof of provider-specific authorization.; 249-entry code/name snapshot independently checked against installed pycountry 24.6.1 (sorted UTF-8 FNV-1a 5c5ef09c).",
   "region_policy": "Candidate operational membership; LATAM uses Latin America and Caribbean coverage, EMEA Europe/Middle East/Africa. Provider-specific narrower restrictions must prevail. Runtime integration and region policy review required before release.",
   "countries": {
     "AD": "Andorra",

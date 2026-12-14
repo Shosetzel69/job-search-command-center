@@ -480,6 +480,8 @@ class OrchestrationTests(unittest.TestCase):
             ("Only US residents are eligible.", "Country", ("US",)),
             ("Candidates must reside in Romania.", "Country", ("RO",)),
             ("Applicants from the European Union may apply.", "EU", ()),
+            ("Candidates must be based in Latin America.", "LATAM", ()),
+            ("Candidates must reside in Brazil.", "Country", ("BR",)),
             ("You may work from anywhere in the world.", "Worldwide", ()),
         ):
             with self.subTest(context=context):
@@ -1121,11 +1123,22 @@ class AdapterTests(unittest.TestCase):
                 "jobGeo": geo, "pubDate": NOW.isoformat(), "jobType": ["contract"]}
 
     def test_adapter_geography_and_plain_text(self):
-        for geo, eligible in [("Anywhere", True), ("Europe", True), ("Romania", True), ("USA", False), ("Canada", False)]:
+        for geo, eligible in [("Anywhere", True), ("Europe", True), ("Romania", True), ("USA", False), ("Canada", False), ("Brazil", False), ("LATAM", False), ("Mexico", False)]:
             item = jobicy.normalize(self.fixture(geo))
             self.assertEqual(engine.normalize_job_geography(item, True)[3], eligible)
             self.assertEqual(item["description"], "IT delivery & planning")
             self.assertEqual(item["source_url"], "https://jobicy.com/jobs/1")
+
+    def test_jobicy_explicit_applicant_geography_projects_non_target_countries(self):
+        import shared_corpus_repository as corpus
+        for geo, expected_scope, expected_codes in (("Brazil","Country",("BR",)),
+                ("Mexico","Country",("MX",)), ("LATAM","LATAM",()), ("Europe","Europe",())):
+            with self.subTest(geo=geo):
+                row=jobicy.normalize(self.fixture(geo))
+                row["_jscc_source_id"]="src-jobicy"
+                posting=corpus.prepare_posting(row)
+                self.assertEqual(posting.remote_scope, expected_scope)
+                self.assertEqual(posting.country_codes, expected_codes)
 
     def test_empty_feed_is_success_and_bad_schema_is_failure(self):
         with patch.object(jobicy, "urlopen") as fetch:
@@ -1327,6 +1340,8 @@ class D2ScopeTriageTests(unittest.TestCase):
             ({"country_codes":["RO"],"role_family":"UNKNOWN"},"UNRESOLVED"),
             ({"country_codes":["RO"],"contract_type":"unknown"},"UNRESOLVED"),
             ({"country_codes":["CA"],"remote_scope":"EU"},"MATCHED"),
+            ({"country_codes":[],"remote_scope":"LATAM"},"EXCLUDED"),
+            ({"country_codes":["BR"],"remote_scope":"Country","role_family":"UNKNOWN"},"EXCLUDED"),
         ]:
             self.assertEqual(orchestration._posting_scope_decision(SimpleNamespace(**{**base,**change}),scope),expected)
         other={**scope,"role_family":"PRODUCT_AGILE","role_subfamilies":["product_owner"],"target_country_codes":["CA"],"remote_eligible_country_codes":["CA"]}

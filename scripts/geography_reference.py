@@ -53,3 +53,32 @@ def recognize_scope(value):
 
 def region_members(scope):
     return frozenset(_load()[3].get(scope, []))
+
+# All candidate countries must satisfy target, exclusion and authorization
+# in the SAME country. A regional applicant scope is not an office address.
+def remote_geography_decision(scope, country_codes, targets=(), excluded=(), authorized=(),
+                              target_restricted=False, excluded_regions=()):
+    scope = recognize_scope(scope)
+    known, _, _, _ = _load()
+    codes = {code for code in country_codes if code in known}
+    targets, excluded, authorized = set(targets), set(excluded), set(authorized)
+    if scope.upper() in {str(region).upper() for region in excluded_regions} and scope != "unknown":
+        return {"state": "INELIGIBLE", "code": "REMOTE_SCOPE_EXCLUDED"}
+    if scope == "Worldwide":
+        candidates = set(known)
+    elif scope in {"EU", "Europe", "EMEA", "LATAM"}:
+        candidates = set(region_members(scope))
+    else:
+        candidates = codes
+    if not candidates or (target_restricted and not targets):
+        return {"state": "UNKNOWN", "code": "GEOGRAPHY_UNKNOWN"}
+    allowed = candidates - excluded
+    if not allowed:
+        return {"state": "INELIGIBLE", "code": "GEOGRAPHY_EXCLUDED"}
+    if targets:
+        allowed &= targets
+        if not allowed:
+            return {"state": "INELIGIBLE", "code": "OUTSIDE_TARGET_GEOGRAPHY"}
+    if authorized and not allowed.intersection(authorized):
+        return {"state": "INELIGIBLE", "code": "REMOTE_AUTHORIZATION_INCOMPATIBLE"}
+    return {"state": "ELIGIBLE", "code": None}

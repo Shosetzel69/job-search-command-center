@@ -146,5 +146,218 @@
       "BR",
       false
     ]
+  ],
+  "remote_decisions": [
+    [
+      [
+        "LATAM",
+        [],
+        [
+          "RO"
+        ],
+        [],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "INELIGIBLE",
+        "code": "OUTSIDE_TARGET_GEOGRAPHY"
+      }
+    ],
+    [
+      [
+        "Country",
+        [
+          "BR"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "INELIGIBLE",
+        "code": "OUTSIDE_TARGET_GEOGRAPHY"
+      }
+    ],
+    [
+      [
+        "Country",
+        [
+          "MX"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "INELIGIBLE",
+        "code": "OUTSIDE_TARGET_GEOGRAPHY"
+      }
+    ],
+    [
+      [
+        "Worldwide",
+        [
+          "BR"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        [
+          "RO"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "ELIGIBLE",
+        "code": null
+      }
+    ],
+    [
+      [
+        "Country",
+        [
+          "BR",
+          "RO"
+        ],
+        [
+          "RO"
+        ],
+        [
+          "BR"
+        ],
+        [
+          "RO"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "ELIGIBLE",
+        "code": null
+      }
+    ],
+    [
+      [
+        "Country",
+        [
+          "RO",
+          "DE"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        [
+          "DE"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "INELIGIBLE",
+        "code": "REMOTE_AUTHORIZATION_INCOMPATIBLE"
+      }
+    ],
+    [
+      [
+        "EU",
+        [],
+        [
+          "GB"
+        ],
+        [],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "INELIGIBLE",
+        "code": "OUTSIDE_TARGET_GEOGRAPHY"
+      }
+    ],
+    [
+      [
+        "Europe",
+        [],
+        [
+          "GB"
+        ],
+        [],
+        [
+          "GB"
+        ],
+        true,
+        []
+      ],
+      {
+        "state": "ELIGIBLE",
+        "code": null
+      }
+    ],
+    [
+      [
+        "EMEA",
+        [],
+        [
+          "CH"
+        ],
+        [],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "ELIGIBLE",
+        "code": null
+      }
+    ],
+    [
+      [
+        "unknown",
+        [],
+        [
+          "RO"
+        ],
+        [],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "UNKNOWN",
+        "code": "GEOGRAPHY_UNKNOWN"
+      }
+    ],
+    [
+      [
+        "Worldwide",
+        [],
+        [
+          "RO"
+        ],
+        [
+          "RO"
+        ],
+        [],
+        true,
+        []
+      ],
+      {
+        "state": "INELIGIBLE",
+        "code": "OUTSIDE_TARGET_GEOGRAPHY"
+      }
+    ]
   ]
 }

@@ -7,6 +7,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import job_search as engine
+from geography_reference import recognize_country
 
 MAX_POSTINGS = 500
 MAX_BYTES = 10 * 1024 * 1024
@@ -81,6 +82,17 @@ def normalize(summary, detail, subdomain, company_name):
     location_type = str(merged.get("locationType") or "").strip()
     remote = bool(merged.get("isRemote") or location_type == "1")
     arrangement = "hybrid" if location_type == "2" else ("remote" if remote else "onsite")
+    remote = arrangement == "remote"
+    office_code = recognize_country(country)
+    # A remote ATS office country is not automatically an applicant restriction.
+    based = re.search(r"\bbased in\s+([^,;()]+)\s*\)?\s*$", str(title), re.I) if remote else None
+    applicant_code = recognize_country(based[1].strip()) if based else None
+    country_codes = [applicant_code] if remote and applicant_code and (not office_code or applicant_code == office_code) else []
+    if not remote and office_code:
+        country_codes = [office_code]
+    applicant_countries = [engine.COUNTRY_NAMES.get(applicant_code, based[1].strip())] if remote and country_codes else []
+    if not remote:
+        applicant_countries = [country] if country else []
     if arrangement == "remote" and "remote" not in location.lower():
         location = "; ".join(value for value in (location, "Remote") if value)
     source_url = info.get("jobOpeningShareUrl") or f"https://{subdomain}.bamboohr.com/careers/{quote(str(posting_id), safe='')}"
@@ -91,8 +103,11 @@ def normalize(summary, detail, subdomain, company_name):
         "company": str(company_name).strip(),
         "description": plain_text(info.get("description")),
         "location": location,
-        "countries": [country] if country else [],
+        "countries": applicant_countries,
+        "country_codes": country_codes,
+        "office_country_codes": [office_code] if office_code else [],
         "remote": remote,
+        "hybrid": arrangement == "hybrid",
         "work_arrangement": arrangement,
         "employment_statuses": engine.list_values(info.get("employmentType") or summary.get("employmentType") or summary.get("employmentStatusLabel")),
         "date_posted": info.get("datePosted"),

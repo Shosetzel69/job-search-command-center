@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { recognizeCountry, recognizeScope } from './geography-reference.mjs';
 
 const TAXONOMY_PATH = new URL('./role-taxonomy.json', import.meta.url);
 let cachedTaxonomy = null;
@@ -84,54 +85,39 @@ export function normalizedContractType(payload = {}) {
 }
 
 export function normalizedWorkMode(row = {}, payload = {}) {
-  const explicit = String(row.work_mode ?? payload.work_mode ?? payload.work_arrangement ?? payload.mode ?? '')
-    .trim()
-    .toLowerCase();
-  if (payload.remote === true || explicit === 'remote') return 'remote';
-  if (payload.hybrid === true || explicit === 'hybrid') return 'hybrid';
+  const explicit = String(row.work_mode || payload.work_mode || payload.work_arrangement || payload.mode || '')
+    .trim().toLowerCase();
+  if (['remote','hybrid'].includes(explicit)) return explicit;
   if (['onsite','on-site','on site','office','in-office'].includes(explicit)) return 'onsite';
+  if (payload.remote === true && payload.hybrid === true) return 'unknown';
+  if (payload.remote === true) return 'remote';
+  if (payload.hybrid === true) return 'hybrid';
   return 'unknown';
 }
 
 export function normalizedCountryCodes(row = {}, payload = {}) {
-  const result = new Set();
-  for (const value of [
-    ...(Array.isArray(row.country_codes) ? row.country_codes : []),
+  // A canonical row is authoritative, including an empty country set.
+  const input = Array.isArray(row.country_codes) ? row.country_codes : [
     ...(Array.isArray(payload.country_codes) ? payload.country_codes : []),
-    payload.country_code,
-    payload.job_country_code,
-  ]) {
-    const code = String(value ?? '').trim().toUpperCase();
-    if (/^[A-Z]{2}$/.test(code)) result.add(code);
-  }
-  return [...result].sort();
+    payload.country_code, payload.job_country_code,
+    ...(Array.isArray(payload.countries) ? payload.countries : [payload.countries]),
+  ];
+  return [...new Set(input.map(value => recognizeCountry(typeof value === 'object' && value !== null
+    ? value.code || value.country || value.name : value)).filter(Boolean))].sort();
 }
 
-export function normalizeRemoteScopeValue(value) {
-  const normalized = normalizeText(value);
-  if (!normalized) return 'unknown';
-  if (/^(worldwide|global|global remote|anywhere|work from anywhere|anywhere in the world)$/.test(normalized)) return 'Worldwide';
-  if (normalized === 'emea') return 'EMEA';
-  if (/^(eu|europe|european union|eu only|europe only|within europe|across europe)$/.test(normalized)) return 'EU';
-  if (/^(country|country only|national|specific country)$/.test(normalized)) return 'Country';
-  return 'unknown';
-}
+export function normalizeRemoteScopeValue(value) { return recognizeScope(value); }
 
 export function normalizedRemoteScope(row = {}, payload = {}, workMode = normalizedWorkMode(row, payload), countryCodes = normalizedCountryCodes(row, payload)) {
-  const explicit = String(payload.remote_scope ?? row.remote_scope ?? '').trim();
-  if (explicit) return normalizeRemoteScopeValue(explicit);
   if (workMode !== 'remote') return 'unknown';
+  const explicit = String(row.remote_scope ?? payload.remote_scope ?? '').trim();
+  if (explicit) return recognizeScope(explicit);
   if (countryCodes.length) return 'Country';
-  const text = [
-    payload.location,
-    ...(Array.isArray(payload.countries) ? payload.countries : []),
-    ...(Array.isArray(payload.remote_locations) ? payload.remote_locations : []),
-    String(payload.description ?? '').slice(0, 5000),
-  ].join(' ');
-  if (/worldwide|work from anywhere|anywhere in the world|global remote/i.test(text)) return 'Worldwide';
-  if (/\bEMEA\b/i.test(text)) return 'EMEA';
-  if (/\b(EU|European Union|Europe only|within Europe|across Europe|Europe)\b/i.test(text)) return 'EU';
-  return 'unknown';
+  const location = String(payload.location || payload.short_location || '').trim().replace(/^remote\s*[-:,/]\s*/i, '');
+  const exact = recognizeScope(location);
+  if (['Worldwide','EMEA','EU','Europe','LATAM'].includes(exact)) return exact;
+  const scopes = new Set(values(payload.remote_locations).map(recognizeScope).filter(scope => scope !== 'unknown'));
+  return scopes.size === 1 ? [...scopes][0] : 'unknown';
 }
 
 export function normalizedSeniority(payload = {}) {

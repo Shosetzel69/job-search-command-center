@@ -32,6 +32,7 @@ COPY scripts/dev_installation.py \
     scripts/gcp_finalize_run.py \
     scripts/gcp_nile_protocol_probe.py \
     scripts/gcp_source_snapshot.py \
+    scripts/geography_reference.py \
     scripts/job_identity.py \
     scripts/job_search.py \
     scripts/job_search_apify.py \
@@ -78,6 +79,7 @@ COPY shared/ ./shared/
 COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
 
 RUN python3 -m py_compile \
+    scripts/geography_reference.py \
     scripts/job_search.py \
     scripts/job_search_optimized.py \
     scripts/job_search_apify.py \

@@ -610,34 +610,20 @@ def _posting_scope_decision(posting, scope):
     for region in excluded_regions:
         excluded.update(engine.REGION_COUNTRIES.get(region,set()))
     countries=set(posting.country_codes or [])
-    if countries & excluded:
-        return "EXCLUDED"
     remote=posting.work_mode=="remote"
-    remote_scope=str(posting.remote_scope or "").casefold()
     authorized=set(scope.get("remote_eligible_country_codes") or [])
-    if remote and remote_scope=="worldwide":
-        pass
-    elif remote and remote_scope in {"eu","emea"}:
-        region=remote_scope.upper()
-        if region in excluded_regions:
+    if remote:
+        from geography_reference import remote_geography_decision
+        decision=remote_geography_decision(posting.remote_scope, countries, allowed_countries,
+            excluded, authorized, bool(allowed_countries or target_regions), excluded_regions)
+        if decision["state"]=="INELIGIBLE":
             return "EXCLUDED"
-        members=set(engine.REGION_COUNTRIES.get(region,set()))
-        if region=="EMEA":
-            members.update(engine.REGION_COUNTRIES.get("EU",set()))
-        if allowed_countries and not (allowed_countries & members) and region not in target_regions:
-            if region=="EU":
-                return "EXCLUDED"
-            unknown=True
-        if authorized and not (authorized & members):
-            if region=="EU":
-                return "EXCLUDED"
+        if decision["state"]=="UNKNOWN" and (allowed_countries or target_regions or excluded or excluded_regions or authorized):
             unknown=True
     elif countries:
-        if allowed_countries and not (countries & allowed_countries):
+        if countries & excluded or (allowed_countries and not (countries & allowed_countries)):
             return "EXCLUDED"
-        if remote and authorized and not (countries & authorized):
-            return "EXCLUDED"
-    elif allowed_countries or target_regions or excluded or excluded_regions or (remote and authorized):
+    elif allowed_countries or target_regions or excluded or excluded_regions:
         unknown=True
     return "UNRESOLVED" if unknown else "MATCHED"
 

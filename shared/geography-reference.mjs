@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
-const data = JSON.parse(readFileSync(new URL('./geography-reference.json', import.meta.url), 'utf8'));
+const referenceText = readFileSync(new URL('./geography-reference.json', import.meta.url), 'utf8');
+const data = JSON.parse(referenceText);
+export const GEOGRAPHY_REFERENCE_DIGEST = createHash('sha256').update(referenceText, 'utf8').digest('hex');
+export const GEOGRAPHY_DECISION_VERSION = 'remote-geography-v1';
 const key = value => typeof value === 'string' ? value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ') : '';
 const countries = new Map(Object.entries(data.countries));
 if (data.version !== 'geo-evidence-v1' || countries.size !== 249) throw new Error('Invalid geography reference');
@@ -28,3 +32,27 @@ export function recognizeCountry(value) {
 }
 export function recognizeScope(value) { return scopes.get(key(value)) ?? 'unknown'; }
 export function regionMembers(scope) { return new Set(regions.get(scope) ?? []); }
+
+export function remoteGeographyDecision(scope, countryCodes, targets = [], excluded = [], authorized = [],
+    targetRestricted = false, excludedRegions = []) {
+  scope = recognizeScope(scope);
+  const codes = new Set([...countryCodes].filter(code => countries.has(code)));
+  targets = new Set(targets);
+  excluded = new Set(excluded);
+  authorized = new Set(authorized);
+  if (scope !== 'unknown' && [...excludedRegions].some(region => String(region).toUpperCase() === scope.toUpperCase()))
+    return {state:'INELIGIBLE', code:'REMOTE_SCOPE_EXCLUDED'};
+  const candidates = scope === 'Worldwide' ? new Set(countries.keys())
+    : ['EU','Europe','EMEA','LATAM'].includes(scope) ? regionMembers(scope) : codes;
+  if (!candidates.size || (targetRestricted && !targets.size))
+    return {state:'UNKNOWN', code:'GEOGRAPHY_UNKNOWN'};
+  let allowed = [...candidates].filter(code => !excluded.has(code));
+  if (!allowed.length) return {state:'INELIGIBLE', code:'GEOGRAPHY_EXCLUDED'};
+  if (targets.size) {
+    allowed = allowed.filter(code => targets.has(code));
+    if (!allowed.length) return {state:'INELIGIBLE', code:'OUTSIDE_TARGET_GEOGRAPHY'};
+  }
+  if (authorized.size && !allowed.some(code => authorized.has(code)))
+    return {state:'INELIGIBLE', code:'REMOTE_AUTHORIZATION_INCOMPATIBLE'};
+  return {state:'ELIGIBLE', code:null};
+}
