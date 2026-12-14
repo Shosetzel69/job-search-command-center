@@ -29,6 +29,7 @@ const {
   readDisplayPreferences,
   saveDisplayPreferences,
   setAccountStatus,
+  setJobState,
   updateApplication,
 } = await import('../src/multiuser-repository.js');
 const { aggregateAdminRefreshScopes } = await import('../src/db/cross-tenant-refresh-scope-aggregator.js');
@@ -630,13 +631,17 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
       matrixIds.push(jobId);
       const title='R6SORT Technical Project Manager '+String(i%7);
       const mode=['remote','hybrid','onsite','unknown'][i%4],contract=['contract','freelance','permanent','unknown'][i%4],country=['RO','BE','DE'][i%3];
+      // Preserve the original 65 admitted rows/four-page ordering oracle.
+      // Remote RO authorization is shared by both test tenants; additional
+      // countries remain in the fixture, but must not exclude the RO option.
+      const codes=mode==='remote'?[...new Set([country,'RO'])]:[country];
       const published=i%5===0?null:new Date(Date.UTC(2026,9,1+i%4)),seen=new Date(Date.UTC(2026,9,5,8+i%3));
       await adminDb.query(`INSERT INTO canonical_jobs(job_id,title,company,location,country_codes,work_mode,role_family,
         lifecycle_status,first_seen_at,last_seen_at,payload,job_version,role_subfamily,seniority,contract_type,remote_scope,
         classification_status,classification_confidence,classification_version,evaluation_basis_hash)
-        VALUES($1,$2,'R6 Fixture','City',ARRAY[$3]::text[],$4,'PROJECT_DELIVERY_MANAGEMENT','ACTIVE',$5,$5,
+        VALUES($1,$2,'R6 Fixture','City',$3::text[],$4,'PROJECT_DELIVERY_MANAGEMENT','ACTIVE',$5,$5,
         '{}'::jsonb,1,ARRAY['project_management']::text[],'mid',$6,'Country','matched',1,'2026.10.08-1',repeat('c',64))`,
-        [jobId,title,country,mode,seen,contract]);
+        [jobId,title,codes,mode,seen,contract]);
       await adminDb.query(`INSERT INTO source_postings(posting_id,job_id,source_id,source_name,external_job_id,
         canonical_url,identity_kind,identity_value,posted_at,lifecycle_status,first_seen_at,last_seen_at,seen_run_id,payload)
         VALUES($1,$2::uuid,'r6-sort','Integration',($2::uuid)::text,'https://example.test/r6','EXTERNAL_ID',($2::uuid)::text,$3,
@@ -856,6 +861,66 @@ test('W025 Nile native multiuser integration with preserved functional oracles',
     await assert.rejects(listGlobalProfileJobs(user,jobNomenclatures,{sort:'fit',dir:'desc',limit:20,q:'R6SORT',cursor:cursorPage.next_cursor},env,{db:runtimeDb,now:matrixNow}),/STALE_CURSOR/);
     await adminDb.query('DELETE FROM source_postings WHERE job_id=ANY($1::uuid[])',[matrixIds]);
     await adminDb.query('DELETE FROM canonical_jobs WHERE job_id=ANY($1::uuid[])',[matrixIds]);
+    // DQ01: a separate explicit geographic admission oracle. Do not derive
+    // expected membership from evaluator output, or weaken the 65-row sort oracle.
+    const dqCases=[
+      {codes:['RO'],scope:'Country',role:'PROJECT_DELIVERY_MANAGEMENT',feed:true},
+      {codes:['BR'],scope:'Country',role:'PROJECT_DELIVERY_MANAGEMENT'},
+      {codes:[],scope:'LATAM',role:'PROJECT_DELIVERY_MANAGEMENT'},
+      {codes:[],scope:'unknown',role:'UNKNOWN',quality:true},
+      {codes:[],scope:'Worldwide',role:'PROJECT_DELIVERY_MANAGEMENT',feed:true},
+      {codes:['RO'],scope:'Country',role:'UNKNOWN',feed:true},
+      {codes:[],scope:'unknown',role:'PROJECT_DELIVERY_MANAGEMENT',archived:true},
+      {codes:['MX'],scope:'Country',role:'UNKNOWN'},
+    ];
+    const dqIds=dqCases.map((_,i)=>'eeeeeeee-1111-4111-8111-'+String(i+1).padStart(12,'0'));
+    const dqPosts=dqCases.map((_,i)=>'ffffffff-1111-4111-8111-'+String(i+1).padStart(12,'0'));
+    const expectedDQ=view=>dqIds.filter((_,i)=>dqCases[i][view]).sort();
+    try{
+      for(let i=0;i<dqCases.length;i++){
+        const c=dqCases[i];
+        await adminDb.query(`INSERT INTO canonical_jobs(job_id,title,company,location,country_codes,work_mode,role_family,
+          lifecycle_status,first_seen_at,last_seen_at,payload,job_version,role_subfamily,seniority,contract_type,remote_scope,
+          classification_status,classification_confidence,classification_version,evaluation_basis_hash)
+          VALUES($1,$2,'DQ Fixture','City',$3::text[],'remote',$4,'ACTIVE',$5,$5,$6::jsonb,
+          1,$7::text[],'mid','contract',$8,$9,$10,'2026.10.08-1',repeat('c',64))`,
+          [dqIds[i],'R6DQ Technical Project Manager '+i,c.codes,c.role,matrixNow,
+            JSON.stringify(c.scope==='Worldwide'?{office_country_codes:['BR']}:{}),
+            c.role==='UNKNOWN'?[]:['project_management'],c.scope,c.role==='UNKNOWN'?'unknown':'matched',c.role==='UNKNOWN'?0:1]);
+        await adminDb.query(`INSERT INTO source_postings(posting_id,job_id,source_id,source_name,external_job_id,
+          canonical_url,identity_kind,identity_value,posted_at,lifecycle_status,first_seen_at,last_seen_at,seen_run_id,payload)
+          VALUES($1,$2,'dq01-native','DQ Native',$3,$4,'EXTERNAL_ID',$3,$5,'ACTIVE',$5,$5,'dq01-native','{}'::jsonb)`,
+          [dqPosts[i],dqIds[i],dqPosts[i],'https://example.test/dq01/'+i,matrixNow]);
+      }
+      await setJobState(user,dqIds[6],{archived:true},env,{db:runtimeDb});
+      const advanced=await advanceProfileEvaluation(user,jobNomenclatures,env,{db:runtimeDb,now:matrixNow});
+      assert.equal(advanced.status,'COMPLETE',JSON.stringify(advanced));
+      const config=await effectiveConfig(user,env,{db:runtimeDb});
+      for(const [result_view,key] of [['jobs','feed'],['data_quality','quality'],['archived','archived']]){
+        const query={result_view,sort:'publication',dir:'desc',limit:20,prefetch:0,q:'R6DQ'};
+        const expected=expectedDQ(key);
+        const global=await listGlobalProfileJobs(user,jobNomenclatures,query,env,{db:runtimeDb,now:matrixNow});
+        assert.equal(global.count_status,'EXACT');
+        assert.equal(global.totals.all,expected.length);
+        assert.equal(global.totals.remote,expected.length);
+        assert.deepEqual(global.jobs.map(j=>j.id).sort(),expected);
+        const counted=await listGlobalProfileJobs(user,jobNomenclatures,{...query,count_only:'true'},env,{db:runtimeDb,now:matrixNow});
+        assert.equal(counted.results,expected.length);
+        const legacy=await listProfileJobs(user,config,jobNomenclatures,query,env,{db:runtimeDb,now:matrixNow});
+        assert.deepEqual(legacy.jobs.map(j=>j.id).sort(),expected);
+      }
+      const cached=await adminDb.query('SELECT job_id,eligibility_state,eligibility_reason_code FROM profile_job_evaluation WHERE tenant_id=$1 AND job_id=ANY($2::uuid[])',[user.profile_id,dqIds]);
+      assert.equal(cached.rows.length,dqIds.length);
+      const byId=new Map(cached.rows.map(row=>[row.job_id,row]));
+      for(const i of [1,2,7])assert.equal(byId.get(dqIds[i]).eligibility_state,'INELIGIBLE');
+      for(const i of [3,6])assert.equal(byId.get(dqIds[i]).eligibility_reason_code,'GEOGRAPHY_UNKNOWN');
+      assert.equal(byId.get(dqIds[5]).eligibility_reason_code,'ROLE_FAMILY_UNKNOWN');
+      console.log('DQ01_NATIVE_GEOGRAPHY_FEED_QUALITY_ARCHIVE_PARITY=PASS');
+    }finally{
+      await withTenantTransaction(user,tx=>tx.query('DELETE FROM profile_job_state WHERE tenant_id=$1 AND job_id=ANY($2::uuid[])',[tx.tenantId,dqIds]),{env,db:runtimeDb});
+      await adminDb.query('DELETE FROM source_postings WHERE job_id=ANY($1::uuid[])',[dqIds]);
+      await adminDb.query('DELETE FROM canonical_jobs WHERE job_id=ANY($1::uuid[])',[dqIds]);
+    }
     // T-COUNT/T-ADV: a native shared fixture above the former 400-row window.
     // Use fixed synthetic records on the attested disposable Nile instance.
     const volume=405;
