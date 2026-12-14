@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 const referenceText = readFileSync(new URL('./geography-reference.json', import.meta.url), 'utf8');
 const data = JSON.parse(referenceText);
 export const GEOGRAPHY_REFERENCE_DIGEST = createHash('sha256').update(referenceText, 'utf8').digest('hex');
-export const GEOGRAPHY_DECISION_VERSION = 'remote-geography-v1';
+export const GEOGRAPHY_DECISION_VERSION = 'remote-geography-v2-admission';
 const key = value => typeof value === 'string' ? value.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ') : '';
 const countries = new Map(Object.entries(data.countries));
 if (data.version !== 'geo-evidence-v1' || countries.size !== 249) throw new Error('Invalid geography reference');

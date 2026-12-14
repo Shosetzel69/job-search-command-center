@@ -1090,7 +1090,7 @@ export function normalizeJobSearchQuery(input = {}) {
   const minFit = source.min_fit == null || source.min_fit === ''
     ? null
     : boundedInteger(source.min_fit, null, 0, 100, 'min_fit');
-  const includeArchived = source.result_view !== 'triage' && (source.result_view === 'archived' || source.include_archived === true || String(source.include_archived || '').toLowerCase() === 'true');
+  const includeArchived = !['triage','data_quality'].includes(source.result_view) && (source.result_view === 'archived' || source.include_archived === true || String(source.include_archived || '').toLowerCase() === 'true');
   const prefetch = boundedInteger(
     source.prefetch,
     Math.min(limit, 25),
@@ -1100,7 +1100,7 @@ export function normalizeJobSearchQuery(input = {}) {
   );
   const resultView=String(source.result_view||'');
   const quick=String(source.quick||'all'),kpi=String(source.kpi||'all');
-  if(resultView&&!['jobs','review','unclassified','analysis','archived','triage','seen'].includes(resultView))throw httpError('Invalid result view',400);
+  if(resultView&&!['jobs','review','unclassified','analysis','archived','triage','seen','data_quality'].includes(resultView))throw httpError('Invalid result view',400);
   if(!['all','high','b2b'].includes(quick)||!['all','new','high','repost','remote'].includes(kpi))throw httpError('Invalid result filter',400);
   const countOnly=String(source.count_only||'')==='true';
   if(countOnly&&!resultView)throw httpError('Result view required for counting',400);
@@ -1146,12 +1146,25 @@ function cachedEvaluation(row) {
   });
 }
 
+// Geography-only admission. Role-only UNKNOWN and unrelated hard exclusions
+// retain their established behavior. Manual review and archive are independent.
+const GEO_EXCLUSION_CODES=Object.freeze(['GEOGRAPHY_EXCLUDED','OUTSIDE_TARGET_GEOGRAPHY','REMOTE_SCOPE_EXCLUDED','REMOTE_AUTHORIZATION_INCOMPATIBLE']);
+const GEO_UNKNOWN_CODES=Object.freeze(['GEOGRAPHY_UNKNOWN','GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN','REMOTE_AUTHORIZATION_UNKNOWN','REMOTE_AUTHORIZATION_SCOPE_UNKNOWN']);
+const geoUnknown=(job,evaluation)=>job.remote===true&&GEO_UNKNOWN_CODES.includes(evaluation.eligibilityReasonCode);
+const geoBlocked=(job,evaluation)=>geoUnknown(job,evaluation)||(evaluation.eligibilityState==='INELIGIBLE'&&GEO_EXCLUSION_CODES.includes(evaluation.eligibilityReasonCode));
+const ordinaryOpportunityView=view=>!['analysis','archived','unclassified','data_quality'].includes(view);
+const sqlCodes=codes=>codes.map(code=>"'"+code+"'").join(',');
+const GEO_UNKNOWN_SQL="(is_remote IS TRUE AND COALESCE(eligibility_reason_code,'') IN ("+sqlCodes(GEO_UNKNOWN_CODES)+"))";
+const GEO_BLOCKED_SQL="("+GEO_UNKNOWN_SQL+" OR (eligibility_state='INELIGIBLE' AND COALESCE(eligibility_reason_code,'') IN ("+sqlCodes(GEO_EXCLUSION_CODES)+")))";
+
 // One predicate for page retrieval and the read-only count scan.
 export function matchesResultView(job,evaluation,spec,threshold) {
   if(!job)return false;
   if(spec.result_view==='unclassified')return evaluation.eligibilityState==='UNKNOWN'&&evaluation.eligibilityReasonCode==='ROLE_FAMILY_UNKNOWN';
   if(spec.result_view==='analysis')return Boolean(job.review_required_at);
   if(spec.result_view==='archived')return Boolean(job.archived_at);
+  if(spec.result_view==='data_quality'&&(job.archived_at||!geoUnknown(job,evaluation)))return false;
+  if(ordinaryOpportunityView(spec.result_view)&&geoBlocked(job,evaluation))return false;
   if(spec.result_view==='triage'&&(job.archived_at||job.review_required_at||job.seen_at))return false;
   if(spec.result_view==='seen'&&!job.seen_at)return false;
   if(spec.result_view==='review'&&job.fit!=null&&job.fit>=threshold)return false;
@@ -1388,7 +1401,7 @@ export async function listProfileJobs(
       inspected += 1;
       pageEndIndex = index;
       const viewJob=resolved.job;
-      if (!viewJob || (spec.result_view && !matchesResultView(viewJob,resolved.evaluation,spec,Number(preferences.fit_threshold??80)))) {
+      if (!viewJob || !matchesResultView(viewJob,resolved.evaluation,spec,Number(preferences.fit_threshold??80))) {
         excluded += 1;
         continue;
       }
@@ -2210,6 +2223,8 @@ export function buildGlobalListingQuery(tenant,basis,spec,anchor,{modelBuild=nul
   if(spec.freshness_hours!=null)structural.push('publication_at >= $2 - ('+add(spec.freshness_hours)+"::integer * interval '1 hour')");
   if(spec.min_fit!=null)structural.push('score >= '+add(spec.min_fit)+'::numeric');
   if(spec.result_view==='unclassified')structural.push("eligibility_state='UNKNOWN' AND eligibility_reason_code='ROLE_FAMILY_UNKNOWN'");
+  if(spec.result_view==='data_quality')structural.push(GEO_UNKNOWN_SQL);
+  if(ordinaryOpportunityView(spec.result_view))structural.push('NOT '+GEO_BLOCKED_SQL);
   if(spec.result_view==='review')structural.push('(score IS NULL OR score < '+threshold+'::numeric)');
   const matches=[...structural];
   if(spec.quick==='high'||spec.kpi==='high')matches.push('score >= '+threshold+'::numeric');

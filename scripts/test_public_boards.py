@@ -1292,6 +1292,43 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertEqual(detail["date_updated"],"2026-11-16")
         self.assertEqual(detail["_jscc_field_provenance"]["work_mode"],"JOB_DETAIL_HTML")
 
+
+    def test_wellfound_verified_applicant_latam_is_not_office_brazil(self):
+        import json
+        import shared_corpus_repository as corpus
+        job = {"@type": "JobPosting", "title": "Project Manager", "description": "Coordinate delivery.",
+               "hiringOrganization": {"name": "Fuse"},
+               "jobLocationType": "TELECOMMUTE",
+               "jobLocation": {"address": {"addressLocality": "Rio de Janeiro", "addressCountry": "BR"}}}
+        prefix = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        url = "https://wellfound.com/jobs/5153949-finance-accounting-associate-clone"
+        listing = "https://wellfound.com/role/project-manager"
+        for label in ("<div>Hires remotely in Latin America</div>",
+                      "<div>Hires remotely in</div><div>Latin America</div>"):
+            with self.subTest(label=label):
+                html = prefix + "<h1>Project Manager at Fuse</h1><div>Remote only</div>" + label
+                row = boards._record("Wellfound", "5153949", "Project Manager", "Nespecificata", "", url)
+                with patch.object(boards.PublicClient, "get", return_value=(url, html)):
+                    records, unresolved = boards.protect_context_records([row], "Wellfound", "linked_jobs", listing)
+                self.assertEqual(unresolved, 0)
+                detail = records[0]
+                self.assertEqual(detail["remote_scope"], "LATAM")
+                self.assertEqual(detail["office_country_codes"], ["BR"])
+                self.assertEqual(detail["country_codes"], [])
+                detail["_jscc_source_id"] = "src-wellfound"
+                posting = corpus.prepare_posting(detail)
+                self.assertEqual(posting.remote_scope, "LATAM")
+                self.assertEqual(posting.country_codes, ())
+        for html in (prefix + "<h1>Other role</h1><div>Hires remotely in Latin America</div>",
+                     prefix + "<h1>Project Manager at Fuse</h1><h2>About us</h2><p>Hires remotely in Latin America</p>"):
+            detail = boards._single_detail_jobposting(html, "Project Manager", "Wellfound")
+            boards._wellfound_applicant_geography(html, "Project Manager", detail)
+            self.assertNotIn("remote_scope", detail)
+        detail = boards._single_detail_jobposting(prefix, "Project Manager", "Wellfound")
+        boards._wellfound_applicant_geography(prefix + "<h1>Project Manager</h1><div>Hires remotely in Latin America</div><div>Hires remotely in Europe</div>", "Project Manager", detail)
+        self.assertEqual(detail["remote_scope"], "unknown")
+        self.assertEqual(detail["country_codes"], [])
+
     def test_socgen_labelled_detail_distinguishes_publication_and_start(self):
         html='''<h1>Junior Project Manager</h1><p>Internship</p>
         <p>Luxembourg, Luxembourg Hybrid</p><p>Reference 26000M0G</p>

@@ -62,7 +62,6 @@ export function geographicDecision(row, preferences, nomenclatures) {
     const authorized = values(preferences.remote_eligible_country_codes).map(x => x.toUpperCase());
     const decision = remoteGeographyDecision(row.remote_scope, countries, targets, excluded, authorized,
       Boolean(targets.size || targetRegions.length), excludedRegions);
-    if (decision.state === 'UNKNOWN' && !targets.size && !targetRegions.length && !excluded.size && !excludedRegions.length && !authorized.length) return null;
     return decision.state === 'ELIGIBLE' ? null : decision;
   }
   if (!targets.size && !targetRegions.length && !excluded.size && !excludedRegions.length) return null;
@@ -79,13 +78,22 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
   const title = String(row.title || payload.job_title || payload.title || '').trim();
   const description = String(payload.description || '');
   const unknown = [];
+  const geography = geographicDecision(row, preferences, nomenclatures);
+  const remoteGeoUnknown = geography?.state === 'UNKNOWN' && String(row.work_mode || '').toLowerCase() === 'remote';
+  if (geography?.state === 'INELIGIBLE') {
+    return Object.freeze({state:'INELIGIBLE', reason_code:geography.code, reasons:[geography.code]});
+  }
+  const ineligible = code => Object.freeze({
+    state:'INELIGIBLE', reason_code:code,
+    reasons:remoteGeoUnknown ? [code, geography.code] : [code],
+  });
 
   const allowedFamilies = normalizeFamilySet(preferences);
   const family = String(row.role_family || 'UNKNOWN').toUpperCase();
   if (roleRestricted(preferences)) {
     if (family === 'UNKNOWN') unknown.push('ROLE_FAMILY_UNKNOWN');
     else if (!allowedFamilies.has(family)) {
-      return Object.freeze({ state:'INELIGIBLE', reason_code:'ROLE_FAMILY_EXCLUDED', reasons:['ROLE_FAMILY_EXCLUDED'] });
+      return ineligible('ROLE_FAMILY_EXCLUDED');
     }
   }
 
@@ -94,7 +102,7 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
     const subfamilies = values(row.role_subfamily);
     if (!subfamilies.length) unknown.push('ROLE_SUBFAMILY_UNKNOWN');
     else if (!subfamilies.some(code => targetSubfamilies.has(code))) {
-      return Object.freeze({ state:'INELIGIBLE', reason_code:'ROLE_SUBFAMILY_EXCLUDED', reasons:['ROLE_SUBFAMILY_EXCLUDED'] });
+      return ineligible('ROLE_SUBFAMILY_EXCLUDED');
     }
   }
 
@@ -102,20 +110,16 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
   const erpRule = compileRegex(preferences.deep_erp_terms);
   if (roleRule.invalid || erpRule.invalid) unknown.push('HARD_EXCLUSION_RULE_INVALID');
   if (roleRule.regex?.test(title)) {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:'ROLE_EXCLUDED', reasons:['ROLE_EXCLUDED'] });
+    return ineligible('ROLE_EXCLUDED');
   }
   if (erpRule.regex) {
     const text = title + ' ' + description;
     if (erpRule.regex.test(text) && /implement|consultant|specialist|functional/i.test(text)) {
-      return Object.freeze({ state:'INELIGIBLE', reason_code:'HARD_EXCLUSION_MATCH', reasons:['HARD_EXCLUSION_MATCH'] });
+      return ineligible('HARD_EXCLUSION_MATCH');
     }
     if (!description) unknown.push('HARD_EXCLUSION_EVIDENCE_UNKNOWN');
   }
 
-  const geography = geographicDecision(row, preferences, nomenclatures);
-  if (geography?.state === 'INELIGIBLE') {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:geography.code, reasons:[geography.code] });
-  }
   if (geography?.state === 'UNKNOWN') unknown.push(geography.code);
 
   if (geography?.state === 'UNKNOWN' && String(row.work_mode || '').toLowerCase() === 'remote'
@@ -123,7 +127,7 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
 
   const repost = Boolean(row.repost_of_posting_id || payload.reposted || payload.repost);
   if (preferences.keep_reposts === false && repost) {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:'REPOST_EXCLUDED', reasons:['REPOST_EXCLUDED'] });
+    return ineligible('REPOST_EXCLUDED');
   }
 
   const reasons = [...new Set(unknown)];

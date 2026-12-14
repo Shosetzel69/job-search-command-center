@@ -194,13 +194,18 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
 
   const roleCorroborated=titleRoleEvidence(title,row,preferences);
   const eligibilityState=eligibility.state==='INELIGIBLE'||roleCorroborated||eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN')?eligibility.state:'UNKNOWN';
-  const eligibilityReasonCode=eligibility.state==='INELIGIBLE'||roleCorroborated||eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN')?eligibility.reason_code:'ROLE_TITLE_UNCONFIRMED';
+  // Persist the geographic admission reason through the existing evaluation
+  // schema. Preserve an independent hard exclusion in exclusionReason/risks.
+  const remoteGeoUnknown = remote && eligibility.reasons.includes('GEOGRAPHY_UNKNOWN');
+  const eligibilityReasonCode=remoteGeoUnknown?'GEOGRAPHY_UNKNOWN':
+    eligibility.state==='INELIGIBLE'||roleCorroborated||eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN')?eligibility.reason_code:'ROLE_TITLE_UNCONFIRMED';
   const fit=evaluateFitV2(preferences.fit_config,fitEvidence(row,payload,company,workMode,type));
   const score=fit.score;
   const pros=fit.matrix.filter(v=>v.weight&&v.grade===5).map(v=>v.criterion+': preferinta confirmata');
   const risks=fit.matrix.filter(v=>v.weight&&v.reason==='MISSING_DATA').map(v=>v.criterion+': date lipsa');
   if(!roleCorroborated)risks.unshift('Clasificarea rolului nu este confirmata de titlu');
   if(eligibility.state!=='ELIGIBLE')risks.unshift('Eligibilitate neconfirmata: '+eligibility.reason_code);
+  if(remoteGeoUnknown&&eligibility.reason_code!=='GEOGRAPHY_UNKNOWN')risks.unshift('Eligibilitate neconfirmata: GEOGRAPHY_UNKNOWN');
 
   const posted = canonicalPostedDate(row, now);
   const age = postedAgeHours(posted, now);
@@ -209,7 +214,7 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
   const modeLabel = workMode === 'remote' ? 'Remote' : workMode === 'hybrid' ? 'Hybrid' : workMode === 'onsite' ? 'Onsite' : 'N/A';
 
   return {
-    eligible:eligibility.state!=='INELIGIBLE'&&!eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN'),
+    eligible:eligibility.state!=='INELIGIBLE'&&!remoteGeoUnknown&&!eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN'),
     eligibilityState,
     eligibilityReasonCode,
     score,

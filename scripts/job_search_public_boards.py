@@ -3540,6 +3540,10 @@ def _single_detail_jobposting(html, expected_title, source=None):
               "_jscc_field_provenance": provenance}
     if restrictions and mode == "remote":
         result["remote_locations"] = restrictions
+    if source == "Wellfound":
+        from geography_reference import recognize_country
+        result["office_country_codes"] = sorted({code for value in office_countries
+                                                  if (code := recognize_country(value))})
     if company:
         result["company"] = company
         provenance["company"] = "JOB_DETAIL_JSONLD"
@@ -3718,6 +3722,73 @@ def _labelled_detail(html, expected_title, name):
     return result
 
 
+
+def _wellfound_applicant_geography(html, expected_title, detail):
+    """Recognize the explicit applicant label on an identity-verified detail.
+    No extra requests, city guesses, listing adjacency or incidental prose.
+    """
+    from geography_reference import recognize_country, recognize_scope
+    if not detail:
+        return
+    blocks = _DetailBlocks(html).blocks
+    headings = [i for i, (tag, _) in enumerate(blocks) if tag == "h1"]
+    title = plain_text(expected_title).casefold()
+    company = plain_text(detail.get("company")).casefold()
+    accepted = {title}
+    if company:
+        accepted.add(title + " at " + company)
+    if len(headings) != 1 or plain_text(blocks[headings[0]][1]).casefold() not in accepted:
+        return
+    header = []
+    for tag, value in blocks[headings[0] + 1:]:
+        text = plain_text(value)
+        if tag in {"h1", "h2", "h3", "h4"} and not re.fullmatch(r"Hires remotely in\s*:?", text, re.I):
+            break
+        header.append(text)
+    labels = []
+    for index, value in enumerate(header):
+        match = re.fullmatch(r"Hires remotely in\s*:?\s*(.*)", value, re.I)
+        if not match:
+            continue
+        place = match[1].strip()
+        if not place and index + 1 < len(header):
+            place = header[index + 1].strip()
+        if place:
+            labels.append(place)
+    if not labels:
+        return
+    if detail.get("work_mode") not in {"remote", ""}:
+        return
+    if detail.get("work_mode") != "remote" and not any(re.fullmatch(r"Remote only", value, re.I) for value in header):
+        return
+    recognized = set()
+    for label in labels:
+        country = recognize_country(label)
+        scope = recognize_scope(label)
+        recognized.add(("Country", country) if country else (scope, None))
+    candidate = next(iter(recognized)) if len(recognized) == 1 else ("unknown", None)
+    scope, country = candidate
+    if scope == "Country" and not country:
+        scope = "unknown"
+    existing = detail.get("remote_locations") or []
+    if existing:
+        previous = set()
+        for value in existing:
+            code = recognize_country(value)
+            previous.add(("Country", code) if code else (recognize_scope(value), None))
+        if previous != {candidate}:
+            scope, country = "unknown", None
+    if scope not in {"Country", "Worldwide", "EU", "Europe", "EMEA", "LATAM"}:
+        scope, country = "unknown", None
+    detail.update(work_mode="remote", work_arrangement="remote", remote=True, hybrid=False,
+                  countries=[country] if country else [], country_codes=[country] if country else [],
+                  remote_scope=scope, remote_locations=[country or scope] if scope != "unknown" else [],
+                  remote_eligibility_evidence={"field": "Hires remotely in", "labels": labels,
+                                               "structured_restrictions": existing})
+    detail["_jscc_field_provenance"]["remote_scope"] = "JOB_DETAIL_HTML"
+    detail["_jscc_field_provenance"]["work_mode"] = "JOB_DETAIL_HTML" if "Remote only" in header else detail["_jscc_field_provenance"].get("work_mode", "JOB_DETAIL_JSONLD")
+
+
 def protect_context_records(records, name, kind, listing_url, *, max_details=4, max_seconds=10, config=None):
     """Try only bounded same-origin individual detail URLs; otherwise keep
     the title/identity and make unverified fields unknown, never reuse card prose.
@@ -3762,6 +3833,8 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
                 target = urlsplit(final)
                 if (target.scheme, target.netloc, target.path, target.query) == (parts.scheme, parts.netloc, parts.path, parts.query):
                     detail = _single_detail_jobposting(html, record.get("job_title"), name)
+                    if name == "Wellfound":
+                        _wellfound_applicant_geography(html, record.get("job_title"), detail)
                     labelled = _labelled_detail(html, record.get("job_title"), name) if name == "Hipo" or not detail else None
                     if detail and labelled and name == "Hipo":
                         # Exact-title source HTML complements incomplete structured fields.
