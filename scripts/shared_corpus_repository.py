@@ -549,6 +549,8 @@ def prepare_posting(record: Mapping[str, Any], source_hint: str | None = None) -
         geo_scope, geo_codes, geo_evidence = _explicit_remote_geography(record)
         if geo_evidence:
             record["remote_description_evidence"] = geo_evidence
+            if "remote_eligibility_evidence" not in record:
+                record["remote_eligibility_evidence"] = geo_evidence
             if not country_codes and geo_scope == "Country":
                 country_codes = geo_codes
     contract_type = _contract_type(record)

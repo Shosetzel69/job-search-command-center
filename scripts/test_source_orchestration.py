@@ -1339,7 +1339,10 @@ class D2ScopeTriageTests(unittest.TestCase):
             ({"country_codes":[],"remote_scope":"Unknown"},"UNRESOLVED"),
             ({"country_codes":["RO"],"role_family":"UNKNOWN"},"UNRESOLVED"),
             ({"country_codes":["RO"],"contract_type":"unknown"},"UNRESOLVED"),
-            ({"country_codes":["CA"],"remote_scope":"EU"},"MATCHED"),
+            # Canonical country codes are applicant restrictions, not office locations.
+            ({"country_codes":["CA"],"remote_scope":"EU"},"UNRESOLVED"),
+            ({"country_codes":[],"remote_scope":"EU"},"MATCHED"),
+            ({"country_codes":["RO"],"remote_scope":"Unknown"},"UNRESOLVED"),
             ({"country_codes":[],"remote_scope":"LATAM"},"EXCLUDED"),
             ({"country_codes":["BR"],"remote_scope":"Country","role_family":"UNKNOWN"},"EXCLUDED"),
         ]:
