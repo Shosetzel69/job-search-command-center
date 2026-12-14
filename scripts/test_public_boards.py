@@ -1861,6 +1861,24 @@ class WP6OfflineAdapterTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 adapter.jobserve_rss(payload)
 
+
+
+class WP6StaffITOfflineTests(unittest.TestCase):
+    def test_staffit_public_detail_does_not_infer_work_mode_or_rate(self):
+        import dq01_wp6_adapters as adapter
+        url = "https://staffit.be/jobs/17325-project-manager-it-expert"
+        row = adapter.staffit_detail("<h1>Project Manager (IT) - Expert</h1>", url)
+        self.assertEqual(row["id"], "staff-it:17325")
+        self.assertEqual(row["remote_scope"], "unknown")
+        self.assertEqual(row["country_codes"], [])
+        self.assertIsNone(row["date_posted"])
+        self.assertNotIn("salary_display", row)
+        for payload in ("<h1>Access denied</h1>", "<h1>Other role</h1>", "<h1>Project Manager (IT) - Expert</h1><h1>Other</h1>"):
+            with self.assertRaises(ValueError):
+                adapter.staffit_detail(payload, url)
+        with self.assertRaises(ValueError):
+            adapter.staffit_detail("<h1>Project Manager (IT) - Expert</h1>", "https://evil.example/jobs/17325-project-manager-it-expert")
+
 if __name__ == "__main__":
     unittest.main()
 

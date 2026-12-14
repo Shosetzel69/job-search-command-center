@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -58,8 +58,11 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://workremotely.eu/remote-jobs/freelance",
+        "additional_evidence": "https://workremotely.eu/how-it-works",
+        "restriction": "Original employer link required; terms review incomplete"
       }
     },
     {
@@ -71,8 +74,11 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.euroremotetalent.com/remote-jobs/",
+        "additional_evidence": "https://www.euroremotetalent.com/remote-jobs-in-romania",
+        "restriction": "Original employer provenance and terms pending"
       }
     },
     {
@@ -97,8 +103,11 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://workacross.co/projects?location=REMOTE",
+        "additional_evidence": "https://www.workacross.co/about",
+        "restriction": "Original employer link, terms and robots pending"
       }
     },
     {
@@ -110,8 +119,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.outvise.com/features/signup",
+        "restriction": "Public project inventory not established"
       }
     },
     {
@@ -123,8 +134,11 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://consultport.com/for-consultants/",
+        "additional_evidence": "https://app.consultport.com/en/users/sign_up?role=consultant",
+        "restriction": "Registered profile required to pitch; anonymous listing not established"
       }
     },
     {
@@ -136,8 +150,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PERSONAL_ALERT_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.riverflex.com/network",
+        "restriction": "Official email opportunity alerts; no account creation authorized"
       }
     },
     {
@@ -149,8 +165,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.uptalen.com/freelancers",
+        "restriction": "Network membership; developer focus"
       }
     },
     {
@@ -179,8 +197,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelance.de/",
+        "restriction": "Public project route and terms pending"
       }
     },
     {
@@ -263,8 +283,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.interlance.de/pages/jobs.php",
+        "restriction": "Public project list; terms and robots pending"
       }
     },
     {
@@ -303,8 +325,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "GEOGRAPHY_INCOMPATIBLE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://uplink.tech/knowledge-base/en/freelancers/joining-uplink/",
+        "restriction": "Permanent residence in DE/AT/CH required"
       }
     },
     {
@@ -316,8 +340,11 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://jobs.nemensis.de/en",
+        "additional_evidence": "https://www.nemensis.com/en/jobs/",
+        "restriction": "German engagement hub distinct from Swiss jobs; terms and robots pending"
       }
     },
     {
@@ -342,8 +369,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.megapart.de/kandidaten/freiberuflich-mit-megapart",
+        "restriction": "Identity confirmed; listing route pending"
       }
     },
     {
@@ -366,12 +395,15 @@
       "name": "LeHibou",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.lehibou.com/recherche/annonces",
+        "additional_evidence": "https://www.lehibou.com/conditions-generales-utilisation",
+        "restriction": "Terms reserve access to registered users and restrict reuse; no automatic ingestion"
       }
     },
     {
@@ -383,8 +415,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://mindquest.io/en/finance-it-freelancer-jobs?employmentType=Contract",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -409,8 +443,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.silkhom.com/nos-offres-demploi/",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -422,8 +458,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://insitoo.com/en/mission-freelance/",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -461,8 +499,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelancerepublik.com/freelance",
+        "restriction": "Matching platform; anonymous listing route not established"
       }
     },
     {
@@ -474,8 +514,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.littlebigconnection.com/en/rfp",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -487,8 +529,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://plateforme.freelance.com/freelances",
+        "restriction": "Distinct from Freelancer.com; listing route pending"
       }
     },
     {
@@ -500,8 +544,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freeling.fr/missions",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -513,8 +559,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://wisefreelance.com/",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -526,8 +574,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.pro-unity.com/freelance-missions/",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -539,8 +589,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.connecting-expertise.com/freelancers",
+        "restriction": "Registered marketplace and supplier API; anonymous listings not established"
       }
     },
     {
@@ -566,8 +618,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://beelance.io/faq/freelance",
+        "restriction": "Matching and registration; anonymous listing not established"
       }
     },
     {
@@ -579,9 +633,13 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
-      }
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://staffit.be/jobs",
+        "additional_evidence": "https://staffit.be/jobs/17325-project-manager-it-expert",
+        "restriction": "Public title and detail URL; rates member-only; terms/robots pending; offline fixture candidate"
+      },
+      "adapter": "OFFLINE_DETAIL_CANDIDATE"
     },
     {
       "id": 44,
@@ -592,8 +650,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://striive.com/nl/freelance/opdrachten/",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -605,8 +665,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelance.nl/opdrachten",
+        "restriction": "Terms and robots pending"
       }
     },
     {
@@ -614,12 +676,15 @@
       "name": "Funle",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://funle.nl/opdrachten",
+        "additional_evidence": "https://funle.nl/voorwaarden",
+        "restriction": "Explicit prohibition on automated extraction"
       }
     },
     {
@@ -627,12 +692,15 @@
       "name": "Freelapp",
       "catalog_match": null,
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://freelapp.nl/",
+        "additional_evidence": "https://freelapp.nl/voorwaarden",
+        "restriction": "Terms prohibit automated extraction and own-service reuse"
       }
     },
     {
@@ -657,8 +725,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.eworkgroup.com/contact-us",
+        "restriction": "Verama identified; exact assignment route pending"
       }
     },
     {
@@ -685,8 +755,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://rightpeoplegroup.com/become-a-right-people-group-consultant",
+        "restriction": "Open assignments link advertised; exact route pending"
       }
     },
     {
@@ -711,8 +783,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PERSONAL_ALERT_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.keyman.se/en/subscribe-to-assignments/",
+        "restriction": "Account-based alert, fallback"
       }
     },
     {
@@ -763,8 +837,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://join.titans.eu/en",
+        "restriction": "Public projects; occupied positions excluded; applicant geography not inferred from remote percent; terms/robots pending"
       }
     },
     {
@@ -789,8 +865,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "IDENTITY_CONFIRMED_ROUTE_PENDING",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://theprotocol.it/szczegoly/praca/technical-business-analyst-integration-warszawa%2Coferta%2C01000000-9728-3687-d8aa-08df56a963c4",
+        "restriction": "Individual posting confirmed, listing route pending"
       }
     },
     {
@@ -859,8 +937,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://technojobs.co.uk/contract-it-jobs",
+        "restriction": "UK-remote is not EU-remote; terms/robots pending"
       }
     },
     {
@@ -872,8 +952,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.contractoruk.com/contract-jobs/in-remote?page=1",
+        "restriction": "Terms/robots and origin dedup pending"
       }
     },
     {
@@ -898,8 +980,10 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.itjobswatch.co.uk/search?q=Contracts+Manager",
+        "restriction": "Representative search URL only; terms and original provenance pending"
       }
     },
     {
@@ -937,8 +1021,11 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
-        "evidence_status": "PRELIMINARY_ONLY"
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.yunojuno.com/freelancers",
+        "additional_evidence": "https://help.yunojuno.com/en/articles/6193312-getting-started-as-a-contractor",
+        "restriction": "Personal profile; no anonymous listings verified"
       }
     }
   ],
@@ -946,9 +1033,11 @@
     "purpose": "personal noncommercial job search for one owner only",
     "storage": "private owner-scoped; no redistribution or shared multi-user corpus without separate permission",
     "precedence": [
-      "official API",
-      "personal RSS or email alerts",
-      "public HTML/browser only after terms and robots review"
+      "official public API",
+      "public RSS",
+      "public HTML",
+      "permitted browser rendering",
+      "personal alerts as last resort"
     ],
     "limits": "minimal metadata and source links; bounded requests, honor cooldowns, no access-control circumvention",
     "activation_authorized": false,

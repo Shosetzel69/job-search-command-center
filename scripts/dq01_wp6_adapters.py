@@ -92,3 +92,54 @@ def jobserve_rss(payload):
             "_jscc_field_provenance": {"title": "LISTING_CARD"},
             "sources": [{"provider": "JobServe"}]})
     return rows
+
+
+def staffit_detail(payload, url):
+    """Offline candidate: public job path and unique H1 only. No account data."""
+    from html.parser import HTMLParser
+    from urllib.parse import urlsplit
+    url = _link(url, "staffit.be")
+    parsed = urlsplit(url)
+    match = re.fullmatch(r"/jobs/([0-9]+)-[a-z0-9-]+/?", parsed.path)
+    if not match or parsed.query or parsed.fragment:
+        raise ValueError("Invalid Staff-IT job identity")
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid detail size/type")
+
+    class TitleParser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.in_title = False
+            self.titles = []
+        def handle_starttag(self, tag, attrs):
+            if tag == "h1":
+                if self.in_title:
+                    raise ValueError("Nested title")
+                self.titles.append([])
+                self.in_title = True
+        def handle_endtag(self, tag):
+            if tag == "h1":
+                self.in_title = False
+        def handle_data(self, data):
+            if self.in_title:
+                self.titles[-1].append(data)
+
+    parser = TitleParser()
+    parser.feed(payload)
+    parser.close()
+    if parser.in_title or len(parser.titles) != 1:
+        raise ValueError("Unverified detail title")
+    title = " ".join(" ".join(parser.titles[0]).split())
+    if not title or title.casefold() in {"login", "sign in", "access denied", "just a moment", "page not found"}:
+        raise ValueError("Unverified job title")
+    # Require title slug agreement to avoid accepting a generic error page.
+    slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-")
+    if slug != parsed.path.rstrip("/").split("-", 1)[1]:
+        raise ValueError("Title and detail path mismatch")
+    return {"id": "staff-it:" + match.group(1), "job_title": title,
+            "source_url": url, "company": "Nespecificata",
+            "description": "", "date_posted": None, "location": "",
+            "country_codes": [], "remote_scope": "unknown", "work_mode": "unknown",
+            "work_arrangement": "unknown", "remote": False, "hybrid": False,
+            "_jscc_field_provenance": {"title": "JOB_DETAIL_HTML"},
+            "sources": [{"provider": "Staff-IT"}]}
