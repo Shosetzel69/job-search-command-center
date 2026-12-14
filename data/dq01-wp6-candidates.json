@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -363,8 +363,11 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://mund-consulting.de/projekte/",
-        "restriction": "Public assignments; q parameter observed, terms/robots pending"
-      }
+        "restriction": "Public assignments; q parameter observed, terms/robots pending",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED",
+        "additional_evidence": "https://mund-consulting.de/projekt/1304/"
+      },
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
     },
     {
       "id": 25,
@@ -648,10 +651,11 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://staffit.be/jobs",
-        "additional_evidence": "https://staffit.be/jobs/17325-project-manager-it-expert",
-        "restriction": "Public title and detail URL; rates member-only; terms/robots pending; offline fixture candidate"
+        "additional_evidence": "https://staffit.be/faq",
+        "restriction": "Public title and detail URL; rates member-only; terms/robots pending; offline fixture candidate; official FAQ excludes fully remote cross-border assignments; retain for Brussels near-site, never assume EU-remote.",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
       },
-      "adapter": "OFFLINE_DETAIL_CANDIDATE"
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
     },
     {
       "id": 44,
@@ -772,9 +776,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://rightpeoplegroup.com/open-assignments",
-        "restriction": "Public assignments; exact child link shape observed; terms/robots pending"
+        "restriction": "Public assignments; exact child link shape observed; terms/robots pending",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
       },
-      "adapter": "OFFLINE_LISTING_LINK_CANDIDATE"
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
     },
     {
       "id": 52,

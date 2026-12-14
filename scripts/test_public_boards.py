@@ -1897,6 +1897,40 @@ class WP6RightPeopleGroupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.right_people_group_links("<h1>Access denied</h1>")
 
+
+
+class WP6PublicCandidateCollectorTests(unittest.TestCase):
+    def test_mund_links_and_unknown_geography(self):
+        import dq01_wp6_adapters as adapter
+        result = adapter.public_candidate_links("Mund Consulting", '<a href="/projekt/1304/">PM</a><a href="https://evil.example/projekt/9/">bad</a>')
+        self.assertEqual(result["detail_urls"], ["https://mund-consulting.de/projekt/1304"])
+        row = adapter.public_candidate_detail("Mund Consulting", "<h1>Project Manager 90% remote</h1>", result["detail_urls"][0])
+        self.assertEqual(row["remote_scope"], "unknown")
+        self.assertEqual(row["work_mode"], "unknown")
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("Mund Consulting", "<h1>Access denied</h1>", result["detail_urls"][0])
+
+    def test_collection_gates_and_stops_on_denial(self):
+        import dq01_wp6_adapters as adapter
+        from web_transport import FetchError
+        from unittest.mock import Mock
+        client = Mock()
+        factory = Mock(return_value=client)
+        with self.assertRaises(PermissionError):
+            adapter.collect_public_candidate("Mund Consulting", owner_scope="SHARED", permission_review={}, client_factory=factory)
+        with self.assertRaises(PermissionError):
+            adapter.collect_public_candidate("Mund Consulting", owner_scope="PRIVATE_OWNER_ONLY", permission_review={}, client_factory=factory)
+        factory.assert_not_called()
+        client.get.side_effect = [
+            ("https://mund-consulting.de/projekte/", '<a href="/projekt/1/">one</a><a href="/projekt/2/">two</a>'),
+            FetchError("denied", "blocked", 403),
+        ]
+        result = adapter.collect_public_candidate("Mund Consulting", owner_scope="PRIVATE_OWNER_ONLY", permission_review={"provider":"Mund Consulting","status":"APPROVED","evidence":"synthetic unit fixture only"}, client_factory=factory)
+        self.assertEqual(client.get.call_count, 2)
+        self.assertEqual(result["records"], [])
+        self.assertEqual(result["failure_counts"], {"ACCESS_OR_RATE_LIMIT":1})
+        self.assertFalse(result["coverage_verified"])
+
 if __name__ == "__main__":
     unittest.main()
 

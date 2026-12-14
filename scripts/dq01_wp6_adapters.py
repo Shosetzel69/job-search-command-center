@@ -183,3 +183,146 @@ def right_people_group_links(payload):
         raise ValueError("No verified assignment links; absence unproven")
     return {"detail_urls": list(parser.urls)[:30], "discovered": len(parser.urls),
             "detail_cap_reached": len(parser.urls) > 30, "coverage_verified": False}
+
+
+# Bounded public listing adapters, deliberately separate from shared Retrieve.
+# Each route is based on observed public URL structure, not an invented ATS API.
+PUBLIC_CANDIDATES = {
+    "Staff-IT": ("https://staffit.be/jobs", "staffit.be", r"/jobs/[0-9]+-[a-z0-9-]+/?"),
+    "Mund Consulting": ("https://mund-consulting.de/projekte/", "mund-consulting.de", r"/projekt/[0-9]+/?"),
+    "Right People Group": ("https://rightpeoplegroup.com/open-assignments", "rightpeoplegroup.com",
+                          r"/open-assignments/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
+}
+
+def public_candidate_links(provider, payload):
+    """Extract verified-path references only, never infer job data from card text."""
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    if provider not in PUBLIC_CANDIDATES:
+        raise ValueError("Unsupported candidate")
+    listing, host, pattern = PUBLIC_CANDIDATES[provider]
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid listing size/type")
+    links = {}
+    class Parser(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag != "a":
+                return
+            href = dict(attrs).get("href")
+            if not isinstance(href, str) or not href:
+                return
+            try:
+                url = _link(urljoin(listing, href), host)
+                p = urlsplit(url)
+            except ValueError:
+                return
+            if p.query or p.fragment or not re.fullmatch(pattern, p.path):
+                return
+            links["https://" + host + p.path.rstrip("/")] = None
+    parser = Parser()
+    parser.feed(payload)
+    parser.close()
+    if not links:
+        raise ValueError("No verified listing links; vacancy absence unproven")
+    return {"detail_urls": list(links)[:30], "discovered": len(links),
+            "detail_cap_reached": len(links) > 30, "coverage_verified": False}
+
+def public_candidate_detail(provider, payload, url):
+    """Minimal title/link record. No date, employer, work mode or geography inferred."""
+    from html.parser import HTMLParser
+    if provider == "Staff-IT":
+        return staffit_detail(payload, url)
+    if provider not in PUBLIC_CANDIDATES:
+        raise ValueError("Unsupported candidate")
+    _, host, pattern = PUBLIC_CANDIDATES[provider]
+    url = _link(url, host)
+    p = urlsplit(url)
+    if p.query or p.fragment or not re.fullmatch(pattern, p.path):
+        raise ValueError("Unexpected detail path")
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid detail size/type")
+    class Title(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.titles = []
+            self.inside = False
+        def handle_starttag(self, tag, attrs):
+            if tag == "h1":
+                if self.inside:
+                    raise ValueError("Nested title")
+                self.titles.append([])
+                self.inside = True
+        def handle_endtag(self, tag):
+            if tag == "h1":
+                self.inside = False
+        def handle_data(self, data):
+            if self.inside:
+                self.titles[-1].append(data)
+    parser = Title()
+    parser.feed(payload)
+    parser.close()
+    if parser.inside or len(parser.titles) != 1:
+        raise ValueError("Unverified detail title")
+    title = " ".join(" ".join(parser.titles[0]).split())
+    if not title or re.search(r"^(?:login|sign in|access denied|just a moment|page not found|404|captcha|anmelden|zugriff verweigert)\b", title, re.I):
+        raise ValueError("Unverified detail title")
+    if provider == "Right People Group":
+        slug = re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-")
+        if slug != p.path.rstrip("/").rsplit("/", 1)[-1]:
+            raise ValueError("Detail title/path mismatch")
+    identity = re.sub(r"[^a-z0-9]+", "-", provider.casefold()).strip("-")
+    return {"id": identity + ":" + p.path.rstrip("/").rsplit("/", 1)[-1],
+            "job_title": title, "source_url": url, "company": "Nespecificata",
+            "description": "", "date_posted": None, "location": "",
+            "country_codes": [], "remote_scope": "unknown", "work_mode": "unknown",
+            "work_arrangement": "unknown", "remote": False, "hybrid": False,
+            "_jscc_field_provenance": {"title": "JOB_DETAIL_HTML"},
+            "sources": [{"provider": provider}]}
+
+def collect_public_candidate(provider, *, owner_scope, permission_review, client_factory=None):
+    """Candidate collector, not registered in runtime; returns ephemeral records only.
+    Requires explicit per-provider review, exact owner-only scope and a bounded
+    robots-aware transport. Never writes to shared corpus or retries denied requests.
+    """
+    import time
+    from web_transport import PublicClient, FetchError
+    if provider not in PUBLIC_CANDIDATES:
+        raise ValueError("Unsupported candidate")
+    if owner_scope != "PRIVATE_OWNER_ONLY":
+        raise PermissionError("Owner-scoped collection required")
+    if not isinstance(permission_review, dict) or permission_review.get("provider") != provider or permission_review.get("status") != "APPROVED" or not str(permission_review.get("evidence") or "").strip():
+        raise PermissionError("Provider permission review required")
+    listing, host, _ = PUBLIC_CANDIDATES[provider]
+    deadline = time.monotonic() + 20
+    # Guard redirect targets before fetching page content via PublicClient.policy.
+    class SameOriginClient(PublicClient):
+        def policy(self, url):
+            if urlsplit(url).hostname not in {host, "www." + host} or urlsplit(url).scheme != "https":
+                raise FetchError("Cross-origin page redirect", "blocked")
+            return super().policy(url)
+    client = (client_factory or SameOriginClient)(deadline)
+    final, html = client.get(listing)
+    if urlsplit(final).hostname not in {host, "www." + host}:
+        raise ValueError("Unexpected listing origin")
+    discovery = public_candidate_links(provider, html)
+    records, reasons = [], {}
+    attempted = 0
+    for url in discovery["detail_urls"]:
+        if attempted >= 4 or time.monotonic() >= deadline:
+            break
+        attempted += 1
+        try:
+            final, html = client.get(url)
+            if final.rstrip("/") != url.rstrip("/"):
+                raise ValueError("Detail redirect identity mismatch")
+            records.append(public_candidate_detail(provider, html, url))
+        except FetchError as exc:
+            code = "ACCESS_OR_RATE_LIMIT" if exc.kind == "blocked" or exc.status_code in {401,403,429} else "DETAIL_FETCH_ERROR"
+            reasons[code] = reasons.get(code, 0) + 1
+            if code == "ACCESS_OR_RATE_LIMIT":
+                break
+        except (ValueError, TypeError):
+            reasons["DETAIL_PARSE_UNVERIFIED"] = reasons.get("DETAIL_PARSE_UNVERIFIED", 0) + 1
+    return {"records": records, "discovered": discovery["discovered"],
+            "details_attempted": attempted, "failure_counts": reasons,
+            "coverage_verified": False, "storage": "EPHEMERAL_OWNER_ONLY"}
