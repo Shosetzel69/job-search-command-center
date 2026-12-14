@@ -111,10 +111,11 @@
       "name": "Jobgether",
       "catalog_match": "src-c449712a",
       "discovery": "EXISTING / POLICY_REVIEW: existing run authentication denial; Terms prohibit scraping https://jobgether.com/terms-of-use; official search API https://jobgether.com/developers describes edge rate limiting, cache and high-volume contact. API contract/aggregation permission pending; do not retry legacy endpoint or browser fallback.",
-      "permission": "PERMISSION_PENDING",
+      "permission": "SHARED_INGESTION_PENDING",
       "method": "OFFICIAL_API",
       "enabled": false,
-      "evidence_url": "https://jobgether.com/developers"
+      "evidence_url": "https://jobgether.com/developers",
+      "adapter": "OFFLINE_CANDIDATE"
     },
     {
       "id": 13,
@@ -573,10 +574,11 @@
       "name": "JobServe",
       "catalog_match": null,
       "discovery": "RSS_CANDIDATE: official saved-search RSS alerts https://www.jobserve.com/ie/en/content/about/candidate-services.htm ; feed URL, access, scope and shared-ingestion rights pending.",
-      "permission": "PERMISSION_PENDING",
+      "permission": "EXPLICIT_REUSE_PERMISSION_REQUIRED",
       "method": "RSS",
       "enabled": false,
-      "evidence_url": "https://www.jobserve.com/je/en/content/help/faqs/candidate.htm"
+      "evidence_url": "https://jobserve.com/us/en/content/about/terms-and-conditions.htm",
+      "adapter": "OFFLINE_CANDIDATE"
     },
     {
       "id": 64,

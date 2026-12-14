@@ -1830,6 +1830,37 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertFalse(boards.source_supported("Unknown Board"))
 
 
+
+
+class WP6OfflineAdapterTests(unittest.TestCase):
+    def test_jobgether_bounded_and_unknown_geography(self):
+        import dq01_wp6_adapters as adapter
+        from urllib.parse import urlsplit, parse_qs
+        query = parse_qs(urlsplit(adapter.jobgether_query("project manager", 2)).query)
+        self.assertEqual(query["page"], ["2"])
+        with self.assertRaises(ValueError):
+            adapter.jobgether_query("project manager", 3)
+        row = {"id":"fixture", "title":"Project Manager", "company":"Example",
+               "url":"https://jobgether.com/offer/fixture", "remote":"Full Remote", "location":"Brazil"}
+        result = adapter.jobgether_page({"jobs":[row,row], "pagination":{"page":2,"limit":25,"hasMore":True}},2)
+        self.assertTrue(result["budget_exhausted"])
+        self.assertEqual(len(result["records"]),1)
+        self.assertEqual(result["records"][0]["country_codes"],[])
+        self.assertEqual(result["records"][0]["remote_scope"],"unknown")
+        self.assertEqual(result["records"][0]["description"],"")
+        with self.assertRaises(ValueError):
+            adapter.jobgether_page({"jobs":[]},1)
+
+    def test_jobserve_rss_fail_closed(self):
+        import dq01_wp6_adapters as adapter
+        rows = adapter.jobserve_rss(b'<rss><channel><item><title>Project Manager</title><link>https://jobserve.com/jobs/example</link></item></channel></rss>')
+        self.assertEqual(rows[0]["work_mode"],"unknown")
+        self.assertEqual(rows[0]["country_codes"],[])
+        for payload in (b'<html/>', b'<!DOCTYPE rss><rss/>',
+                        b'<rss><channel><item><title>PM</title><link>https://evil.example/x</link></item></channel></rss>'):
+            with self.assertRaises(ValueError):
+                adapter.jobserve_rss(payload)
+
 if __name__ == "__main__":
     unittest.main()
 
