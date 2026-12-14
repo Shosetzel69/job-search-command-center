@@ -1984,6 +1984,15 @@ class WP6BrainbridgeSolcomTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.public_candidate_detail("BrainBridge", "<h1>PM</h1>", "https://brainbridge-itstaffing.be/job/14404-it-project-manager")
 
+
+class WP6ProUnityReferenceTests(unittest.TestCase):
+    def test_prounity_uuid_detail_paths_only(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/">PM</a><a href="/job/not-a-uuid/">invalid</a><a href="https://evil.example/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/">bad</a>'
+        self.assertEqual(adapter.reference_only_links("ProUnity", html)["detail_urls"], ["https://pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef"])
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("ProUnity", "<h1>PM</h1>", "https://pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef")
+
 if __name__ == "__main__":
     unittest.main()
 

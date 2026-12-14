@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -598,8 +598,10 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.pro-unity.com/freelance-missions/",
-        "restriction": "Terms and robots pending"
-      }
+        "restriction": "Official public mission listing and UUID detail route; locale duplicates require posting-ID dedup before detail collection; terms/robots and current posting evidence pending. Synthetic fixture, no live collection.",
+        "additional_evidence": "https://www.pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 40,

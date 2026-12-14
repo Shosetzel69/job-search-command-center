@@ -44,6 +44,7 @@ import {
 } from './multiuser-repository.js';
 import { clearSessionCookie, cookieValue, sessionCookie } from './session-cookie.js';
 import { userRefresh } from './user-refresh.js';
+import { privateFeed } from './private-feed.js';
 import { adminCoverageSnapshot } from './coverage.js';
 import { adminRefresh } from './admin-refresh.js';
 import { adminDbPurge } from './admin-db-purge.js';
@@ -394,6 +395,10 @@ export async function handleAuthenticatedRoute(request, env, context) {
     const nomenclatures = (await readNomenclatures(env)).payload;
     return json(await advanceProfileEvaluation(context,nomenclatures,env,
       {scanCursor:url.searchParams.get('scan_cursor')}));
+  }
+
+  if (request.method === 'GET' && url.pathname === '/me/private-feed' && env.APP_ENV==='dev') {
+    return json(await privateFeed(context,env));
   }
 
   if (request.method === 'GET' && url.pathname === '/me/jobs') {

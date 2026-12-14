@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {savePrivatePostingsTx,readPrivateFeedTx} from '../src/private-source-posting.js';
 import {admitNileCi,attestNativeDatabase} from '../scripts/nile-ci-local-admission.mjs';
 admitNileCi();
 const {default:pg}=await import('pg');
@@ -90,6 +92,28 @@ test('W025 Nile tenant-native T01-T05',async t=>{
     await context();
    }
    assert.deepEqual(await current(),baseline);
+  });
+  await t.test('WP6 candidate schema and repository: tenant-private feed and stale/closed suppression',async()=>{
+   const ddl=readFileSync(new URL('../migration-candidates/018_private_source_posting.sql',import.meta.url),'utf8');
+   await c.query(ddl);
+   const anchor='2026-12-14T08:00:00Z';
+   const source={id:41,enabled:true,method:'PUBLIC_HTML',detail_hosts:['brainbridge-itstaffing.be']};
+   const auth=tenant=>({status:'ACTIVE',profile_id:tenant,user_id:tenant});
+   const policy=tenant=>({enabled:true,owner_profile_id:tenant,owner_user_id:tenant,grants:[{source_id:41,scope:'PRIVATE_OWNER_ONLY',review_status:'APPROVED',evidence:'synthetic native CI fixture',method:'PUBLIC_HTML',retention_days:7}]});
+   const tx=tenant=>({tenantId:tenant,authContext:auth(tenant),query:(sql,params)=>c.query(sql,params)});
+   const row=(id,title,overrides={})=>({provider_posting_id:id,source_url:'https://brainbridge-itstaffing.be/job/1-example',title,publication_at:'2026-12-14T07:00:00Z',posting_status:'OPEN',eligibility_state:'ELIGIBLE',...overrides});
+   try{
+    for(const tenant of [A,B])await scoped(tenant,async()=>{
+     await savePrivatePostingsTx(tx(tenant),{environment:'dev',auth:auth(tenant),policy:policy(tenant),source,observedAt:anchor,records:[row('same',tenant===A?'owner A':'owner B'),row('closed','closed',{posting_status:'CLOSED'}),row('unknown','unknown',{publication_at:null}),row('stale','stale',{publication_at:'2026-12-10T07:00:00Z'}),row('foreign','unknown eligibility',{eligibility_state:'UNKNOWN'})]});
+    },true);
+    for(const [tenant,other,label] of [[A,B,'owner A'],[B,A,'owner B']])await scoped(tenant,async()=>{
+     const out=await readPrivateFeedTx(tx(tenant),{auth:auth(tenant),environment:'dev',asOf:anchor});
+     assert.deepEqual(out.items.map(x=>x.title),[label]);
+     await assert.rejects(()=>readPrivateFeedTx(tx(tenant),{auth:auth(other),environment:'dev',asOf:anchor}),/tenant boundary/);
+     assert.equal((await c.query('SELECT title FROM private_source_posting WHERE tenant_id=$1',[other])).rowCount,0);
+    });
+    await context();
+   }finally{await c.query('DROP TABLE private_source_posting');}
   });
  }finally{await c.end();}
 });
