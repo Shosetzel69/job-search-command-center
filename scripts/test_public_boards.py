@@ -1956,6 +1956,25 @@ class WP6InsitooVeramaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.verama_rendered_links("<noscript>Please enable JavaScript</noscript>")
 
+
+
+class WP6ReferenceOnlyTests(unittest.TestCase):
+    def test_itds_excludes_action_urls_and_external_hosts(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/it-jobs/project-manager/">PM</a><a href="/it-jobs/?add-to-cart=4">cart</a><a href="https://evil.example/it-jobs/project-manager/">bad</a>'
+        result = adapter.reference_only_links("ITDS", html)
+        self.assertEqual(result["detail_urls"], ["https://itds.pl/it-jobs/project-manager"])
+        self.assertFalse(result["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.reference_only_links("ITDS", '<a href="/it-jobs/?add-to-cart=4">cart</a>')
+
+    def test_bulldog_requires_numeric_posting_identity(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/companies/jobs/259813-it-project-manager-flying-bisons">PM</a><a href="/companies/jobs/s/project-manager">filter</a>'
+        self.assertEqual(adapter.reference_only_links("Bulldogjob", html)["detail_urls"], ["https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons"])
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("Bulldogjob", "<h1>PM</h1>", "https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons")
+
 if __name__ == "__main__":
     unittest.main()
 

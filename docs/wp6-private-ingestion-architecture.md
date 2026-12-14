@@ -1,0 +1,23 @@
+# WP6 private ingestion boundary — DEV candidate architecture
+
+Status: proposed, not deployed. ATC-87-520-765-DQ-01. The 70-entry directory is independent of collection eligibility.
+
+## AS-IS
+The current user-refresh path signs shared Retrieve scopes and dispatches a shared collection. canonical_jobs and source_postings are shared. Profile state and evaluation reference shared jobs. Tenant context is established by command-api/src/db/tenant-gateway.js. Existing personal-table registry covers lifecycle verification. Private provider data must not be sent to shared collection/import, shared evaluation basis, or global deduplication.
+
+## TO-BE
+Reuse existing DEV infrastructure, transport, scheduler orchestration and role/geography normalization where pure. Introduce a private acquisition scope bound server-side to an authenticated ACTIVE profile and explicit owner authorization. No client-supplied tenant identity. Provider-level review must identify permitted acquisition route, retention and scope. No generic fallback to public crawler. No account creation, paid service or bypass. Keep all 70 directory entries, and surface independent readiness status.
+
+Proposed storage: tenant-owned private_source_posting keyed by (tenant_id, provider_id, provider_posting_id), with source URL, title, explicit metadata, provenance, source publication date (nullable), observed time, expiry and status. Separate private_job_state keyed by tenant and private posting identifier if triage required. Do not reference or populate canonical_jobs. No raw HTML, cookies, credentials, or full descriptions by default. Dedup within owner scope only; any later comparison to shared data must not publish the private record. Unknown publication date does not qualify as a verified last-24h posting. Unknown geography is not EU eligibility. Keep explicit expired/closed records out of current feed.
+
+Private results: add a tenant-scoped query and a separate Feed section using authenticated tenant transaction; no global totals, shared cache or shared profile-job model until independently validated. Reuse existing UI primitives. Prefer one bounded execution path, no new always-on service. Proposed retention 30 days for minimal metadata, subject to owner approval and provider-specific shorter limits; explicit expiry/closure suppresses immediately. Deletion/purge must include private tables and lifecycle registry. No migration yet.
+
+## Gates
+1. Exact-source route and terms review, robots, low request budget, real representative fixtures and negative fixtures.
+2. Owner identity and signed source authorization, no user-supplied tenant. DEV-only, default off. Fail closed on missing policy or provider mismatch.
+3. Schema design, migration/readiness/privilege inventory, tenant deletion, cross-tenant negative tests against Nile.
+4. Integration of private collection to tenant-only storage and Feed; verify no shared writes, no shared evaluation, no cross-user leakage. Validate freshness, expiry, geographic eligibility, retry/limit behavior, audit redaction, operational cost.
+5. Independent review, exact-head CI and explicit approval before merge/deploy or live collection.
+
+## Current increment
+Pure admission preflight only. No endpoint, new DB table, write path, network dispatch or activation. Input authority must be supplied by a future server-side policy repository, never request JSON. ITDS and Bulldogjob reference-only adapters added using observed official URL patterns; direct detail HTML unavailable, no live extraction or permission claim.

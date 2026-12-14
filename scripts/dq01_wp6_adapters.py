@@ -416,3 +416,46 @@ def verama_rendered_links(payload):
         raise ValueError("No verified rendered links; listing coverage unknown")
     return {"detail_urls": list(links)[:30], "discovered": len(links),
             "detail_cap_reached": len(links) > 30, "coverage_verified": False}
+
+
+# Reference-only adapters: detail HTML has not been verified. Never dispatch
+# through public_candidate_detail or collect_public_candidate.
+REFERENCE_ONLY_ROUTES = {
+    "ITDS": ("https://itds.pl/it-jobs/", "itds.pl", r"/it-jobs/[a-z0-9]+(?:-[a-z0-9]+)*/?"),
+    "Bulldogjob": ("https://bulldogjob.com/companies/jobs", "bulldogjob.com",
+                  r"/companies/jobs/[0-9]+-[a-z0-9]+(?:-[a-z0-9]+)*/?"),
+}
+
+def reference_only_links(provider, payload):
+    """Bounded, offline link discovery; no assertion of freshness or eligibility."""
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+    if provider not in REFERENCE_ONLY_ROUTES:
+        raise ValueError("Unsupported reference provider")
+    if not isinstance(payload, str) or len(payload) > 2 * 1024 * 1024:
+        raise ValueError("Invalid listing size/type")
+    listing, host, pattern = REFERENCE_ONLY_ROUTES[provider]
+    links = {}
+    class Links(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag != "a":
+                return
+            href = dict(attrs).get("href")
+            if not isinstance(href, str) or not href:
+                return
+            try:
+                url = _link(urljoin(listing, href), host)
+                parsed = urlsplit(url)
+            except ValueError:
+                return
+            if parsed.query or parsed.fragment or not re.fullmatch(pattern, parsed.path):
+                return
+            path = parsed.path.rstrip("/")
+            links["https://" + host + path] = None
+    parser = Links()
+    parser.feed(payload)
+    parser.close()
+    if not links:
+        raise ValueError("No verified reference paths; vacancy absence unproven")
+    return {"detail_urls": list(links)[:30], "discovered": len(links),
+            "detail_cap_reached": len(links) > 30, "coverage_verified": False}

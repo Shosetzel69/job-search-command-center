@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -885,8 +885,11 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://bulldogjob.com/companies/jobs",
-        "restriction": "Public listings; B2B and country-restricted remote evidence available; terms/robots pending"
-      }
+        "restriction": "Expired listings observed separately; explicit applicant eligibility and active status require detail verification. Search index evidence; direct detail open unsuccessful. Synthetic fixtures only.",
+        "additional_evidence": "https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons",
+        "terms_evidence": "https://bulldogjob.com/terms/general"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 59,
@@ -930,8 +933,11 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://itds.pl/it-jobs/",
-        "restriction": "Public listings; avoid add-to-cart/apply actions; terms/robots pending"
-      }
+        "restriction": "Section 8 permits personal use within site functionality; automated collection not explicitly authorized. Exclude add-to-cart and application URLs. Search index evidence; direct detail open unsuccessful. Synthetic fixtures only.",
+        "additional_evidence": "https://itds.pl/it-jobs/senior-hybrid-cloud-infrastructure-project-manager/",
+        "terms_evidence": "https://itds.pl/terms-and-conditions/"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY"
     },
     {
       "id": 62,
