@@ -17,6 +17,8 @@ export function portalDirectoryRows(inventory, sources=[], {query='',filter='all
       url:httpsLink(existing?.url)||httpsLink(review.route),
       disposition:review.disposition||'UNREVIEWED',
       note:review.restriction||'',
+      wp6Readiness:candidate.operational_readiness?.state||'NOT_READY',
+      wp6Blocker:candidate.operational_readiness?.blocker||'VALIDATION_PENDING',
       registryPresent:Boolean(existing),
       registryActive:existing?.active===true && existing?.policyExcluded!==true && existing?.policy_excluded!==true};
   }).filter(row=>(filter==='all'||filter===row.disposition)&&(!needle||[row.name,row.url,row.note].some(value=>String(value||'').toLowerCase().includes(needle))))

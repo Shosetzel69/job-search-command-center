@@ -9,6 +9,8 @@ test('WP6 directory exposes all 70 candidates including blocked and account rout
   assert.equal(rows.length,70);
   assert.equal(new Set(rows.map(row=>row.id)).size,70);
   assert.equal(rows.filter(row=>row.registryActive).length,0);
+  assert.ok(rows.every(row=>row.wp6Readiness==='NOT_READY'&&row.wp6Blocker));
+  assert.ok(inventory.candidates.every(x=>x.enabled===false&&x.operational_readiness.live_verified===false&&x.operational_readiness.activation_authorized===false));
   assert.deepEqual(portalDirectoryRows(inventory,[],{filter:'RESTRICTED'}).map(x=>x.id).sort((a,b)=>a-b),inventory.candidates.filter(x=>x.personal_review.disposition==='RESTRICTED').map(x=>x.id).sort((a,b)=>a-b));
   assert.ok(portalDirectoryRows(inventory,[],{filter:'RESTRICTED'}).some(x=>x.name==='InsideJobs'));
   assert.deepEqual(portalDirectoryRows(inventory,[],{filter:'ACCOUNT_FALLBACK'}).map(x=>x.id).sort((a,b)=>a-b),inventory.candidates.filter(x=>x.personal_review.disposition==='ACCOUNT_FALLBACK').map(x=>x.id).sort((a,b)=>a-b));

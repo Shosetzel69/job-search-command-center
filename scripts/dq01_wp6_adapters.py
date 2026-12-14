@@ -517,6 +517,7 @@ def titans_open_reference_links(payload):
 # not authorize requests, and do not produce verified vacancies. Canonical
 # identity and route are provider-specific; never dispatch to shared Retrieve.
 WP6_REFERENCE_BATCH = {
+    "Inhire": ("https://inhire.io/job-offers", "inhire.io", r"/praca/[a-z0-9-]+-job-arbeit-([0-9]+)/?"),
     "Nemensis": ("https://jobs.nemensis.de/en", "jobs.nemensis.de", r"/en/job/([0-9]+)/[a-z0-9-]+/?"),
     "LittleBig Connection": ("https://www.littlebigconnection.com/en/rfp", "www.littlebigconnection.com", r"/v2/project-brief/[a-z0-9-]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?"),
     "Wisefreelance": ("https://wisefreelance.com/", "wisefreelance.com", r"/missions/[a-z0-9-]+-([0-9]+)/?"),
@@ -606,3 +607,69 @@ def project_pool_listing_references(rendered_text):
         raise ValueError("No verified project IDs; vacancy absence unproven")
     return {"references": [{"provider_posting_id": p, "source_page": "https://projekt-pool.de/projekte/"} for p in ids[:30]],
             "discovered": len(ids), "detail_cap_reached": len(ids)>30, "coverage_verified": False}
+
+
+def megapart_rendered_reference_probe(rendered_text):
+    """Recognize unresolved templates; extract IDs only from actual rendered text.
+    No publication date or vacancy claims; no invented detail endpoint.
+    """
+    if not isinstance(rendered_text, str) or len(rendered_text) > 2 * 1024 * 1024:
+        raise ValueError("Invalid rendered listing size/type")
+    if "{{" in rendered_text or "}}" in rendered_text:
+        raise ValueError("Unresolved MegaPart listing template")
+    ids = list(dict.fromkeys(re.findall(r"(?m)^\s*Stelle:\s*([0-9]+(?:-[0-9]+)*)\s*$", rendered_text)))
+    if not ids:
+        raise ValueError("No verified rendered IDs; vacancy absence unproven")
+    return {"references": [{"provider_posting_id": p, "source_page": "https://www.megapart.de/jobs"} for p in ids[:30]],
+            "discovered":len(ids), "detail_cap_reached":len(ids)>30, "coverage_verified":False}
+
+
+def collect_jobgether_private_candidate(keyword, location, *, owner_scope, permission_review, client_factory=None):
+    """Documented public search API only. Candidate, not a registered dispatcher.
+    Bounded request budget, no retries, no browser fallback, private metadata only.
+    Location filter is a search constraint, not applicant eligibility evidence.
+    """
+    import json
+    import time
+    from urllib.parse import parse_qsl
+    from web_transport import PublicClient, FetchError
+    if owner_scope != "PRIVATE_OWNER_ONLY":
+        raise PermissionError("Owner-scoped collection required")
+    if not isinstance(permission_review, dict) or permission_review.get("provider") != "Jobgether" or permission_review.get("method") != "PUBLIC_API" or permission_review.get("status") != "APPROVED" or not str(permission_review.get("evidence") or "").strip():
+        raise PermissionError("Exact public API review required")
+    if location not in {"romania","europe","anywhere"}:
+        raise ValueError("Explicit supported location required")
+    class ApiClient(PublicClient):
+        def policy(self, url):
+            p = urlsplit(url)
+            if p.scheme != "https" or p.hostname != "jobgether.com" or p.port or p.username or p.password or p.path != "/api/v1/jobs":
+                raise FetchError("Unexpected Jobgether API redirect", "blocked")
+            return super().policy(url)
+    deadline=time.monotonic()+20
+    client=(client_factory or ApiClient)(deadline)
+    records,seen=[],set()
+    pages=0
+    more=False
+    for page in (1,2):
+        url=jobgether_query(keyword,page)+"&"+urlencode({"locations":location,"contractType":"freelance"})
+        final,body=client.get(url)
+        if urlsplit(final)._replace(query="") != urlsplit(url)._replace(query="") or sorted(parse_qsl(urlsplit(final).query)) != sorted(parse_qsl(urlsplit(url).query)):
+            raise ValueError("Unexpected API response route")
+        if not isinstance(body,str) or len(body)>2*1024*1024:
+            raise ValueError("Invalid API response size/type")
+        result=jobgether_page(json.loads(body),page)
+        pages+=1
+        for row in result["records"]:
+            if row["id"] in seen:
+                continue
+            seen.add(row["id"])
+            # No verified open status or cross-border eligibility from API search alone.
+            records.append({"provider_posting_id":row["id"].removeprefix("jobgether:"),"title":row["job_title"],
+                "source_url":row["source_url"],"publication_at":row["date_posted"],
+                "posting_status":"UNKNOWN","eligibility_state":"UNKNOWN",
+                "evidence":{"publication":"Jobgether API postedAt"} if isinstance(row["date_posted"],str) else {}})
+        more=result["has_more"]
+        if not more or len(records)>=30 or time.monotonic()>=deadline:
+            break
+    return {"source_id":12,"storage":"PRIVATE_OWNER_ONLY","records":records[:30],
+            "pages":pages,"coverage_verified":False,"truncated":more or len(records)>30}

@@ -2062,6 +2062,56 @@ class WP6FinalReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             adapter.project_pool_listing_references("no offers")
 
+
+class WP6FinalBrowserAndApiTests(unittest.TestCase):
+    def test_inhire_references_and_megapart_unrendered_template(self):
+        import dq01_wp6_adapters as adapter
+        href="/praca/technical-project-manager-6-months-fixed-term-contract--remote-poland--job-arbeit-106424"
+        out=adapter.wp6_reference_batch_links("Inhire", '<a href="'+href+'">Historical listing</a>')
+        self.assertEqual(out["detail_urls"], ["https://inhire.io"+href])
+        self.assertFalse(out["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.megapart_rendered_reference_probe("Keine Angebote gefunden\nStelle: {{ job.id }}")
+        self.assertEqual(adapter.megapart_rendered_reference_probe("Stelle: 4415-3297\nStelle: 4415-3297")["references"], [{"provider_posting_id":"4415-3297","source_page":"https://www.megapart.de/jobs"}])
+        with self.assertRaises(ValueError):
+            adapter.megapart_rendered_reference_probe("Keine Angebote gefunden")
+
+    def test_documented_api_bounded_and_no_positive_eligibility(self):
+        import dq01_wp6_adapters as adapter
+        from unittest.mock import Mock
+        import json
+        from urllib.parse import parse_qs,urlsplit
+        client=Mock()
+        factory=Mock(return_value=client)
+        review={"provider":"Jobgether","method":"PUBLIC_API","status":"APPROVED","evidence":"synthetic only"}
+        with self.assertRaises(PermissionError):
+            adapter.collect_jobgether_private_candidate("project manager","romania",owner_scope="SHARED",permission_review=review,client_factory=factory)
+        factory.assert_not_called()
+        def response(url):
+            q=parse_qs(urlsplit(url).query)
+            self.assertEqual(q["locations"],["romania"])
+            self.assertEqual(q["contractType"],["freelance"])
+            page=int(q["page"][0])
+            return url,json.dumps({"jobs":[{"id":"fixture","title":"Project Manager","url":"https://www.jobgether.com/offer/fixture","remote":"Full Remote","location":"Romania","postedAt":"2026-12-14T07:00:00.000Z"}],"pagination":{"page":page,"limit":25,"hasMore":True}})
+        client.get.side_effect=response
+        out=adapter.collect_jobgether_private_candidate("project manager","romania",owner_scope="PRIVATE_OWNER_ONLY",permission_review=review,client_factory=factory)
+        self.assertEqual(client.get.call_count,2)
+        self.assertEqual(len(out["records"]),1)
+        self.assertEqual(out["records"][0]["posting_status"],"UNKNOWN")
+        self.assertEqual(out["records"][0]["eligibility_state"],"UNKNOWN")
+        self.assertTrue(out["truncated"])
+        self.assertFalse(out["coverage_verified"])
+
+    def test_documented_api_denial_not_retried(self):
+        import dq01_wp6_adapters as adapter
+        from unittest.mock import Mock
+        from web_transport import FetchError
+        client=Mock()
+        client.get.side_effect=FetchError("rate limited","blocked",429)
+        with self.assertRaises(FetchError):
+            adapter.collect_jobgether_private_candidate("project manager","romania",owner_scope="PRIVATE_OWNER_ONLY",permission_review={"provider":"Jobgether","method":"PUBLIC_API","status":"APPROVED","evidence":"synthetic only"},client_factory=Mock(return_value=client))
+        self.assertEqual(client.get.call_count,1)
+
 if __name__ == "__main__":
     unittest.main()
 

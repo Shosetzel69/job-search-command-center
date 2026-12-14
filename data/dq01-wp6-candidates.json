@@ -1,5 +1,5 @@
 {
-  "version": 13,
+  "version": 14,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -18,6 +18,12 @@
         "disposition": "PERSONAL_ALERT_CANDIDATE",
         "evidence_status": "OFFICIAL_ALERT_DOCUMENTATION",
         "route": "https://www.freelancermap.com/help.html"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -35,7 +41,13 @@
         "additional_evidence": "https://portal.emagine.org/jobs/178191/project-manager-junior-mid-senior",
         "restriction": "Indexed numeric detail; expired marker observed on other postings; direct open unavailable. Terms/robots and real parser fixture pending. Synthetic reference test only."
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 3,
@@ -50,6 +62,12 @@
         "disposition": "POLICY_EXCLUDED",
         "evidence_status": "PRIOR_POLICY_EVIDENCE",
         "route": "https://www.malt.com/"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "POLICY_EXCLUDED"
       }
     },
     {
@@ -66,6 +84,12 @@
         "route": "https://workremotely.eu/remote-jobs/freelance",
         "additional_evidence": "https://workremotely.eu/how-it-works",
         "restriction": "Original employer link required; terms review incomplete"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -82,6 +106,12 @@
         "route": "https://www.euroremotetalent.com/remote-jobs/",
         "additional_evidence": "https://www.euroremotetalent.com/remote-jobs-in-romania",
         "restriction": "Original employer provenance and terms pending"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -97,6 +127,12 @@
         "evidence_status": "OFFICIAL_TERMS",
         "route": "https://www.insidejobs.tech/terms",
         "restriction": "Explicit scraping and bulk-export ban; identity matched to InsideJobs.tech"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -113,6 +149,12 @@
         "route": "https://workacross.co/projects?location=REMOTE",
         "additional_evidence": "https://www.workacross.co/about",
         "restriction": "Original employer link, terms and robots pending"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -128,6 +170,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.outvise.com/features/signup",
         "restriction": "Public project inventory not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -144,6 +192,12 @@
         "route": "https://consultport.com/for-consultants/",
         "additional_evidence": "https://app.consultport.com/en/users/sign_up?role=consultant",
         "restriction": "Registered profile required to pitch; anonymous listing not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -159,6 +213,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.riverflex.com/network",
         "restriction": "Official email opportunity alerts; no account creation authorized"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -174,6 +234,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.uptalen.com/freelancers",
         "restriction": "Network membership; developer focus"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -185,12 +251,19 @@
       "method": "OFFICIAL_API",
       "enabled": false,
       "evidence_url": "https://jobgether.com/developers",
-      "adapter": "OFFLINE_CANDIDATE",
+      "adapter": "BOUNDED_OFFICIAL_API_CANDIDATE",
       "personal_review": {
         "disposition": "OFFICIAL_API_CANDIDATE",
-        "evidence_status": "OFFICIAL_API_DOCUMENTATION_SEARCH_RESULT_FULL_SCHEMA_PENDING",
+        "evidence_status": "OFFICIAL_API_DOC_SCHEMA_AND_FAIR_USE_VERIFIED",
         "route": "https://jobgether.com/developers",
-        "restriction": "No legacy endpoint or browser bypass; storage and schema validation pending"
+        "restriction": "Official documentation supports unauthenticated GET /api/v1/jobs for user job searches, 25/page, reasonable volume and caching. Response contract documented; live probe inaccessible from research tool, robots and private retention policy pending. No legacy endpoint or browser bypass.",
+        "technical_blocker": "LIVE_API_RESPONSE_UNVERIFIED"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_API_RESPONSE_UNVERIFIED"
       }
     },
     {
@@ -208,6 +281,12 @@
         "restriction": "Official legal notice requires prior written consent to reproduce information/data; retain for manual use until explicit collection permission. Public posting title visible, employer restricted to EXPERT members.",
         "terms_evidence": "https://www.freelance.de/impressum.html",
         "additional_evidence": "https://www.freelance.de/projekte/projekt-1282859-IT-manager-m-w-d"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -215,16 +294,23 @@
       "name": "GULP",
       "catalog_match": null,
       "discovery": "IDENTITY_CONFIRMED: Randstad Professional former GULP https://www.gulp.de/freelancing/projekte ; access/route/permission pending.",
-      "permission": "UNVERIFIED",
+      "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "disposition": "RESTRICTED",
         "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
-        "route": "https://www.gulp.de/gulp2/g/projekte",
+        "route": "https://www.gulp.de/job-projektboerse",
         "additional_evidence": "https://www.gulp.de/freelancing/projekte",
-        "restriction": "Full inventory requires JavaScript. Public landing preview is not complete; no individual project route validated. Terms/robots pending; manual directory retained.",
-        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED"
+        "restriction": "General terms §4(1)(d),(g) restrict access outside supplied interfaces and reproduction unless authorized by applicable agreement or law. Conservative policy: manual directory/official alerts until explicit approved collection route.",
+        "technical_blocker": "PERMISSION_REVIEW_REQUIRED",
+        "terms_evidence": "https://www.gulp.de/agb/allgemeine-geschaeftsbedingungen"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "PERMISSION_REVIEW_REQUIRED"
       }
     },
     {
@@ -242,7 +328,13 @@
         "additional_evidence": "https://www.hays.de/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&prospectNr=903056%2F1",
         "restriction": "Query detail with exact prospect number; distinct from Hays Romania. Terms/robots and real parser fixture pending. Synthetic reference test only."
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 16,
@@ -259,7 +351,13 @@
         "additional_evidence": "https://www.solcom.de/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865",
         "restriction": "Official listing and indexed individual modern route; legacy GULP URLs not collected. Project dates are not publication dates. Terms/robots pending, synthetic fixtures only."
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 17,
@@ -274,6 +372,12 @@
         "evidence_status": "OFFICIAL_ALERT_DOCUMENTATION",
         "route": "https://www.etengo.de/it-projektsuche",
         "terms_evidence": "https://www.etengo.de/datenschutz/"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -291,7 +395,13 @@
         "additional_evidence": "https://www.westhouse-group.com/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote/",
         "restriction": "Official list and joblisting route; remote percentage is not applicant eligibility. Terms/robots and current posting verification pending. Synthetic fixture."
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 19,
@@ -308,7 +418,13 @@
         "restriction": "Numeric bn reference; no other query/action accepted. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://www.interlance.de/pages/jobs.php?bn=52867&bx="
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 20,
@@ -325,7 +441,13 @@
         "restriction": "Public rendered list exposes Projekt Nr. and inline metadata; no verified direct posting URL or publication timestamp. Reference IDs only; no application action. Terms/robots pending.",
         "additional_evidence": "https://projekt-pool.de/projekte/"
       },
-      "adapter": "OFFLINE_INLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_INLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 21,
@@ -339,6 +461,12 @@
         "disposition": "AGGREGATOR_DEDUP_REVIEW",
         "evidence_status": "PRELIMINARY_ONLY",
         "route": "https://projectmatch.io/en"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -354,6 +482,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://uplink.tech/knowledge-base/en/freelancers/joining-uplink/",
         "restriction": "Permanent residence in DE/AT/CH required"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "GEOGRAPHY_INCOMPATIBLE"
       }
     },
     {
@@ -371,7 +505,13 @@
         "additional_evidence": "https://jobs.nemensis.de/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen",
         "restriction": "Indexed public numeric detail. Excludes /apply route; direct open unavailable. Terms/robots pending, synthetic fixture only."
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 24,
@@ -389,7 +529,13 @@
         "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED",
         "additional_evidence": "https://mund-consulting.de/projekt/1304/"
       },
-      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 25,
@@ -403,9 +549,17 @@
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.megapart.de/jobs",
-        "restriction": "Unrendered template includes job.id and job.jobTitle bindings; no actual rows or unique detail route verified. Terms/robots pending; manual directory retained.",
+        "restriction": "Official page exposes unresolved job.id/jobTitle template. Probe rejects unrendered shell and recognizes only candidate inline IDs. No actual rendered rows, job identity or rights verified; robots inaccessible. Manual directory retained.",
         "additional_evidence": "https://www.megapart.de/jobs",
-        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED"
+        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED",
+        "terms_evidence": "https://www.megapart.de/impressum"
+      },
+      "adapter": "OFFLINE_RENDERED_REFERENCE_PROBE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RENDERED_CONTRACT_UNVERIFIED"
       }
     },
     {
@@ -421,6 +575,12 @@
         "disposition": "RESTRICTED",
         "evidence_status": "OFFICIAL_TERMS_SECTION_7",
         "route": "https://www.free-work.com/fr/terms"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -437,6 +597,12 @@
         "route": "https://www.lehibou.com/recherche/annonces",
         "additional_evidence": "https://www.lehibou.com/conditions-generales-utilisation",
         "restriction": "Terms reserve access to registered users and restrict reuse; no automatic ingestion"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -454,6 +620,12 @@
         "restriction": "Terms prohibit copying/reproduction of platform content; retain manual directory and authorized personal alerts only. No automated extraction without permission.",
         "terms_evidence": "https://mindquest.io/fr/terms-and-conditions-of-use",
         "additional_evidence": "https://mindquest.io/en/finance-it-freelancer-jobs/94524/comptable-hf-75"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -471,7 +643,13 @@
         "restriction": "Official list and mission detail identity pattern; exclude occupation/category links. Terms/robots and current posting verification pending. Synthetic fixture.",
         "additional_evidence": "https://www.freelance-informatique.fr/mission-chef-de-projet-it-260825D002"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 30,
@@ -488,7 +666,13 @@
         "restriction": "Public historical detail opened; reference SK-26-002055 and date displayed, no current opening asserted. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://www.silkhom.com/annonce/chef-de-projet-applicatif-gpao-2/"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 31,
@@ -506,7 +690,13 @@
         "additional_evidence": "https://insitoo.com/mission-freelance/project-manager/",
         "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
       },
-      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 32,
@@ -521,6 +711,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://app.comet.co/",
         "restriction": "Profile matching and qualification, anonymous assignment list not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -536,6 +732,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://app.cherry-pick.io/",
         "restriction": "Profile platform; third-party Free-Work route restricted; no anonymous contract inventory confirmed"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -553,7 +755,13 @@
         "restriction": "Public historical detail opened; visible 8-hex URL suffix corresponds to end of full mission UUID. Use URL suffix only for reference dedup, full UUID required for ingestion. Profile matching remains separate. Terms/robots pending, synthetic fixture only.",
         "additional_evidence": "https://www.freelancerepublik.com/missions/chef-de-projet-technique-technico-fonctionnel-7a293316"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 35,
@@ -570,7 +778,13 @@
         "restriction": "Public UUID project brief indexed; direct open unavailable; category and apply links excluded. Terms/robots pending, synthetic fixture only.",
         "additional_evidence": "https://www.littlebigconnection.com/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 36,
@@ -585,6 +799,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://plateforme.freelance.com/freelances",
         "restriction": "Platform matching/profile; public contract listing not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -602,7 +822,13 @@
         "restriction": "Off-market source; original provenance/dedup review required; no copied job descriptions. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://www.freeling.fr/missions-marche/cmxg1jnzc008o4r94bs8g9zh1"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 38,
@@ -619,7 +845,13 @@
         "restriction": "Public numeric mission reference indexed; direct open unavailable; original provenance pending. Terms/robots pending, synthetic fixture only.",
         "additional_evidence": "https://wisefreelance.com/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 39,
@@ -636,7 +868,13 @@
         "restriction": "Official public mission listing and UUID detail route; locale duplicates require posting-ID dedup before detail collection; terms/robots and current posting evidence pending. Synthetic fixture, no live collection.",
         "additional_evidence": "https://www.pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 40,
@@ -651,6 +889,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.connecting-expertise.com/freelancers",
         "restriction": "Registered marketplace and supplier API; anonymous listings not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -668,7 +912,13 @@
         "additional_evidence": "https://www.brainbridge-itstaffing.be/job/14404-it-project-manager/",
         "restriction": "Official list and indexed detail route; direct detail open unsuccessful. Contract start/end not publication dates; no applicant geography inferred. Terms/robots pending, synthetic fixtures only."
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 42,
@@ -683,6 +933,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://beelance.io/faq/freelance",
         "restriction": "Matching and registration; anonymous listing not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -701,7 +957,13 @@
         "restriction": "Public title and detail URL; rates member-only; terms/robots pending; offline fixture candidate; official FAQ excludes fully remote cross-border assignments; retain for Brussels near-site, never assume EU-remote.",
         "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
       },
-      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 44,
@@ -718,7 +980,13 @@
         "restriction": "Exact UUID query; freelance eligibility not inferred from listing. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://striive.com/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 45,
@@ -735,7 +1003,13 @@
         "restriction": "Public numeric detail; account-only features excluded. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://www.freelance.nl/opdracht/1195299-projectmanager-crm-erp"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 46,
@@ -751,6 +1025,12 @@
         "route": "https://funle.nl/opdrachten",
         "additional_evidence": "https://funle.nl/voorwaarden",
         "restriction": "Explicit prohibition on automated extraction"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -767,6 +1047,12 @@
         "route": "https://freelapp.nl/",
         "additional_evidence": "https://freelapp.nl/voorwaarden",
         "restriction": "Terms prohibit automated extraction and own-service reuse"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -782,6 +1068,12 @@
         "evidence_status": "OFFICIAL_TERMS",
         "route": "https://editx.eu/en/terms-of-use",
         "restriction": "Explicit scraping restriction; public lists do not override it"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
       }
     },
     {
@@ -800,7 +1092,13 @@
         "additional_evidence": "https://app.verama.com/job-requests/86790",
         "terms_evidence": "https://app.verama.com/en/legal-information"
       },
-      "adapter": "OFFLINE_RENDERED_LINK_CANDIDATE"
+      "adapter": "OFFLINE_RENDERED_LINK_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 50,
@@ -815,6 +1113,12 @@
         "disposition": "LICENSE_REQUIRED",
         "evidence_status": "PRIOR_POLICY_EVIDENCE",
         "route": "https://developer.brainville.com/assignment-export/overview/"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LICENSE_REQUIRED"
       }
     },
     {
@@ -832,7 +1136,13 @@
         "restriction": "Public assignments; exact child link shape observed; terms/robots pending",
         "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
       },
-      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE"
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 52,
@@ -847,6 +1157,12 @@
         "evidence_status": "ROUTE_CHECK_UNSUCCESSFUL",
         "route": "https://jobs.7n.com/",
         "restriction": "Official careers link returns 404; consultant network exists; no anonymous assignment route established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ROUTE_UNAVAILABLE"
       }
     },
     {
@@ -862,6 +1178,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.keyman.se/en/subscribe-to-assignments/",
         "restriction": "Account-based alert, fallback"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -877,6 +1199,12 @@
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://witted.com/for-talents/partners",
         "restriction": "Partner contact/matching; anonymous project inventory not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     },
     {
@@ -890,6 +1218,12 @@
       "personal_review": {
         "disposition": "EXISTING_REVALIDATE",
         "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -903,6 +1237,12 @@
       "personal_review": {
         "disposition": "EXISTING_REVALIDATE",
         "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -920,7 +1260,13 @@
         "restriction": "Listing evidence confirms explicit Position filled/Successfully occupied markers. Individual detail not accessible to research tool; synthetic reference fixture, no proven vacancy or permission.",
         "additional_evidence": "https://join.titans.eu/en/it-delivery-manager-crm-implementation-260806DCZ"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 58,
@@ -938,7 +1284,13 @@
         "additional_evidence": "https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons",
         "terms_evidence": "https://bulldogjob.com/terms/general"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 59,
@@ -955,7 +1307,13 @@
         "restriction": "UUID and offer route; B2B not evidence of cross-border eligibility. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://theprotocol.it/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 60,
@@ -968,10 +1326,17 @@
       "personal_review": {
         "disposition": "PUBLIC_HTML_CANDIDATE",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://app.inhire.io/offers",
-        "restriction": "Search index exposes job listings; direct fetch produced no readable lines. Browser contract/detail identity not verified. Terms/robots pending; manual directory retained.",
-        "additional_evidence": "https://app.inhire.io/offers",
-        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED"
+        "route": "https://inhire.io/job-offers",
+        "restriction": "Official indexed historical detail has numeric identity, explicit unavailable status and Poland-only remote scope. Reference parser only; direct detail open and actual list rendering unavailable, terms/robots pending.",
+        "additional_evidence": "https://inhire.io/praca/technical-project-manager-6-months-fixed-term-contract--remote-poland--job-arbeit-106424",
+        "technical_blocker": "RENDERED_LIST_AND_PERMISSION_UNVERIFIED"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RENDERED_LIST_AND_PERMISSION_UNVERIFIED"
       }
     },
     {
@@ -990,7 +1355,13 @@
         "additional_evidence": "https://itds.pl/it-jobs/senior-hybrid-cloud-infrastructure-project-manager/",
         "terms_evidence": "https://itds.pl/terms-and-conditions/"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 62,
@@ -1007,7 +1378,13 @@
         "restriction": "Official CoolJobs numeric detail, no applicant eligibility inference. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://www.cooljobs.eu/en/project-manager/44561"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 63,
@@ -1025,6 +1402,12 @@
         "route": "https://www.jobserve.com/je/en/content/help/faqs/candidate.htm",
         "terms_evidence": "https://www.jobserve.com/gb/en/content/about/terms-and-conditions.htm",
         "restriction": "Owner's saved-search feed only; no shared corpus or redistribution"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -1042,7 +1425,13 @@
         "restriction": "UUID detail, UK restrictions must be evaluated explicitly. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://technojobs.co.uk/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 65,
@@ -1059,7 +1448,13 @@
         "restriction": "Numeric detail; IR35 and UK remote not proof of Romania eligibility. Terms/robots and real parser fixture pending. Synthetic reference test only.",
         "additional_evidence": "https://www.contractoruk.com/job/546349-project_manager"
       },
-      "adapter": "OFFLINE_REFERENCE_ONLY"
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      }
     },
     {
       "id": 66,
@@ -1074,6 +1469,12 @@
         "evidence_status": "ROUTE_CHECK_UNSUCCESSFUL",
         "route": "https://www.cwjobs.co.uk/jobs/contract",
         "restriction": "Direct route not accessible in research tool; no verified permission or official reader API; UK-only remote not assumed EU"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ROUTE_UNAVAILABLE"
       }
     },
     {
@@ -1085,12 +1486,18 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
         "route": "https://www.itjobswatch.co.uk/search?j=1&q=Project+Manager&s=date",
-        "restriction": "Search index contains syndicated job summaries; direct open unavailable, original employer link and dedup unverified. UK remote is not EU eligibility. Terms/robots pending; manual directory retained.",
-        "additional_evidence": "https://www.itjobswatch.co.uk/search?j=1&q=Project+Manager&s=date",
-        "technical_blocker": "ORIGINAL_PROVENANCE_UNVERIFIED"
+        "restriction": "Official contact offers API access requests; whether API includes listings, license and cost unverified. Syndicated listing provenance and robots unavailable. Keep manual directory; no browser collector until reviewed.",
+        "additional_evidence": "https://www.itjobswatch.co.uk/contact",
+        "technical_blocker": "API_SCOPE_AND_PROVENANCE_UNVERIFIED"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "API_SCOPE_AND_PROVENANCE_UNVERIFIED"
       }
     },
     {
@@ -1104,6 +1511,12 @@
       "personal_review": {
         "disposition": "EXISTING_REVALIDATE",
         "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -1117,6 +1530,12 @@
       "personal_review": {
         "disposition": "EXISTING_REVALIDATE",
         "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
       }
     },
     {
@@ -1133,6 +1552,12 @@
         "route": "https://www.yunojuno.com/freelancers",
         "additional_evidence": "https://help.yunojuno.com/en/articles/6193312-getting-started-as-a-contractor",
         "restriction": "Personal profile; no anonymous listings verified"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
       }
     }
   ],

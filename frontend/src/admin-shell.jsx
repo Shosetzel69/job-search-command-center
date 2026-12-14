@@ -505,6 +505,7 @@ function PortalDirectory({sources}) {
     <div className="mt-3 divide-y divide-slate-100">{rows.map(row=><div key={row.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1"><div className="font-semibold text-slate-800">{row.name}</div>
         <div className="text-xs text-slate-500">{row.note}</div>
+        <div className="text-xs text-slate-500">{ro?'WP6: colectare nevalidata':'WP6: collection not validated'} · {row.wp6Blocker.replaceAll('_',' ').toLowerCase()}</div>
         {row.url&&<a href={row.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs text-blue-700 underline">{row.url}</a>}
       </div>
       <Pill>{labels[row.disposition]||row.disposition}</Pill>
