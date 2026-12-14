@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -13,7 +13,12 @@
       "permission": "PERMISSION_PENDING",
       "method": null,
       "enabled": false,
-      "evidence_url": "https://www.freelancermap.com/term-and-conditions.html"
+      "evidence_url": "https://www.freelancermap.com/term-and-conditions.html",
+      "personal_review": {
+        "disposition": "PERSONAL_ALERT_CANDIDATE",
+        "evidence_status": "OFFICIAL_ALERT_DOCUMENTATION",
+        "route": "https://www.freelancermap.com/help.html"
+      }
     },
     {
       "id": 2,
@@ -22,7 +27,12 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://portal.emagine.org/jobs"
+      }
     },
     {
       "id": 3,
@@ -32,7 +42,12 @@
       "permission": "POLICY_EXCLUDED",
       "method": null,
       "enabled": false,
-      "evidence_url": "https://www.malt.com/"
+      "evidence_url": "https://www.malt.com/",
+      "personal_review": {
+        "disposition": "POLICY_EXCLUDED",
+        "evidence_status": "PRIOR_POLICY_EVIDENCE",
+        "route": "https://www.malt.com/"
+      }
     },
     {
       "id": 4,
@@ -41,7 +56,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 5,
@@ -50,7 +69,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 6,
@@ -59,7 +82,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 7,
@@ -68,7 +95,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 8,
@@ -77,7 +108,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 9,
@@ -86,7 +121,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 10,
@@ -95,7 +134,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 11,
@@ -104,7 +147,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 12,
@@ -115,7 +162,13 @@
       "method": "OFFICIAL_API",
       "enabled": false,
       "evidence_url": "https://jobgether.com/developers",
-      "adapter": "OFFLINE_CANDIDATE"
+      "adapter": "OFFLINE_CANDIDATE",
+      "personal_review": {
+        "disposition": "OFFICIAL_API_CANDIDATE",
+        "evidence_status": "OFFICIAL_API_DOCUMENTATION_SEARCH_RESULT_FULL_SCHEMA_PENDING",
+        "route": "https://jobgether.com/developers",
+        "restriction": "No legacy endpoint or browser bypass; storage and schema validation pending"
+      }
     },
     {
       "id": 13,
@@ -124,7 +177,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 14,
@@ -133,7 +190,12 @@
       "discovery": "IDENTITY_CONFIRMED: Randstad Professional former GULP https://www.gulp.de/freelancing/projekte ; access/route/permission pending.",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.gulp.de/job-projektboerse"
+      }
     },
     {
       "id": 15,
@@ -142,7 +204,12 @@
       "discovery": "RELATED_BRAND: Hays Romania src-6d75d5ec is existing distinct geography; do not equate or add before exact German URL/route confirmation.",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.hays.de/jobsuche/stellenangebote-jobs"
+      }
     },
     {
       "id": 16,
@@ -151,7 +218,12 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.solcom.de/fuer-freelancer/projektliste"
+      }
     },
     {
       "id": 17,
@@ -160,7 +232,13 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PERSONAL_ALERT_CANDIDATE",
+        "evidence_status": "OFFICIAL_ALERT_DOCUMENTATION",
+        "route": "https://www.etengo.de/it-projektsuche",
+        "terms_evidence": "https://www.etengo.de/datenschutz/"
+      }
     },
     {
       "id": 18,
@@ -169,7 +247,12 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.westhouse-group.com/en/find-projects-jobs/"
+      }
     },
     {
       "id": 19,
@@ -178,7 +261,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 20,
@@ -187,7 +274,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 21,
@@ -196,7 +287,12 @@
       "discovery": "AGGREGATOR_DEDUP_REQUIRED: official https://projectmatch.io/en identifies underlying boards (count varies by page); need origin IDs/links and reuse permission, not aggregate count as unique supply.",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY",
+        "route": "https://projectmatch.io/en"
+      }
     },
     {
       "id": 22,
@@ -205,7 +301,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 23,
@@ -214,7 +314,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 24,
@@ -223,7 +327,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 25,
@@ -232,7 +340,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 26,
@@ -242,7 +354,12 @@
       "permission": "RESTRICTED",
       "method": null,
       "enabled": false,
-      "evidence_url": "https://www.free-work.com/fr/terms"
+      "evidence_url": "https://www.free-work.com/fr/terms",
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_TERMS_SECTION_7",
+        "route": "https://www.free-work.com/fr/terms"
+      }
     },
     {
       "id": 27,
@@ -251,7 +368,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 28,
@@ -260,7 +381,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 29,
@@ -269,7 +394,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 30,
@@ -278,7 +407,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 31,
@@ -287,7 +420,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 32,
@@ -296,7 +433,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 33,
@@ -305,7 +446,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 34,
@@ -314,7 +459,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 35,
@@ -323,7 +472,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 36,
@@ -332,7 +485,11 @@
       "discovery": "DISTINCT_NAME_CHECK: do not conflate with Freelancer.com src-198c2c6d; identity/domain/permission pending.",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 37,
@@ -341,7 +498,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 38,
@@ -350,7 +511,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 39,
@@ -359,7 +524,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 40,
@@ -368,7 +537,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 41,
@@ -377,7 +550,12 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.brainbridge-itstaffing.be/jobs/"
+      }
     },
     {
       "id": 42,
@@ -386,7 +564,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 43,
@@ -395,7 +577,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 44,
@@ -404,7 +590,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 45,
@@ -413,7 +603,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 46,
@@ -422,7 +616,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 47,
@@ -431,7 +629,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 48,
@@ -440,7 +642,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 49,
@@ -449,7 +655,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 50,
@@ -459,7 +669,12 @@
       "permission": "LICENSE_REQUIRED",
       "method": null,
       "enabled": false,
-      "evidence_url": "https://developer.brainville.com/assignment-export/overview/"
+      "evidence_url": "https://developer.brainville.com/assignment-export/overview/",
+      "personal_review": {
+        "disposition": "LICENSE_REQUIRED",
+        "evidence_status": "PRIOR_POLICY_EVIDENCE",
+        "route": "https://developer.brainville.com/assignment-export/overview/"
+      }
     },
     {
       "id": 51,
@@ -468,7 +683,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 52,
@@ -477,7 +696,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 53,
@@ -486,7 +709,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 54,
@@ -495,7 +722,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 55,
@@ -504,7 +735,11 @@
       "discovery": "EXISTING / route and permission revalidation pending",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      }
     },
     {
       "id": 56,
@@ -513,7 +748,11 @@
       "discovery": "EXISTING / route and permission revalidation pending",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      }
     },
     {
       "id": 57,
@@ -522,7 +761,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 58,
@@ -531,7 +774,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 59,
@@ -540,7 +787,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 60,
@@ -549,7 +800,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 61,
@@ -558,7 +813,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 62,
@@ -567,7 +826,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 63,
@@ -578,7 +841,14 @@
       "method": "RSS",
       "enabled": false,
       "evidence_url": "https://jobserve.com/us/en/content/about/terms-and-conditions.htm",
-      "adapter": "OFFLINE_CANDIDATE"
+      "adapter": "OFFLINE_CANDIDATE",
+      "personal_review": {
+        "disposition": "PERSONAL_RSS_CANDIDATE",
+        "evidence_status": "OFFICIAL_PERSONAL_USE_TERMS_AND_RSS_HELP",
+        "route": "https://www.jobserve.com/je/en/content/help/faqs/candidate.htm",
+        "terms_evidence": "https://www.jobserve.com/gb/en/content/about/terms-and-conditions.htm",
+        "restriction": "Owner's saved-search feed only; no shared corpus or redistribution"
+      }
     },
     {
       "id": 64,
@@ -587,7 +857,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 65,
@@ -596,7 +870,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 66,
@@ -605,7 +883,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 67,
@@ -614,7 +896,11 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     },
     {
       "id": 68,
@@ -623,7 +909,11 @@
       "discovery": "EXISTING / route and permission revalidation pending",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      }
     },
     {
       "id": 69,
@@ -632,7 +922,11 @@
       "discovery": "EXISTING / route and permission revalidation pending",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      }
     },
     {
       "id": 70,
@@ -641,7 +935,23 @@
       "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
       "permission": "UNVERIFIED",
       "method": null,
-      "enabled": false
+      "enabled": false,
+      "personal_review": {
+        "disposition": "IDENTITY_AND_ROUTE_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY"
+      }
     }
-  ]
+  ],
+  "use_policy": {
+    "purpose": "personal noncommercial job search for one owner only",
+    "storage": "private owner-scoped; no redistribution or shared multi-user corpus without separate permission",
+    "precedence": [
+      "official API",
+      "personal RSS or email alerts",
+      "public HTML/browser only after terms and robots review"
+    ],
+    "limits": "minimal metadata and source links; bounded requests, honor cooldowns, no access-control circumvention",
+    "activation_authorized": false,
+    "approved": "2026-12-14"
+  }
 }
