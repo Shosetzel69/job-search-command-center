@@ -8,6 +8,7 @@ from urllib.request import Request
 from web_transport import measured_urlopen as urlopen
 
 import job_search as engine
+from geography_reference import recognize_country, recognize_scope, region_members
 
 ENDPOINT = "https://jobicy.com/api/v2/remote-jobs?count=200"
 MAX_BYTES = 10 * 1024 * 1024
@@ -32,10 +33,13 @@ def normalize(item):
     if not isinstance(item, dict) or not all(item.get(k) for k in ("id", "jobTitle", "companyName", "url")):
         raise ValueError("Malformed Jobicy listing: missing id/title/company/url")
     geo = str(item.get("jobGeo") or "").strip()
-    # Preserve country restrictions before the shared remote eligibility check.
-    countries = [name for name in engine.COUNTRY_NAME_TO_CODE if re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", geo, re.I)]
-    eligible = (not geo or geo.lower() in {"anywhere", "worldwide", "europe", "emea"}
-                or any(engine.COUNTRY_NAME_TO_CODE[country] == "RO" for country in countries))
+    # jobGeo is a dedicated applicant geography field, not arbitrary prose.
+    code = recognize_country(geo)
+    scope = recognize_scope(geo)
+    countries = [engine.COUNTRY_NAMES.get(code, geo)] if code else []
+    if code:
+        scope = "Country"
+    eligible = code == "RO" or scope == "Worldwide" or "RO" in region_members(scope)
     return {
         "romania_eligible": eligible,
         "id": "jobicy:" + str(item["id"]),
@@ -44,6 +48,9 @@ def normalize(item):
         "description": plain_text(item.get("jobDescription") or item.get("jobExcerpt")),
         "location": "Worldwide" if geo.lower() == "anywhere" else geo,
         "countries": countries,
+        "country_codes": [code] if code else [],
+        "remote_scope": scope,
+        "remote_eligibility_evidence": {"field": "jobGeo", "value": geo} if geo else None,
         "remote": True,
         "work_arrangement": "remote",
         "employment_statuses": engine.list_values(item.get("jobType")),

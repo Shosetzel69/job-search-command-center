@@ -55,6 +55,27 @@ class OrchestrationTests(unittest.TestCase):
         for name in ("Arc.dev", "Welcome to the Jungle", "CGI"):
             self.assertTrue(orchestration.policy_excluded({"name": name}))
 
+    def test_dq01_review_holds_are_dev_only_and_prevent_collection(self):
+        rows = [{"id": sid, "name": reason.split(":", 1)[0],
+                 "url": "https://example.com/jobs", "active": True,
+                 "validation_status": "validated", "approval_status": "approved"}
+                for sid, reason in orchestration.DEV_SOURCE_REVIEW_HOLDS.items()]
+        snapshot = {"sources": rows}
+        before = copy.deepcopy(snapshot)
+        self.assertEqual(len(rows), 13)
+        with patch.dict(os.environ, {"APP_ENV": "dev"}):
+            plan = orchestration.build_plan(snapshot)
+        self.assertTrue(all(x["status"] == "inactive" and not x["active"]
+                            and x["outcome"] == "validation_pending" for x in plan))
+        self.assertEqual(snapshot, before)
+        with patch.dict(os.environ, {"APP_ENV": "prod"}):
+            prod_plan = orchestration.build_plan({"sources": [rows[0]]})
+        self.assertEqual(prod_plan[0]["status"], "pending")
+        with patch.dict(os.environ, {"APP_ENV": "dev"}):
+            control = orchestration.build_plan({"sources":[{"id":"src-07fe3d5c",
+                "name":"Infinity Quest","url":"https://www.i-q.net/","active":True}]})
+        self.assertEqual(control[0]["status"], "pending")
+
     def test_generic_ats_roots_are_deferred_providers(self):
         catalog = {"sources": [
             {"id": "r", "name": "Recruitee", "url": "https://recruitee.com/", "active": True},
@@ -283,6 +304,7 @@ class OrchestrationTests(unittest.TestCase):
         jobs_pipe = next(item for item in status["source_results"] if item["source"] == "JobsPipe")
         self.assertEqual(jobs_pipe["outcome"], "partial")
         self.assertEqual(jobs_pipe["records"], 1)
+        self.assertEqual(jobs_pipe["subresult_failure_counts"], {"fetch:CONNECTOR_ERROR:-": 1})
         self.assertEqual(status["records_inspected"], 2)
 
     def test_disabled_jobspipe_does_not_disable_other_sources(self):
@@ -480,6 +502,8 @@ class OrchestrationTests(unittest.TestCase):
             ("Only US residents are eligible.", "Country", ("US",)),
             ("Candidates must reside in Romania.", "Country", ("RO",)),
             ("Applicants from the European Union may apply.", "EU", ()),
+            ("Candidates must be based in Latin America.", "LATAM", ()),
+            ("Candidates must reside in Brazil.", "Country", ("BR",)),
             ("You may work from anywhere in the world.", "Worldwide", ()),
         ):
             with self.subTest(context=context):
@@ -1121,11 +1145,22 @@ class AdapterTests(unittest.TestCase):
                 "jobGeo": geo, "pubDate": NOW.isoformat(), "jobType": ["contract"]}
 
     def test_adapter_geography_and_plain_text(self):
-        for geo, eligible in [("Anywhere", True), ("Europe", True), ("Romania", True), ("USA", False), ("Canada", False)]:
+        for geo, eligible in [("Anywhere", True), ("Europe", True), ("Romania", True), ("USA", False), ("Canada", False), ("Brazil", False), ("LATAM", False), ("Mexico", False)]:
             item = jobicy.normalize(self.fixture(geo))
             self.assertEqual(engine.normalize_job_geography(item, True)[3], eligible)
             self.assertEqual(item["description"], "IT delivery & planning")
             self.assertEqual(item["source_url"], "https://jobicy.com/jobs/1")
+
+    def test_jobicy_explicit_applicant_geography_projects_non_target_countries(self):
+        import shared_corpus_repository as corpus
+        for geo, expected_scope, expected_codes in (("Brazil","Country",("BR",)),
+                ("Mexico","Country",("MX",)), ("LATAM","LATAM",()), ("Europe","Europe",())):
+            with self.subTest(geo=geo):
+                row=jobicy.normalize(self.fixture(geo))
+                row["_jscc_source_id"]="src-jobicy"
+                posting=corpus.prepare_posting(row)
+                self.assertEqual(posting.remote_scope, expected_scope)
+                self.assertEqual(posting.country_codes, expected_codes)
 
     def test_empty_feed_is_success_and_bad_schema_is_failure(self):
         with patch.object(jobicy, "urlopen") as fetch:
@@ -1265,6 +1300,17 @@ class D2ObservedAccountingTests(unittest.TestCase):
         self.assertEqual(item["scope_reconciliation"]["delta"],1)
 
 
+
+class DQ01CoverageDiagnosticsTests(unittest.TestCase):
+    def test_listing_coverage_not_schema_and_partial_reason_preserved(self):
+        item={}
+        results=[engine.CollectionResult("smartrecruiters:fixture","public_postings",True,[record()],1),
+          engine.CollectionResult("smartrecruiters:fixture","listing_coverage_partial",False,[],0,"not exhausted",error_code="LISTING_COVERAGE_INCOMPLETE",failure_stage="fetch")]
+        orchestration.record_results(item,results)
+        self.assertEqual(item["outcome"],"partial")
+        self.assertIsNone(item["error_code"])
+        self.assertEqual(item["subresult_failure_counts"],{"fetch:LISTING_COVERAGE_INCOMPLETE:-":1})
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1302,7 +1348,8 @@ class RetrieveRemainingGapTests(unittest.TestCase):
         self.assertEqual(adapter.bounded_terms(config), ("program", "programme", "project"))
         shared = {"id": "same"}
         with patch.object(adapter, "_request_json", return_value={"content":[shared], "totalFound":1}) as fetch:
-            rows, partial = adapter._bounded_summaries("Example", ("program", "project"), 200, None)
+            rows, partial, malformed = adapter._bounded_summaries("Example", ("program", "project"), 200, None)
+        self.assertEqual(malformed, 0)
         self.assertEqual(rows, [shared])
         self.assertFalse(partial)
         self.assertEqual([parse_qs(urlsplit(call.args[0]).query)["q"][0] for call in fetch.call_args_list], ["program", "project"])
@@ -1326,7 +1373,12 @@ class D2ScopeTriageTests(unittest.TestCase):
             ({"country_codes":[],"remote_scope":"Unknown"},"UNRESOLVED"),
             ({"country_codes":["RO"],"role_family":"UNKNOWN"},"UNRESOLVED"),
             ({"country_codes":["RO"],"contract_type":"unknown"},"UNRESOLVED"),
-            ({"country_codes":["CA"],"remote_scope":"EU"},"MATCHED"),
+            # Canonical country codes are applicant restrictions, not office locations.
+            ({"country_codes":["CA"],"remote_scope":"EU"},"UNRESOLVED"),
+            ({"country_codes":[],"remote_scope":"EU"},"MATCHED"),
+            ({"country_codes":["RO"],"remote_scope":"Unknown"},"UNRESOLVED"),
+            ({"country_codes":[],"remote_scope":"LATAM"},"EXCLUDED"),
+            ({"country_codes":["BR"],"remote_scope":"Country","role_family":"UNKNOWN"},"EXCLUDED"),
         ]:
             self.assertEqual(orchestration._posting_scope_decision(SimpleNamespace(**{**base,**change}),scope),expected)
         other={**scope,"role_family":"PRODUCT_AGILE","role_subfamilies":["product_owner"],"target_country_codes":["CA"],"remote_eligible_country_codes":["CA"]}

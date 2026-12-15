@@ -1,6 +1,7 @@
 // ATC-535-FP02-R6: shared current-input basis for incremental and listing queries.
 import { createHash } from 'node:crypto';
 import { FIT_ALGORITHM_VERSION } from './profile-evaluation.js';
+import { GEOGRAPHY_REFERENCE_DIGEST, GEOGRAPHY_DECISION_VERSION } from '../../shared/geography-reference.mjs';
 
 // Current evaluator and eligibility dependencies. Listing-only controls are excluded.
 const EVALUATION_KEYS = Object.freeze([
@@ -19,7 +20,7 @@ function canonical(value) {
 export function evaluationPreferenceDigest(preferences,nomenclatures) {
   const inputs=Object.fromEntries(EVALUATION_KEYS.map(key=>[key,preferences?.[key]??null]));
   return createHash('sha256').update(JSON.stringify(canonical([
-    FIT_ALGORITHM_VERSION,inputs,nomenclatures??null,
+    FIT_ALGORITHM_VERSION,GEOGRAPHY_DECISION_VERSION,GEOGRAPHY_REFERENCE_DIGEST,inputs,nomenclatures??null,
   ]))).digest('hex');
 }
 

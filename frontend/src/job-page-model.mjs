@@ -52,6 +52,13 @@ export function buildJobsPath({ filters = {}, cursor = null, limit = jobPageSize
   return '/me/jobs?' + params.toString();
 }
 
+// The read-only quality queue is independent of remembered Feed filters.
+export function buildDataQualityPath(cursor = null) {
+  const params = new URLSearchParams({result_view:'data_quality',limit:'20',prefetch:'0',sort:'publication',dir:'desc'});
+  if (cursor) params.set('cursor', String(cursor));
+  return '/me/jobs?' + params.toString();
+}
+
 // Any filter or view change invalidates cursor history, including GUI-only filters.
 export function pageRequestKey({filters = {}, view = 'jobs', kpiFilter = 'all'} = {}) {
   return JSON.stringify({

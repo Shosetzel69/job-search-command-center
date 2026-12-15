@@ -16,14 +16,18 @@ class PublicBoardAdapterTests(unittest.TestCase):
 
     def test_mantu_uses_public_brand_links(self):
         spec = boards.PUBLIC_BOARD_SOURCES["Mantu"]
-        self.assertEqual(spec["kind"], "linked_jobs")
-        self.assertEqual(spec["url"], "https://careers.mantu.com/brands/mantu")
-        html = '<a href="/brands/amaris-consulting/jobs/45293">Project Manager</a> Brussels Belgium Permanent Job'
-        with patch.object(boards, "_fetch", return_value=(200, "text/html", html.encode())):
-            rows = boards._linked_job_board(spec["url"], "Mantu", spec["job_path"])
-        self.assertEqual(len(rows), 1)
+        self.assertEqual(spec["kind"], "rendered_links")
+        self.assertEqual(spec["url"], "https://careers.mantu.com/jobs")
+        html = ('<a href="/brands/amaris-consulting/jobs/45293">Project Manager</a> Brussels Belgium Permanent Job'
+                '<a href="/brands/mantu/jobs/financial-accounts-manager-f-m-x-45955">Financial Accounts Manager</a>'
+                '<a href="https://other.example/brands/mantu/jobs/45956">External</a>')
+        with patch.object(boards.browser, "render", return_value=(spec["url"], html, {"browser_status":"rendered"})):
+            rows = boards._rendered_career_board(spec["url"], "Mantu", spec["job_path"])
+        self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]["job_title"], "Project Manager")
         self.assertIn("Belgia", rows[0]["countries"])
+        self.assertEqual([row["id"] for row in rows], ["mantu:45293","mantu:45955"])
+        self.assertTrue(rows[1]["source_url"].endswith("-45955"))
 
     def test_altia_bizneo_paginates_public_jobs(self):
         pages = {
@@ -250,6 +254,27 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertEqual(rows[0]["company"],"EU Agency")
         self.assertIn("Belgia",rows[0]["countries"])
         self.assertEqual(rows[0]["date_posted"],"2026-09-25T00:00:00+00:00")
+
+    def test_eu_careers_alternate_maps_contract_and_dates_from_verified_headers(self):
+        base = boards.PUBLIC_BOARD_SOURCES["EU Careers / EPSO"]["url"]
+        headers = "<tr>" + "".join("<th>" + h + "</th>" for h in
+            ["Title","Contract type","Grade","Institution/EU body","Location(s)","Deadline","Post date"]) + "</tr>"
+        row = """<tr><td><a href="/en/job-opportunities/project-officer/example-123">IT Project Officer</a></td>
+          <td>Contract staff</td><td>FG IV</td><td>EU Agency</td><td>Brussels (Belgium)</td>
+          <td>20/12/2026 - 12:00</td><td>15/12/2026</td></tr>"""
+        with patch.object(boards,"PublicClient") as factory:
+            client = factory.return_value
+            client.get.side_effect = [(base+"?order=created&sort=desc&page=0", "<table>"+headers+row+"</table>"),
+                (base+"?order=created&sort=desc&page=1", "<table>"+headers+"</table>")]
+            rows = boards._eu_careers(base)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["date_posted"],"2026-12-15T00:00:00+00:00")
+        self.assertEqual(rows[0]["employment_statuses"],["Contract staff"])
+        self.assertIn("20/12/2026",rows[0]["description"])
+        with patch.object(boards,"PublicClient") as factory:
+            factory.return_value.get.return_value = (base+"?order=created&sort=desc&page=0", "<table>"+row+"</table>")
+            with self.assertRaisesRegex(ValueError,"headings"):
+                boards._eu_careers(base)
 
     def test_remotive_public_api_normalizes_jobs(self):
         rows = boards._remotive({"jobs":[{
@@ -634,6 +659,25 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertIn("Tarile de Jos",rows[0]["countries"])
         self.assertIn("Contract",rows[0]["employment_statuses"])
         self.assertTrue(rows[0]["source_url"].endswith("#ref-75221"))
+
+    def test_nextventures_preserves_real_heading_links_and_rejects_untrusted(self):
+        html = """<section>
+          <div>Ref: #76249</div><a href="/jobs/technical-project-manager-europe-remote/"><h4>Technical Project Manager</h4></a>
+          <div>Contract</div>
+          <div>Ref: #76233</div><h4><a href="https://next-ventures.com/jobs/project-manager/">Project Manager</a></h4>
+          <div>Permanent</div>
+          <div>Ref: #12345</div><h4><a href="https://other.example/jobs/pm/">PM</a></h4>
+          <div>Ref: #12346</div><h4><a href="/jobs/a/">A</a><a href="/jobs/b/">B</a></h4>
+          <div>Ref: #12347</div><h4><a href="/jobs/category/">Category</a></h4>
+        </section>"""
+        with patch.object(boards,"_fetch",return_value=(200,"text/html",html.encode())):
+            rows=boards._nextventures("https://next-ventures.com/jobs/")
+        self.assertEqual(len(rows),5)
+        self.assertEqual(rows[0]["source_url"],"https://next-ventures.com/jobs/technical-project-manager-europe-remote/")
+        self.assertEqual(rows[1]["source_url"],"https://next-ventures.com/jobs/project-manager/")
+        self.assertTrue(rows[2]["source_url"].endswith("#ref-12345"))
+        self.assertTrue(rows[3]["source_url"].endswith("#ref-12346"))
+        self.assertTrue(rows[4]["source_url"].endswith("#ref-12347"))
 
     def test_hays_romania_extracts_job_detail_links(self):
         html='''<section>
@@ -1292,6 +1336,98 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertEqual(detail["date_updated"],"2026-11-16")
         self.assertEqual(detail["_jscc_field_provenance"]["work_mode"],"JOB_DETAIL_HTML")
 
+
+    def test_wellfound_verified_applicant_latam_is_not_office_brazil(self):
+        import json
+        import shared_corpus_repository as corpus
+        job = {"@type": "JobPosting", "title": "Project Manager", "description": "Coordinate delivery.",
+               "hiringOrganization": {"name": "Fuse"},
+               "jobLocationType": "TELECOMMUTE",
+               "jobLocation": {"address": {"addressLocality": "Rio de Janeiro", "addressCountry": "BR"}}}
+        prefix = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        url = "https://wellfound.com/jobs/5153949-finance-accounting-associate-clone"
+        listing = "https://wellfound.com/role/project-manager"
+        for label in ("<div>Hires remotely in Latin America</div>",
+                      "<div>Hires remotely in</div><div>Latin America</div>"):
+            with self.subTest(label=label):
+                html = prefix + "<h1>Project Manager at Fuse</h1><div>Remote only</div>" + label
+                row = boards._record("Wellfound", "5153949", "Project Manager", "Nespecificata", "", url)
+                with patch.object(boards.PublicClient, "get", return_value=(url, html)):
+                    records, unresolved = boards.protect_context_records([row], "Wellfound", "linked_jobs", listing)
+                self.assertEqual(unresolved, 0)
+                detail = records[0]
+                self.assertEqual(detail["remote_scope"], "LATAM")
+                self.assertEqual(detail["office_country_codes"], ["BR"])
+                self.assertEqual(detail["country_codes"], [])
+                detail["_jscc_source_id"] = "src-wellfound"
+                posting = corpus.prepare_posting(detail)
+                self.assertEqual(posting.remote_scope, "LATAM")
+                self.assertEqual(posting.country_codes, ())
+        for html in (prefix + "<h1>Other role</h1><div>Hires remotely in Latin America</div>",
+                     prefix + "<h1>Project Manager at Fuse</h1><h2>About us</h2><p>Hires remotely in Latin America</p>"):
+            detail = boards._single_detail_jobposting(html, "Project Manager", "Wellfound")
+            boards._wellfound_applicant_geography(html, "Project Manager", detail)
+            self.assertNotIn("remote_scope", detail)
+        detail = boards._single_detail_jobposting(prefix, "Project Manager", "Wellfound")
+        boards._wellfound_applicant_geography(prefix + "<h1>Project Manager</h1><div>Hires remotely in Latin America</div><div>Hires remotely in Europe</div>", "Project Manager", detail)
+        self.assertEqual(detail["remote_scope"], "unknown")
+        self.assertEqual(detail["country_codes"], [])
+
+
+    def test_hipo_explicit_hybrid_overrides_telecommute_regression(self):
+        # Reconstructed minimal fixtures from #87 comment 7691608587 (H1/H2).
+        import json
+        listing = "https://www.hipo.ro/locuri-de-munca/cautajob/project-manager"
+        for identity, title, locality in (
+            ("274577", "Internal Project Manager with Polish", "Cluj Napoca"),
+            ("274180", "Project Manager Data Risk and Finance", "BUCURESTI"),
+        ):
+            with self.subTest(identity=identity):
+                job = {"@type": "JobPosting", "title": title, "description": "Coordinate delivery.",
+                       "jobLocationType": "TELECOMMUTE",
+                       "jobLocation": {"address": {"addressLocality": locality, "addressCountry": "RO"}},
+                       "applicantLocationRequirements": {"@type": "Country", "name": "Romania"}}
+                html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+                html += '<h1>' + title + '</h1><p>Remote work: Hybrid</p>'
+                url = "https://www.hipo.ro/locuri-de-munca/locuri_de_munca/" + identity + "/example"
+                row = boards._record("Hipo", identity, title, "Nespecificata", "", url)
+                with patch.object(boards.PublicClient, "get", return_value=(url, html)):
+                    rows, unresolved = boards.protect_context_records([row], "Hipo", "hipo", listing)
+                self.assertEqual(unresolved, 0)
+                detail = rows[0]
+                self.assertEqual(detail["work_mode"], "hybrid")
+                self.assertEqual(detail["work_arrangement"], "hybrid")
+                self.assertFalse(detail["remote"])
+                self.assertTrue(detail["hybrid"])
+                self.assertEqual(detail["countries"], [boards.engine.COUNTRY_NAMES["RO"]])
+                self.assertNotIn("remote_locations", detail)
+                self.assertEqual(detail["_jscc_field_provenance"]["work_mode"], "JOB_DETAIL_HTML")
+                self.assertEqual(detail["work_mode_evidence"], {"jsonld": "remote", "html": "hybrid"})
+
+    def test_hipo_mode_override_uses_correct_geography(self):
+        import json
+        job = {"@type": "JobPosting", "title": "Project Manager", "description": "Coordinate delivery.",
+               "jobLocationType": "TELECOMMUTE",
+               "jobLocation": {"address": {"addressLocality": "Warsaw", "addressCountry": "PL"}},
+               "applicantLocationRequirements": {"@type": "Country", "name": "Romania"}}
+        html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        remote = boards._single_detail_jobposting(html, "Project Manager", "Hipo")
+        self.assertEqual(remote["countries"], ["Romania"])
+        for mode in ("hybrid", "onsite"):
+            with self.subTest(mode=mode):
+                local = boards._single_detail_jobposting(html, "Project Manager", "Hipo", labelled_mode=mode)
+                self.assertEqual(local["countries"], [boards.engine.COUNTRY_NAMES["PL"]])
+                self.assertFalse(local["remote"])
+                self.assertNotIn("remote_locations", local)
+        # A labelled remote role still uses explicit applicant restrictions,
+        # not the structured office address, even when JSON-LD says hybrid.
+        job["jobLocationType"] = "hybrid"
+        html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        remote = boards._single_detail_jobposting(html, "Project Manager", "Hipo", labelled_mode="remote")
+        self.assertEqual(remote["countries"], ["Romania"])
+        self.assertTrue(remote["remote"])
+        self.assertFalse(remote["hybrid"])
+
     def test_socgen_labelled_detail_distinguishes_publication_and_start(self):
         html='''<h1>Junior Project Manager</h1><p>Internship</p>
         <p>Luxembourg, Luxembourg Hybrid</p><p>Reference 26000M0G</p>
@@ -1562,7 +1698,7 @@ class PublicBoardAdapterTests(unittest.TestCase):
     def test_eu_careers_route_uses_current_selection_portal(self):
         self.assertEqual(
             boards.PUBLIC_BOARD_SOURCES["EU Careers / EPSO"]["url"],
-            "https://selection.eu-careers.europa.eu/en/job-opportunities/open-vacancies/cast",
+            "https://eu-careers.europa.eu/en/temporary-agents-other-institutions-vacancies",
         )
 
     def test_torre_route_uses_first_party_parent_host_for_browser_scope(self):
@@ -1738,6 +1874,33 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertFalse(boards.source_supported("Unknown Board"))
 
 
+
+class DQ01FailedRouteContractTests(unittest.TestCase):
+    def test_linked_failed_routes_distinguish_missing_structure_and_http_status(self):
+        from urllib.error import HTTPError
+        import source_orchestration as orchestration
+        for provider in ("Hays Romania","Mantu","GitHub","Fujitsu Belgium"):
+            spec=boards.PUBLIC_BOARD_SOURCES[provider]
+            with self.subTest(provider=provider):
+                with patch.object(boards,"_fetch",return_value=(200,"text/html",b"<html><h1>Careers</h1></html>")):
+                    with self.assertRaises(ValueError):
+                        boards._linked_job_board(spec["url"],provider,spec["job_path"])
+                for status,expected in ((401,"AUTH_REQUIRED"),(403,"ACCESS_DENIED"),(429,"RATE_LIMITED"),(503,"HTTP_SERVER_ERROR")):
+                    with patch.object(boards,"_fetch",return_value=(status,"text/html",b"blocked")) as fetch:
+                        with self.assertRaises(HTTPError) as error:
+                            boards._linked_job_board(spec["url"],provider,spec["job_path"])
+                        self.assertEqual(orchestration.classify_exception(error.exception)[0],expected)
+                        self.assertEqual(fetch.call_count,1)
+
+    def test_rendered_failed_routes_no_links_is_not_verified_empty(self):
+        for provider in ("PowerToFly","Torre","Serco Europe"):
+            spec=boards.PUBLIC_BOARD_SOURCES[provider]
+            with self.subTest(provider=provider),patch.object(boards.browser,"render",return_value=(spec["url"],"<html><h1>Careers</h1></html>",{})):
+                with self.assertRaises(ValueError):
+                    boards._rendered_career_board(spec["url"],provider,spec["job_path"])
+        with self.assertRaises(ValueError):
+            boards._heading_list_records_from_html("<html></html>","https://example.test/","Vector Synergy")
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1758,12 +1921,24 @@ class RetrievePublicDetailTests(unittest.TestCase):
                 for i,title in enumerate(["Software Engineer","Delivery Manager"])]
         config = {"target_role_families":["PROJECT_DELIVERY_MANAGEMENT"],
                   "target_role_subfamilies":["delivery_management"]}
+        reasons = {}
         with patch.object(boards.PublicClient, "get", side_effect=ValueError("detail unavailable")) as get:
             result, unresolved = boards.protect_context_records(rows, "Societe Generale", "socgen",
-                "https://example.com/jobs", max_details=1, config=config)
+                "https://example.com/jobs", max_details=1, config=config, detail_diagnostics=reasons)
+        self.assertEqual(reasons, {"DETAIL_PARSE_UNVERIFIED": 1, "DETAIL_REQUEST_CAP": 1})
         self.assertEqual(get.call_args.args[0], "https://example.com/jobs/1")
         self.assertEqual({row["id"] for row in result}, {"0","1"})
         self.assertEqual(unresolved,2)
+
+    def test_detail_denial_stops_same_origin_followups(self):
+        rows = [{"id": str(i), "job_title": "Project Manager", "source_url": f"https://example.com/jobs/{i}"} for i in range(3)]
+        reasons = {}
+        with patch.object(boards.PublicClient, "get", side_effect=boards.FetchError("denied", "blocked", 403)) as get:
+            retained, unresolved = boards.protect_context_records(rows, "Wellfound", "linked_jobs", "https://example.com/jobs", detail_diagnostics=reasons)
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(len(retained), 3)
+        self.assertEqual(unresolved, 3)
+        self.assertEqual(reasons, {"ACCESS_DENIED": 3})
 
     def test_crossover_card_salary_never_becomes_description_location_or_employer(self):
         raw = {"id":"legacy-1","job_title":"Project Manager","company":"$100,000 USD/year","source_url":"https://www.crossover.com/jobs","description":"$100,000 USD/year","location":"$100,000 USD/year","date_posted":"2026-11-14"}

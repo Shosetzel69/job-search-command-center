@@ -19,6 +19,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from urllib.parse import urlsplit
 
 import nomenclatures as canonical_nomenclatures
+from geography_reference import recognize_country, recognize_scope
 import role_taxonomy
 from job_identity import canonical_url
 
@@ -153,18 +154,7 @@ def _contract_type(record: Mapping[str, Any]) -> str:
 
 
 def _normalize_remote_scope(value: object) -> str:
-    normalized = role_taxonomy.normalize_title(value)
-    if not normalized:
-        return "unknown"
-    if normalized in {"worldwide", "global", "global remote", "anywhere", "work from anywhere", "anywhere in the world"}:
-        return "Worldwide"
-    if normalized == "emea":
-        return "EMEA"
-    if normalized in {"eu", "europe", "european union", "eu only", "europe only", "within europe", "across europe"}:
-        return "EU"
-    if normalized in {"country", "country only", "national", "specific country"}:
-        return "Country"
-    return "unknown"
+    return recognize_scope(_text(value))
 
 
 def _trusted_posting_description(record: Mapping[str, Any]) -> str:
@@ -184,8 +174,6 @@ def _explicit_remote_geography(record: Mapping[str, Any]) -> tuple[str, tuple[st
     description = _trusted_posting_description(record)
     if not description:
         return "unknown", (), ""
-    aliases = canonical_nomenclatures.country_name_to_code(_nomenclatures())
-    active = canonical_nomenclatures.active_country_codes(_nomenclatures())
     matches = []
     for sentence in re.split(r"(?<=[.!?;])\s+|\n+", description):
         clause = sentence.strip().rstrip(".;!").strip()
@@ -203,19 +191,17 @@ def _explicit_remote_geography(record: Mapping[str, Any]) -> tuple[str, tuple[st
         place = next(value for value in match.groupdict().values() if value)
         place = re.sub(r"^(?:the\s+)", "", place.strip(), flags=re.I)
         place = re.sub(r"\s+only$", "", place, flags=re.I)
-        key = place.casefold()
-        if key in {"worldwide", "anywhere", "anywhere in the world"}:
-            matches.append(("Worldwide", (), clause))
-        elif key == "emea":
-            matches.append(("EMEA", (), clause))
-        elif key in {"eu", "european union"}:
-            matches.append(("EU", (), clause))
+        scope = recognize_scope(place)
+        if scope in {"Worldwide", "EMEA", "EU", "Europe", "LATAM"}:
+            matches.append((scope, (), clause))
         else:
-            code = aliases.get(key) or (place.upper() if place.upper() in active else None)
+            code = recognize_country(place)
             if code:
                 matches.append(("Country", (code,), clause))
     distinct = {(scope, codes) for scope, codes, _ in matches}
-    if len(distinct) != 1:
+    if len(distinct) > 1:
+        return "unknown", (), "CONFLICT: " + " | ".join(clause for _, _, clause in matches)
+    if not distinct:
         return "unknown", (), ""
     return matches[0]
 
@@ -224,9 +210,16 @@ def _remote_scope(record: Mapping[str, Any], work_mode: str, country_codes: tupl
     if work_mode != "remote":
         return "unknown"
     explicit = _text(record.get("remote_scope"))
+    scope, codes, evidence = _explicit_remote_geography(record)
+    if scope == "unknown" and evidence:
+        return "unknown"
     if explicit:
-        return _normalize_remote_scope(explicit)
-    scope, codes, _ = _explicit_remote_geography(record)
+        normalized = _normalize_remote_scope(explicit)
+        if normalized == "unknown":
+            return "unknown"
+        if scope != "unknown" and (normalized != scope or (scope == "Country" and country_codes and set(codes) != set(country_codes))):
+            return "unknown"
+        return normalized
     if scope != "unknown":
         if country_codes and (scope != "Country" or set(codes) != set(country_codes)):
             return "unknown"
@@ -237,7 +230,7 @@ def _remote_scope(record: Mapping[str, Any], work_mode: str, country_codes: tupl
     location = _text(record.get("location") or record.get("short_location"))
     location = re.sub(r"^remote\s*[-:,/]\s*", "", location, flags=re.I)
     exact_location_scope = _normalize_remote_scope(location)
-    if exact_location_scope in {"Worldwide", "EMEA", "EU"}:
+    if exact_location_scope in {"Worldwide", "EMEA", "EU", "Europe", "LATAM"}:
         return exact_location_scope
     # Dedicated remote-location labels are allowed; ordinary description words
     # and general office/client locations cannot imply worldwide eligibility.
@@ -295,44 +288,36 @@ def _nomenclatures() -> dict[str, Any]:
 
 
 def _work_mode(record: Mapping[str, Any]) -> str:
-    raw = _text(record.get("work_arrangement") or record.get("work_mode") or record.get("mode"))
-    if bool(record.get("remote")):
+    raw = _text(record.get("work_mode") or record.get("work_arrangement") or record.get("mode"))
+    explicit = canonical_nomenclatures.normalize_work_mode(raw, _nomenclatures())
+    if explicit != "unknown":
+        return explicit
+    if record.get("remote") is True and record.get("hybrid") is True:
+        return "unknown"
+    if record.get("remote") is True:
         return "remote"
-    if bool(record.get("hybrid")):
+    if record.get("hybrid") is True:
         return "hybrid"
-    return canonical_nomenclatures.normalize_work_mode(raw, _nomenclatures())
+    return "unknown"
 
 
 def _country_codes(record: Mapping[str, Any]) -> tuple[str, ...]:
     codes: set[str] = set()
-    active = canonical_nomenclatures.active_country_codes(_nomenclatures())
-    aliases = canonical_nomenclatures.country_name_to_code(_nomenclatures())
-
     raw_values: list[object] = []
     if isinstance(record.get("country_codes"), list):
         raw_values.extend(record["country_codes"])
     raw_values.extend([record.get("country_code"), record.get("job_country_code")])
-
     countries = record.get("countries")
     if isinstance(countries, list):
         raw_values.extend(countries)
     elif countries:
         raw_values.append(countries)
-
     for value in raw_values:
         if isinstance(value, Mapping):
             value = value.get("code") or value.get("country") or value.get("name")
-        text = _text(value)
-        if not text:
-            continue
-        upper = text.upper()
-        if upper in active:
-            codes.add(upper)
-            continue
-        mapped = aliases.get(text.casefold())
-        if mapped:
-            codes.add(mapped)
-
+        code = recognize_country(_text(value))
+        if code:
+            codes.add(code)
     return tuple(sorted(codes))
 
 
@@ -562,14 +547,27 @@ def prepare_posting(record: Mapping[str, Any], source_hint: str | None = None) -
     work_mode = _work_mode(record)
     if work_mode == "remote":
         geo_scope, geo_codes, geo_evidence = _explicit_remote_geography(record)
-        if geo_scope != "unknown" and geo_evidence:
-            record["remote_eligibility_evidence"] = geo_evidence
+        if geo_evidence:
+            record["remote_description_evidence"] = geo_evidence
+            if "remote_eligibility_evidence" not in record:
+                record["remote_eligibility_evidence"] = geo_evidence
             if not country_codes and geo_scope == "Country":
                 country_codes = geo_codes
     contract_type = _contract_type(record)
     # Canonical and retained posting payload must agree after normalization.
     record["contract_type"] = contract_type
     remote_scope = _remote_scope(record, work_mode, country_codes)
+    if work_mode == "remote" and remote_scope == "unknown":
+        # Preserve evidence but never let contradictory country codes revive an unknown restriction.
+        record["unresolved_remote_country_codes"] = list(country_codes)
+        country_codes = ()
+    record["work_mode"] = work_mode
+    record["work_arrangement"] = work_mode
+    record["remote"] = work_mode == "remote"
+    record["hybrid"] = work_mode == "hybrid"
+    record["country_codes"] = list(country_codes)
+    record["remote_scope"] = remote_scope
+    record["geography_normalization_version"] = "geo-evidence-v1"
     seniority = _seniority(record)
     role_subfamily = tuple(role_details["role_subfamily"])
     confidence = 1.0 if classification_status == "matched" else 0.0

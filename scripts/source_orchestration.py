@@ -83,6 +83,29 @@ def policy_excluded(source):
     return str(source.get("name") or "").strip().casefold() in POLICY_EXCLUDED_SOURCE_NAMES
 
 
+# DQ01 reviewed stop dispositions, not a catalog mutation or permanent exclusion.
+# Release or revision of a hold requires separate reviewed provider evidence.
+DEV_SOURCE_REVIEW_HOLDS = {
+    "src-c449712a": "Jobgether: ACCESS_DENIED; explicit source permission required; run 49658609221",
+    "src-0d30c544": "Mantu: ACCESS_DENIED robots HTTP 403; run 49661215390",
+    "src-60eb92d7": "EU Careers / EPSO: RATE_LIMITED HTTP 429; run 49661618478",
+    "src-01389b06": "eFinancialCareers: ACCESS_DENIED; historical run fdf06dba",
+    "src-ab8eef5d": "SoftServe: ACCESS_DENIED; historical run fdf06dba",
+    "src-63ad859c": "W Talent: ACCESS_DENIED; historical run fdf06dba",
+    "src-cd35311d": "ING Careers: RATE_LIMITED; historical run fdf06dba",
+    "src-db53eef5d": "Deutsche Bank: RATE_LIMITED; historical run fdf06dba",
+    "src-06a35de2": "Accenture: RATE_LIMITED; historical run fdf06dba",
+    "src-151ed5ae": "eJobs: Written permission for external storage/reuse not established; issue 87 comment 7751773448",
+    "src-051631b2": "PowerToFly: Automated access restricted; issue 87 comment 7751773448",
+    "src-6f69f067": "Remote.co: Automated access restricted; issue 87 comment 7751773448",
+    "src-5ba28ea2": "FlexJobs: Automated access restricted; issue 87 comment 7751773448",
+}
+
+
+def source_review_hold(source):
+    return DEV_SOURCE_REVIEW_HOLDS.get(str(source.get("id") or "").strip())
+
+
 def _source_route(source):
     """Resolve the public provider route without broadening any non-Zoho gate."""
     static = ATS_ROUTES.get(source.get("name"))
@@ -340,6 +363,7 @@ def emit_source_final(run_id, item):
         quality_disposition=item.get("quality_disposition"),
         quality_counts=item.get("quality_counts"),
         quality_issues=item.get("quality_issues"),
+        subresult_failure_counts=item.get("subresult_failure_counts"),
         error_code=item.get("error_code"),
         failure_stage=item.get("failure_stage"),
         http_status=item.get("http_status"),
@@ -473,6 +497,15 @@ def build_plan(catalog):
                 "records": 0, "error": None, "failure_reason": None,
                 "error_code": None, "failure_stage": None, "http_status": None,
                 "policy_excluded": excluded_by_policy}
+        hold = source_review_hold(source) if str(os.environ.get("APP_ENV") or "").strip().lower() == "dev" else None
+        if hold:
+            # Stop before any route override or collector; retain the catalog row.
+            if route:
+                item["connector_config"] = route
+            item.update(active=False, status="inactive", outcome="validation_pending",
+                        error=hold, failure_reason=hold)
+            plan.append(item)
+            continue
         if excluded_by_policy:
             reason = "Excluded operationally by project source policy"
             item.update(status="inactive", outcome="excluded_policy", error=reason, failure_reason=reason)
@@ -610,34 +643,20 @@ def _posting_scope_decision(posting, scope):
     for region in excluded_regions:
         excluded.update(engine.REGION_COUNTRIES.get(region,set()))
     countries=set(posting.country_codes or [])
-    if countries & excluded:
-        return "EXCLUDED"
     remote=posting.work_mode=="remote"
-    remote_scope=str(posting.remote_scope or "").casefold()
     authorized=set(scope.get("remote_eligible_country_codes") or [])
-    if remote and remote_scope=="worldwide":
-        pass
-    elif remote and remote_scope in {"eu","emea"}:
-        region=remote_scope.upper()
-        if region in excluded_regions:
+    if remote:
+        from geography_reference import remote_geography_decision
+        decision=remote_geography_decision(posting.remote_scope, countries, allowed_countries,
+            excluded, authorized, bool(allowed_countries or target_regions), excluded_regions)
+        if decision["state"]=="INELIGIBLE":
             return "EXCLUDED"
-        members=set(engine.REGION_COUNTRIES.get(region,set()))
-        if region=="EMEA":
-            members.update(engine.REGION_COUNTRIES.get("EU",set()))
-        if allowed_countries and not (allowed_countries & members) and region not in target_regions:
-            if region=="EU":
-                return "EXCLUDED"
-            unknown=True
-        if authorized and not (authorized & members):
-            if region=="EU":
-                return "EXCLUDED"
+        if decision["state"]=="UNKNOWN" and (allowed_countries or target_regions or excluded or excluded_regions or authorized):
             unknown=True
     elif countries:
-        if allowed_countries and not (countries & allowed_countries):
+        if countries & excluded or (allowed_countries and not (countries & allowed_countries)):
             return "EXCLUDED"
-        if remote and authorized and not (countries & authorized):
-            return "EXCLUDED"
-    elif allowed_countries or target_regions or excluded or excluded_regions or (remote and authorized):
+    elif allowed_countries or target_regions or excluded or excluded_regions:
         unknown=True
     return "UNRESOLVED" if unknown else "MATCHED"
 
@@ -956,6 +975,14 @@ def record_results(item, results):
     if item.get("error") and not item.get("failure_reason"):
         item["failure_reason"] = item["error"]
 
+    # Preserve bounded structured causes independently of the legacy hard-failure fields.
+    causes = {}
+    for result in failed:
+        code = result.error_code or error_code_for_http_status(result.http_status) or "CONNECTOR_ERROR"
+        stage = result.failure_stage or "fetch"
+        key = f"{stage}:{code}:{result.http_status if result.http_status is not None else '-'}"
+        causes[key] = causes.get(key, 0) + 1
+    item["subresult_failure_counts"] = dict(sorted(causes.items()))
     item["queries"] = [{
         "query": result.query,
         "status": "completed" if result.ok else "failed",

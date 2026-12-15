@@ -269,6 +269,15 @@ class SharedCorpusProjectionTests(unittest.TestCase):
             "remote_scope": "worldwide",
         })
         self.assertEqual(alias.remote_scope, "Worldwide")
+        conflict = repository.prepare_posting({
+            "_jscc_source_id": "src-1", "id": "conflict-1", "title": "Technical Project Manager",
+            "company": "Example", "work_mode": "remote", "country_codes": ["RO"],
+            "description": "Candidates must reside in Brazil.",
+            "_jscc_field_provenance": {"description": "JOB_DETAIL_HTML"},
+        })
+        self.assertEqual(conflict.remote_scope, "unknown")
+        self.assertEqual(conflict.country_codes, ())
+        self.assertEqual(conflict.payload["unresolved_remote_country_codes"], ["RO"])
         self.assertEqual(posting.classification_status, "matched")
         self.assertEqual(posting.classification_confidence, 1.0)
         self.assertEqual(posting.classification_version, repository._taxonomy()["taxonomy_version"])
@@ -303,6 +312,8 @@ class SharedCorpusProjectionTests(unittest.TestCase):
             self.assertEqual(repository._work_mode({"work_mode": "Hybrid"}), "hybrid")
             self.assertEqual(repository._work_mode({"mode": "Onsite"}), "onsite")
             self.assertEqual(repository._work_mode({"work_mode": "provider-special"}), "unknown")
+            self.assertEqual(repository._work_mode({"work_mode": "hybrid", "remote": True}), "hybrid")
+            self.assertEqual(repository._work_mode({"remote": True, "hybrid": True}), "unknown")
 
     def test_url_is_fallback_identity(self):
         with patch.object(repository, "_role_family", return_value=("UNKNOWN", "unknown")):

@@ -316,12 +316,18 @@ test('Eligibility v1 is tri-state and only explicit contradiction excludes', () 
       nomenclatures,
     ),
     {
-      state:'UNKNOWN',
-      reason_code:'GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN',
-      reasons:['GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN','REMOTE_AUTHORIZATION_SCOPE_UNKNOWN'],
+      state:'INELIGIBLE',
+      reason_code:'OUTSIDE_TARGET_GEOGRAPHY',
+      reasons:['OUTSIDE_TARGET_GEOGRAPHY'],
     },
-    'EMEA without a canonical membership proof must not be falsely excluded',
+    'The versioned EMEA membership excludes a disjoint US-only profile',
   );
+  for (const [scope, codes] of [['LATAM',[]],['Country',['BR']],['Country',['MX']]]) {
+    assert.equal(evaluateEligibility({...row,remote_scope:scope,country_codes:codes,role_family:'UNKNOWN'}, criteria, nomenclatures).state,'INELIGIBLE');
+  }
+  assert.equal(evaluateEligibility({...row,remote_scope:'Worldwide',country_codes:[],payload:{office_country_codes:['BR']}}, criteria, nomenclatures).state,'ELIGIBLE');
+  assert.equal(evaluateEligibility({...row,remote_scope:'Worldwide',country_codes:['BR']}, criteria, nomenclatures).state,'INELIGIBLE');
+  assert.equal(evaluateEligibility({...row,remote_scope:'unknown',country_codes:['RO']}, criteria, nomenclatures).state,'UNKNOWN');
 });
 
 test('ATC-489-02 migration encodes Search Profile criteria and shared classification versioning', async () => {
@@ -790,7 +796,7 @@ test('preferred source dates preserve day-only precision and never substitute a 
   assert.deepEqual(sourcePostingDates(row,now),{retrieve_date:'2026-11-15T13:00:00.000Z',publication_date:'2026-11-13',publication_precision:'date'});
   assert.deepEqual(sourcePostingDates({payload:{date_posted:'2026-11-13'},posting_last_seen_at:row.posting_last_seen_at},now),{retrieve_date:'2026-11-15T13:00:00.000Z',publication_date:null,publication_precision:null});
 });
-test('visible result and count predicates match; eligibility does not exclude jobs',()=>{
+test('visible result and count predicates preserve role-only behavior and gate geography',()=>{
   const job={fit:82,b2b:true,remote:true,repost:false,age:5};
   const eligible={eligible:true,eligibilityState:'ELIGIBLE'};
   assert.equal(matchesResultView(job,eligible,{result_view:'jobs',quick:'high',kpi:'remote'},80),true);
@@ -799,6 +805,14 @@ test('visible result and count predicates match; eligibility does not exclude jo
   const unresolved={eligible:false,eligibilityState:'UNKNOWN',eligibilityReasonCode:'ROLE_FAMILY_UNKNOWN'};
   assert.equal(matchesResultView({...job,fit:null},unresolved,{result_view:'unclassified'},80),true);
   assert.equal(matchesResultView(job,unresolved,{result_view:'jobs'},80),true);
+  const geoUnknown={eligible:false,eligibilityState:'UNKNOWN',eligibilityReasonCode:'GEOGRAPHY_UNKNOWN'};
+  const geoExcluded={eligible:false,eligibilityState:'INELIGIBLE',eligibilityReasonCode:'OUTSIDE_TARGET_GEOGRAPHY'};
+  for(const view of ['','jobs','review','triage','seen'])for(const evaluation of [geoUnknown,geoExcluded])assert.equal(matchesResultView(job,evaluation,{result_view:view},80),false);
+  assert.equal(matchesResultView(job,geoUnknown,{result_view:'data_quality'},80),true);
+  assert.equal(matchesResultView(job,geoExcluded,{result_view:'data_quality'},80),false);
+  assert.equal(matchesResultView({...job,archived_at:'2026-12-01'},geoUnknown,{result_view:'archived'},80),true);
+  assert.equal(matchesResultView({...job,review_required_at:'2026-12-01'},geoExcluded,{result_view:'analysis'},80),true);
+  assert.equal(normalizeJobSearchQuery({result_view:'data_quality',include_archived:'true'}).include_archived,false);
   assert.throws(()=>normalizeJobSearchQuery({count_only:'true'}),/Result view required/);
 });
 
@@ -818,16 +832,23 @@ test('#88: FIT independent of uncorroborated role; annotation retained',()=>{
  assert.equal(good.score,100);
 });
 
-test('#88 unknown geography, contract and mode do not block FIT; cached reads agree',()=>{
+test('#88 FIT remains independent; remote unknown geography is gated in opportunities',()=>{
  const preferences={target_role_families:['PROJECT_DELIVERY_MANAGEMENT'],target_role_subfamilies:['project_management'],target_country_codes:['RO'],contract_types:['contract'],work_modes:{remote:true,hybrid:false,onsite:false},fit_threshold:60,fit_config:{compensation:{weight:0},work_mode:{weight:0},contract_type:{weight:0},industry:{weight:0},career:{weight:0},company:{weight:100,ratings:{example:5}}}};
  const base={job_id:'00000000-0000-0000-0000-000000000001',title:'Technical Project Manager',company:'Example',role_family:'PROJECT_DELIVERY_MANAGEMENT',role_subfamily:['project_management'],work_mode:'remote',remote_scope:'Country',contract_type:'contract',country_codes:['RO'],payload:{description:'Project delivery',contract_type:'contract'}};
  const now=new Date('2026-11-15T12:00:00Z');
  assert.equal(evaluateSharedJob(base,preferences,nomenclatures,now).score,100);
+ for(const row of [{...base,role_family:'UNKNOWN',country_codes:[]},{...base,title:'Data Engineer',role_family:'DATA_ANALYTICS',country_codes:[]}]){
+  const e=evaluateSharedJob(row,preferences,nomenclatures,now);
+  assert.equal(e.eligibilityReasonCode,'GEOGRAPHY_UNKNOWN');
+  assert.equal(matchesResultView(e.job,e,{result_view:'jobs'},60),false);
+  assert.equal(matchesResultView(e.job,e,{result_view:'data_quality'},60),true);
+  assert.deepEqual(materializeCachedJob(row,e,preferences,now),e.job);
+ }
  for(const row of [{...base,country_codes:[]},{...base,contract_type:'unknown',payload:{description:'Project delivery'}},{...base,work_mode:'unknown'}]){
   const e=evaluateSharedJob(row,preferences,nomenclatures,now);
   assert.equal(e.score,100);
   assert.equal(e.job.fit_matrix.length,6);
-  assert.equal(matchesResultView(e.job,e,{result_view:'jobs',quick:'high'},60),true);
+  assert.equal(matchesResultView(e.job,e,{result_view:'jobs',quick:'high'},60),!(row.work_mode==='remote'&&!row.country_codes.length));
   assert.deepEqual(materializeCachedJob(row,e,preferences,now),e.job);
  }
 });

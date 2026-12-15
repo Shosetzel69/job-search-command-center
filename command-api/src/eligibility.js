@@ -1,4 +1,5 @@
 import { geographyIndex } from '../../shared/nomenclatures.mjs';
+import { remoteGeographyDecision } from '../../shared/geography-reference.mjs';
 import { normalizeRoleFamilies, normalizeRoleSubfamilies } from '../../shared/role-taxonomy-runtime.mjs';
 
 export const ELIGIBILITY_STATES = Object.freeze({
@@ -22,21 +23,6 @@ function compileRegex(items) {
   } catch {
     return { regex:null, invalid:true };
   }
-}
-
-function normalizeRemoteScope(value) {
-  const normalized = String(value ?? '')
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!normalized) return 'unknown';
-  if (['worldwide','global','global remote','anywhere','work from anywhere','anywhere in the world'].includes(normalized)) return 'Worldwide';
-  if (normalized === 'emea') return 'EMEA';
-  if (['eu','europe','european union','eu only','europe only','within europe','across europe'].includes(normalized)) return 'EU';
-  if (['country','country only','national','specific country'].includes(normalized)) return 'Country';
-  return 'unknown';
 }
 
 function targetCountries(preferences, nomenclatures) {
@@ -65,85 +51,26 @@ function roleRestricted(preferences) {
   return normalizeRoleFamilies(preferences?.target_role_families).length > 0;
 }
 
-function geographicDecision(row, preferences, nomenclatures) {
+export function geographicDecision(row, preferences, nomenclatures) {
   const countries = values(row.country_codes).map(x => x.toUpperCase());
-  const remoteScope = normalizeRemoteScope(row.remote_scope);
   const workMode = String(row.work_mode || 'unknown').toLowerCase();
   const targets = targetCountries(preferences, nomenclatures);
   const excluded = excludedCountries(preferences, nomenclatures);
-  const targetRegions = new Set(values(preferences.target_regions).map(x => x.toUpperCase()));
-  const excludedRegions = new Set(values(preferences.excluded_regions).map(x => x.toUpperCase()));
-  if (!targets.size && !targetRegions.size && !excluded.size && !excludedRegions.size) return null;
-
-  if (countries.some(code => excluded.has(code))) {
-    return { state:'INELIGIBLE', code:'GEOGRAPHY_EXCLUDED' };
+  const targetRegions = values(preferences.target_regions);
+  const excludedRegions = values(preferences.excluded_regions);
+  if (workMode === 'remote') {
+    const authorized = values(preferences.remote_eligible_country_codes).map(x => x.toUpperCase());
+    const decision = remoteGeographyDecision(row.remote_scope, countries, targets, excluded, authorized,
+      Boolean(targets.size || targetRegions.length), excludedRegions);
+    return decision.state === 'ELIGIBLE' ? null : decision;
   }
-
-  if (workMode === 'remote' && remoteScope === 'Worldwide') return null;
-
-  if (workMode === 'remote' && remoteScope === 'EU') {
-    if (excludedRegions.has('EU')) {
-      return { state:'INELIGIBLE', code:'REMOTE_SCOPE_EXCLUDED' };
-    }
-    const { membership } = geographyIndex(nomenclatures);
-    const eu = membership.get('EU') || new Set();
-    if (targetRegions.has('EU') || [...targets].some(code => eu.has(code) && !excluded.has(code))) return null;
-    if (targets.size || targetRegions.size) return { state:'INELIGIBLE', code:'OUTSIDE_TARGET_GEOGRAPHY' };
-    if (excluded.size) return { state:'UNKNOWN', code:'GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN' };
-    return null;
-  }
-
-  if (workMode === 'remote' && remoteScope === 'EMEA') {
-    if (excludedRegions.has('EMEA')) {
-      return { state:'INELIGIBLE', code:'REMOTE_SCOPE_EXCLUDED' };
-    }
-    const { membership } = geographyIndex(nomenclatures);
-    const eu = membership.get('EU') || new Set();
-    if (targetRegions.has('EMEA') || targetRegions.has('EU') || [...targets].some(code => eu.has(code) && !excluded.has(code))) return null;
-    if (targets.size || targetRegions.size || excluded.size || excludedRegions.has('EU')) {
-      return { state:'UNKNOWN', code:'GEOGRAPHY_SCOPE_PARTIAL_UNKNOWN' };
-    }
-    return null;
-  }
-
+  if (!targets.size && !targetRegions.length && !excluded.size && !excludedRegions.length) return null;
+  if (countries.some(code => excluded.has(code))) return {state:'INELIGIBLE', code:'GEOGRAPHY_EXCLUDED'};
   if (countries.length) {
-    if (!targets.size && !targetRegions.size) return null;
-    if (countries.some(code => targets.has(code))) return null;
-    return { state:'INELIGIBLE', code:'OUTSIDE_TARGET_GEOGRAPHY' };
+    if (!targets.size && !targetRegions.length) return null;
+    return countries.some(code => targets.has(code)) ? null : {state:'INELIGIBLE', code:'OUTSIDE_TARGET_GEOGRAPHY'};
   }
-
-  if (targets.size || targetRegions.size) {
-    return { state:'UNKNOWN', code:'GEOGRAPHY_UNKNOWN' };
-  }
-  return null;
-}
-
-function remoteAuthorizationDecision(row, preferences, nomenclatures) {
-  if (String(row.work_mode || '').toLowerCase() !== 'remote') return null;
-  const allowed = new Set(values(preferences.remote_eligible_country_codes).map(x => x.toUpperCase()));
-  if (!allowed.size) return null;
-  const scope = normalizeRemoteScope(row.remote_scope);
-  const countries = values(row.country_codes).map(x => x.toUpperCase());
-  if (scope === 'Worldwide') return null;
-  if (scope === 'EU') {
-    const { membership } = geographyIndex(nomenclatures);
-    const eu = membership.get('EU') || new Set();
-    return [...allowed].some(code => eu.has(code))
-      ? null
-      : { state:'INELIGIBLE', code:'REMOTE_AUTHORIZATION_INCOMPATIBLE' };
-  }
-  if (scope === 'EMEA') {
-    const { membership } = geographyIndex(nomenclatures);
-    const eu = membership.get('EU') || new Set();
-    if ([...allowed].some(code => eu.has(code))) return null;
-    return { state:'UNKNOWN', code:'REMOTE_AUTHORIZATION_SCOPE_UNKNOWN' };
-  }
-  if (countries.length) {
-    return countries.some(code => allowed.has(code))
-      ? null
-      : { state:'INELIGIBLE', code:'REMOTE_AUTHORIZATION_INCOMPATIBLE' };
-  }
-  return { state:'UNKNOWN', code:'REMOTE_AUTHORIZATION_UNKNOWN' };
+  return targets.size || targetRegions.length ? {state:'UNKNOWN', code:'GEOGRAPHY_UNKNOWN'} : null;
 }
 
 export function evaluateEligibility(row, preferences = {}, nomenclatures) {
@@ -151,13 +78,22 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
   const title = String(row.title || payload.job_title || payload.title || '').trim();
   const description = String(payload.description || '');
   const unknown = [];
+  const geography = geographicDecision(row, preferences, nomenclatures);
+  const remoteGeoUnknown = geography?.state === 'UNKNOWN' && String(row.work_mode || '').toLowerCase() === 'remote';
+  if (geography?.state === 'INELIGIBLE') {
+    return Object.freeze({state:'INELIGIBLE', reason_code:geography.code, reasons:[geography.code]});
+  }
+  const ineligible = code => Object.freeze({
+    state:'INELIGIBLE', reason_code:code,
+    reasons:remoteGeoUnknown ? [code, geography.code] : [code],
+  });
 
   const allowedFamilies = normalizeFamilySet(preferences);
   const family = String(row.role_family || 'UNKNOWN').toUpperCase();
   if (roleRestricted(preferences)) {
     if (family === 'UNKNOWN') unknown.push('ROLE_FAMILY_UNKNOWN');
     else if (!allowedFamilies.has(family)) {
-      return Object.freeze({ state:'INELIGIBLE', reason_code:'ROLE_FAMILY_EXCLUDED', reasons:['ROLE_FAMILY_EXCLUDED'] });
+      return ineligible('ROLE_FAMILY_EXCLUDED');
     }
   }
 
@@ -166,7 +102,7 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
     const subfamilies = values(row.role_subfamily);
     if (!subfamilies.length) unknown.push('ROLE_SUBFAMILY_UNKNOWN');
     else if (!subfamilies.some(code => targetSubfamilies.has(code))) {
-      return Object.freeze({ state:'INELIGIBLE', reason_code:'ROLE_SUBFAMILY_EXCLUDED', reasons:['ROLE_SUBFAMILY_EXCLUDED'] });
+      return ineligible('ROLE_SUBFAMILY_EXCLUDED');
     }
   }
 
@@ -174,31 +110,24 @@ export function evaluateEligibility(row, preferences = {}, nomenclatures) {
   const erpRule = compileRegex(preferences.deep_erp_terms);
   if (roleRule.invalid || erpRule.invalid) unknown.push('HARD_EXCLUSION_RULE_INVALID');
   if (roleRule.regex?.test(title)) {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:'ROLE_EXCLUDED', reasons:['ROLE_EXCLUDED'] });
+    return ineligible('ROLE_EXCLUDED');
   }
   if (erpRule.regex) {
     const text = title + ' ' + description;
     if (erpRule.regex.test(text) && /implement|consultant|specialist|functional/i.test(text)) {
-      return Object.freeze({ state:'INELIGIBLE', reason_code:'HARD_EXCLUSION_MATCH', reasons:['HARD_EXCLUSION_MATCH'] });
+      return ineligible('HARD_EXCLUSION_MATCH');
     }
     if (!description) unknown.push('HARD_EXCLUSION_EVIDENCE_UNKNOWN');
   }
 
-  const geography = geographicDecision(row, preferences, nomenclatures);
-  if (geography?.state === 'INELIGIBLE') {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:geography.code, reasons:[geography.code] });
-  }
   if (geography?.state === 'UNKNOWN') unknown.push(geography.code);
 
-  const authorization = remoteAuthorizationDecision(row, preferences, nomenclatures);
-  if (authorization?.state === 'INELIGIBLE') {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:authorization.code, reasons:[authorization.code] });
-  }
-  if (authorization?.state === 'UNKNOWN') unknown.push(authorization.code);
+  if (geography?.state === 'UNKNOWN' && String(row.work_mode || '').toLowerCase() === 'remote'
+      && values(preferences.remote_eligible_country_codes).length) unknown.push('REMOTE_AUTHORIZATION_UNKNOWN');
 
   const repost = Boolean(row.repost_of_posting_id || payload.reposted || payload.repost);
   if (preferences.keep_reposts === false && repost) {
-    return Object.freeze({ state:'INELIGIBLE', reason_code:'REPOST_EXCLUDED', reasons:['REPOST_EXCLUDED'] });
+    return ineligible('REPOST_EXCLUDED');
   }
 
   const reasons = [...new Set(unknown)];

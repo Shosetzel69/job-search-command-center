@@ -301,6 +301,20 @@ class WorkdayConnectorTests(unittest.TestCase):
                                                    opener=opener), {"ok": True})
         sleep.assert_called_once_with(10)
 
+    def test_workday_429_http_date_and_invalid_header(self):
+        from datetime import datetime, timedelta, timezone
+        from email.utils import format_datetime
+        from urllib.error import HTTPError
+        for header in (format_datetime(datetime.now(timezone.utc) + timedelta(minutes=2), usegmt=True), "invalid"):
+            with self.subTest(header=header):
+                error = HTTPError("https://example.com", 429, "Limit", {"Retry-After": header}, None)
+                opener = Mock(side_effect=[error])
+                with patch.object(workday.time, "sleep") as sleep:
+                    with self.assertRaises(HTTPError):
+                        workday._request_json(workday.Request("https://example.com"), opener=opener)
+                sleep.assert_not_called()
+                self.assertEqual(opener.call_count, 1)
+
     def test_workday_429_long_cooldown_fails_closed(self):
         from urllib.error import HTTPError
         error = HTTPError("https://example.com", 429, "Too Many Requests",

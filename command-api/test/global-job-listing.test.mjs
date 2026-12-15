@@ -155,3 +155,25 @@ test('seen membership is separate from ordinary Jobs and unseen triage',()=>{con
 test('seen SQL is opt-in and does not change general raw #659 page projection',()=>{for(const modelBuild of [null,id]){const build=view=>buildGlobalListingQuery(id,basis,normalizeGlobalQuery({sort:'fit',limit:20,result_view:view}),anchor,{modelBuild}).sql;assert.doesNotMatch(build('jobs'),/state\.seen_at|input_digest,seen_at/);assert.match(build('triage'),/state\.seen_at/);assert.match(build('seen'),/input_digest,seen_at,archived_at/);}});
 
 test('shortlist excludes historical linked applications on both serving paths and count; ordinary jobs stay unchanged',()=>{for(const modelBuild of [null,id])for(const count_only of [false,true]){const build=view=>buildGlobalListingQuery(id,basis,{...normalizeGlobalQuery({sort:'fit',limit:20,result_view:view}),count_only},anchor,{modelBuild}).sql;assert.match(build('analysis'),/review_required_at IS NOT NULL AND NOT is_application/);assert.match(build('analysis'),/FROM applications a WHERE a.tenant_id=\$1 AND a.job_id=/);assert.match(build('analysis'),/review_required_at,is_application,score/);assert.doesNotMatch(build('jobs'),/is_application/);}});
+
+test('DQ01 geography admission uses one matched population for listing, KPI, count and prepared model',()=>{
+ for(const modelBuild of [null,id])for(const count_only of [false,true]){
+  for(const view of ['jobs','triage','review','seen']){
+   const spec={...normalizeGlobalQuery({result_view:view,limit:20,kpi:'remote'}),count_only};
+   const sql=buildGlobalListingQuery(id,basis,spec,anchor,{modelBuild}).sql;
+   const matched=sql.slice(sql.indexOf('), matched AS ('),sql.indexOf('), totals AS ('));
+   assert.match(matched,/NOT \(\(is_remote IS TRUE AND COALESCE\(eligibility_reason_code,''\) IN/);
+   assert.match(matched,/GEOGRAPHY_UNKNOWN/);
+   assert.match(matched,/OUTSIDE_TARGET_GEOGRAPHY/);
+   assert.match(sql,/FROM matched/);
+  }
+  for(const view of ['archived','analysis','unclassified','data_quality']){
+   const spec={...normalizeGlobalQuery({result_view:view,limit:20}),count_only};
+   const sql=buildGlobalListingQuery(id,basis,spec,anchor,{modelBuild}).sql;
+   const matched=sql.slice(sql.indexOf('), matched AS ('),sql.indexOf('), totals AS ('));
+   assert.doesNotMatch(matched,/NOT \(\(is_remote IS TRUE AND COALESCE/);
+   if(view==='data_quality')assert.match(matched,/GEOGRAPHY_UNKNOWN/);
+   else assert.doesNotMatch(matched,/GEOGRAPHY_UNKNOWN/);
+  }
+ }
+});

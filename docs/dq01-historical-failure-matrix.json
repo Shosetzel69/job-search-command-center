@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "run_id": "run-fdf06dba-8e4f-4d6c-a985-401bea0ae7d2",
+  "evidence_scope": "historical logs and static route attribution; not runtime snapshot",
+  "totals": {
+    "configured": 147,
+    "active": 144,
+    "attempted": 135,
+    "succeeded_including_partial": 105,
+    "failed": 29,
+    "blocked": 1,
+    "partial": 43,
+    "inactive": 3,
+    "skipped": 9,
+    "with_records": 94,
+    "inspected": 6661,
+    "scope_excluded": 2916,
+    "quality_excluded": 2,
+    "projected": 3743,
+    "published_distinct": 3729,
+    "matched": 51,
+    "unresolved": 3692
+  },
+  "failure_dispositions": [
+    {
+      "name": "eJobs",
+      "source_id": "src-151ed5ae",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "Hays Romania",
+      "source_id": "src-6d75d5ec",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "awork.ro",
+      "source_id": "src-29c7e716",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "PowerToFly",
+      "source_id": "src-051631b2",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Torre",
+      "source_id": "src-e2c72147",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Pangian",
+      "source_id": "src-20bba196",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "Vector Synergy",
+      "source_id": "src-43f89b7e",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Serco Europe",
+      "source_id": "src-35952461",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Worldline",
+      "source_id": "src-81d05cc7",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "Mantu",
+      "source_id": "src-0d30c544",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Prohuman",
+      "source_id": "src-ffbd0efc",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "GitHub",
+      "source_id": "src-36303de5",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Montreal Associates",
+      "source_id": "src-45ccbce5",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "Fujitsu Belgium",
+      "source_id": "src-c636b92c",
+      "static_route": "public_board",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "REAL_PROVIDER_FIXTURE_MISSING; SYNTHETIC_ROUTE_NEGATIVE_CONTROL_ADDED"
+    },
+    {
+      "name": "Remote.co",
+      "source_id": "src-6f69f067",
+      "static_route": "public_board",
+      "observed_error": "CONNECTOR_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "FlexJobs",
+      "source_id": "src-5ba28ea2",
+      "static_route": "public_board",
+      "observed_error": "CONNECTOR_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "PeoplePerHour",
+      "source_id": "src-cd888ac5",
+      "static_route": "public_board",
+      "observed_error": "CONNECTOR_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "HARMAN",
+      "source_id": "src-80728c0f",
+      "static_route": "public_board",
+      "observed_error": "CONNECTOR_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "Hirexa Solutions",
+      "source_id": "src-9cdef20d",
+      "static_route": "public_board",
+      "observed_error": "CONNECTOR_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "eFinancialCareers",
+      "source_id": "src-01389b06",
+      "static_route": "public_board",
+      "observed_error": "ACCESS_DENIED",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "PROVIDER_PERMISSION_AND_ACCESS_UNVERIFIED"
+    },
+    {
+      "name": "SoftServe",
+      "source_id": "src-ab8eef5d",
+      "static_route": "public_board",
+      "observed_error": "ACCESS_DENIED",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "PROVIDER_PERMISSION_AND_ACCESS_UNVERIFIED"
+    },
+    {
+      "name": "W Talent",
+      "source_id": "src-63ad859c",
+      "static_route": "public_board",
+      "observed_error": "ACCESS_DENIED",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "PROVIDER_PERMISSION_AND_ACCESS_UNVERIFIED"
+    },
+    {
+      "name": "Jobgether",
+      "source_id": "src-c449712a",
+      "static_route": "public_board",
+      "observed_error": "ACCESS_DENIED",
+      "observed_stage": "authentication",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "PROVIDER_PERMISSION_AND_ACCESS_UNVERIFIED"
+    },
+    {
+      "name": "EU Careers / EPSO",
+      "source_id": "src-60eb92d7",
+      "static_route": "public_board",
+      "observed_error": "HTTP_CLIENT_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_PROVIDER_RESPONSE_OR_TRANSPORT_EVIDENCE_MISSING"
+    },
+    {
+      "name": "ING Careers",
+      "source_id": "src-cd35311d",
+      "static_route": "workday",
+      "observed_error": "RATE_LIMITED",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "LIVE_RETRY_AFTER_AND_COOLDOWN_EVIDENCE_UNAVAILABLE"
+    },
+    {
+      "name": "Deutsche Bank",
+      "source_id": "src-db53eef5",
+      "static_route": "workday",
+      "observed_error": "RATE_LIMITED",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "LIVE_RETRY_AFTER_AND_COOLDOWN_EVIDENCE_UNAVAILABLE"
+    },
+    {
+      "name": "Accenture",
+      "source_id": "src-06a35de2",
+      "static_route": "workday",
+      "observed_error": "RATE_LIMITED",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "LIVE_RETRY_AFTER_AND_COOLDOWN_EVIDENCE_UNAVAILABLE"
+    },
+    {
+      "name": "Automattic",
+      "source_id": "src-855fba5f",
+      "static_route": "greenhouse",
+      "observed_error": "HTTP_CLIENT_ERROR",
+      "observed_stage": "fetch",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "ACTUAL_HTTP_STATUS_AND_BOARD_TOKEN_UNVERIFIED"
+    },
+    {
+      "name": "OSF Digital",
+      "source_id": "src-zoho-osf-digital",
+      "static_route": "zoho_recruit",
+      "observed_error": "SCHEMA_ERROR",
+      "observed_stage": "parse",
+      "evidence": "issue #87 comments 7680706958 and 7692095181",
+      "acceptance": "BLOCKED",
+      "blocker": "EXACT_RUN_OVERRIDE_AND_544_GATE_UNVERIFIED"
+    }
+  ],
+  "partial_evidence": {
+    "reported": 43,
+    "identity_matrix_complete": false,
+    "examples": [
+      {
+        "name": "Source Group International",
+        "reason": "105/109 incomplete"
+      },
+      {
+        "name": "Brains Consulting",
+        "reason": "listing-only missing detail"
+      },
+      {
+        "name": "Salt",
+        "reason": "listing-only missing detail"
+      },
+      {
+        "name": "Avance Consulting",
+        "reason": "query cap, valid quality, 342 raw /1 retained"
+      }
+    ],
+    "blocker": "Existing sanitized historical receipt is truncated; 13/43 partial terminal events recovered, 30 unresolved; full source_results and runtime snapshot unavailable.",
+    "verified_terminal_events": [
+      {
+        "name": "Traefik Labs",
+        "source_id": "src-d4663776",
+        "records": 6,
+        "reason": "9 collected job(s) incomplete; essential fields missing or provisional",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Thaleria",
+        "source_id": "src-627fe4ae",
+        "records": 3,
+        "reason": "3 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Trasys International",
+        "source_id": "src-3720e0c9",
+        "records": 1,
+        "reason": "3 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "KEYES / NRB",
+        "source_id": "src-de00bad8",
+        "records": 21,
+        "reason": "24 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Proactive.IT",
+        "source_id": "src-caa85833",
+        "records": 3,
+        "reason": "7 job(s) have unverified individual detail fields; rejected 2 of 7 collected job(s) for field quality",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Lawrence Harvey",
+        "source_id": "src-52730da8",
+        "records": 54,
+        "reason": "57 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Next Ventures",
+        "source_id": "src-5e2000e7",
+        "records": 11,
+        "reason": "12 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Brains Consulting",
+        "source_id": "src-04910401",
+        "records": 34,
+        "reason": "34 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Source Group International",
+        "source_id": "src-3827c764",
+        "records": 100,
+        "reason": "105 job(s) have unverified individual detail fields",
+        "quality_disposition": "MIXED"
+      },
+      {
+        "name": "Square One Resources",
+        "source_id": "src-ea3cff6e",
+        "records": 9,
+        "reason": "5 job(s) have unverified individual detail fields",
+        "quality_disposition": "MIXED"
+      },
+      {
+        "name": "Avance Consulting",
+        "source_id": "src-635a05cb",
+        "records": 1,
+        "reason": "SmartRecruiters bounded query did not exhaust every result within the existing cap",
+        "quality_disposition": "VALID"
+      },
+      {
+        "name": "Salt",
+        "source_id": "src-1b80f6e3",
+        "records": 5,
+        "reason": "6 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "RED Global",
+        "source_id": "src-022e1882",
+        "records": 10,
+        "reason": "6 job(s) have unverified individual detail fields",
+        "quality_disposition": "MIXED"
+      }
+    ],
+    "verified_count": 13,
+    "unrecovered_count": 30,
+    "evidence_operation": "op-mxmcuj5e-k6mstkymciq"
+  },
+  "positive_controls": [
+    "Infinity Quest",
+    "Infoplus Technologies UK Limited"
+  ],
+  "historical_acceptance": "BLOCKED"
+}

@@ -3,6 +3,11 @@ export function normalizeLanguage(value){return value==='ro'?'ro':'en';}
 export function readLanguage(storage){try{return normalizeLanguage(storage?.getItem(LANGUAGE_KEY));}catch{return 'en';}}
 export function saveLanguage(storage,language){const value=normalizeLanguage(language);try{storage?.setItem(LANGUAGE_KEY,value);}catch{}return value;}
 export const messages=Object.freeze({
+ dataQualityReview:['Data quality review','Verificare calitate date'],
+ dataQualityNote:['Remote jobs whose applicant geography is unconfirmed. This read-only queue is separate from the Feed.','Joburi remote cu eligibilitate geografica neconfirmata. Lista este doar pentru verificare, separata de Feed.'],
+ dataQualityRestart:['Restart review','Reia verificarea'],
+ dataQualityTotalPending:['Total pending evaluation','Total in curs de evaluare'],
+ dataQualitySource:['Source','Sursa'],
  schedulerDisabledNote:['Automatic execution is not configured in this environment.','Executia automata nu este configurata in acest mediu.'],
  schedulerActiveNote:['One global schedule uses the existing Retrieve policy. Saving does not start Retrieve.','Un singur calendar global foloseste politica Retrieve existenta. Salvarea nu porneste Retrieve.'],
  schedulerEnable:['Enable automatic Retrieve','Activeaza Retrieve automat'],

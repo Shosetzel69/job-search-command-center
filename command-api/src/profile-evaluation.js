@@ -1,5 +1,6 @@
 import { evaluateFitV2 } from '../../shared/fit-v2.mjs';
 import { geographyIndex } from '../../shared/nomenclatures.mjs';
+import { normalizedWorkMode, normalizedCountryCodes, normalizedRemoteScope } from '../../shared/job-classification.mjs';
 import { evaluateEligibility } from './eligibility.js';
 import { ROLE_TAXONOMY, normalizeRoleFamilies, normalizeRoleSubfamilies } from '../../shared/role-taxonomy-runtime.mjs';
 import { canonicalPostedDate, postedAgeHours, parsePostedDate } from './posted-date.mjs';
@@ -36,23 +37,6 @@ function regexList(items) {
   catch { return null; }
 }
 
-function countryScope(payload, countryCodes, remote) {
-  const explicit = String(payload.remote_scope || '').trim();
-  if (explicit) return explicit;
-  if (countryCodes.length) return 'Country';
-  if (!remote) return 'Unknown';
-  const text = [
-    payload.location,
-    ...values(payload.countries),
-    ...values(payload.remote_locations),
-    String(payload.description || '').slice(0, 5000),
-  ].join(' ');
-  if (/worldwide|work from anywhere|anywhere in the world|global remote/i.test(text)) return 'Worldwide';
-  if (/\bEMEA\b/i.test(text)) return 'EMEA';
-  if (/\b(EU|European Union|Europe only|within Europe|across Europe|Europe)\b/i.test(text)) return 'EU';
-  return 'Unknown';
-}
-
 function targetCountryCodes(preferences, nomenclatures) {
   const { membership } = geographyIndex(nomenclatures);
   const result = new Set(values(preferences.target_country_codes).map(x => x.toUpperCase()));
@@ -84,14 +68,7 @@ function contractType(payload, row = {}) {
   return 'unknown';
 }
 
-function mode(row, payload) {
-  const code = String(row.work_mode || payload.work_mode || payload.work_arrangement || payload.mode || '').trim().toLowerCase();
-  if (payload.remote === true || code === 'remote') return 'remote';
-  if (payload.hybrid === true || code === 'hybrid') return 'hybrid';
-  if (['onsite','on-site','on site','office','in-office'].includes(code)) return 'onsite';
-  return 'unknown';
-}
-
+function mode(row, payload) { return normalizedWorkMode(row, payload); }
 
 function geographicEligibility({ countryCodes, remoteScope, remote }, preferences, nomenclatures) {
   const { membership } = geographyIndex(nomenclatures);
@@ -185,9 +162,8 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
   const remote = workMode === 'remote';
   const hybrid = workMode === 'hybrid';
   const countries = values(payload.countries);
-  const countryCodes = [...new Set([...(row.country_codes || []), ...values(payload.country_codes), payload.country_code, payload.job_country_code]
-    .map(x => String(x || '').trim().toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x)))];
-  const remoteScope = countryScope(payload, countryCodes, remote);
+  const countryCodes = normalizedCountryCodes(row, payload);
+  const remoteScope = normalizedRemoteScope(row, payload, workMode, countryCodes);
   const type = contractType(payload, row);
   const repost = Boolean(row.repost_of_posting_id || payload.reposted || payload.repost);
 
@@ -196,7 +172,7 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
     country_codes:countryCodes,
     work_mode:workMode,
     contract_type:row.contract_type || type,
-    remote_scope:row.remote_scope || remoteScope,
+    remote_scope:remoteScope,
     repost_of_posting_id:row.repost_of_posting_id,
     payload,
   }, preferences, nomenclatures);
@@ -218,13 +194,18 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
 
   const roleCorroborated=titleRoleEvidence(title,row,preferences);
   const eligibilityState=eligibility.state==='INELIGIBLE'||roleCorroborated||eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN')?eligibility.state:'UNKNOWN';
-  const eligibilityReasonCode=eligibility.state==='INELIGIBLE'||roleCorroborated||eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN')?eligibility.reason_code:'ROLE_TITLE_UNCONFIRMED';
+  // Persist the geographic admission reason through the existing evaluation
+  // schema. Preserve an independent hard exclusion in exclusionReason/risks.
+  const remoteGeoUnknown = remote && eligibility.reasons.includes('GEOGRAPHY_UNKNOWN');
+  const eligibilityReasonCode=remoteGeoUnknown?'GEOGRAPHY_UNKNOWN':
+    eligibility.state==='INELIGIBLE'||roleCorroborated||eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN')?eligibility.reason_code:'ROLE_TITLE_UNCONFIRMED';
   const fit=evaluateFitV2(preferences.fit_config,fitEvidence(row,payload,company,workMode,type));
   const score=fit.score;
   const pros=fit.matrix.filter(v=>v.weight&&v.grade===5).map(v=>v.criterion+': preferinta confirmata');
   const risks=fit.matrix.filter(v=>v.weight&&v.reason==='MISSING_DATA').map(v=>v.criterion+': date lipsa');
   if(!roleCorroborated)risks.unshift('Clasificarea rolului nu este confirmata de titlu');
   if(eligibility.state!=='ELIGIBLE')risks.unshift('Eligibilitate neconfirmata: '+eligibility.reason_code);
+  if(remoteGeoUnknown&&eligibility.reason_code!=='GEOGRAPHY_UNKNOWN')risks.unshift('Eligibilitate neconfirmata: GEOGRAPHY_UNKNOWN');
 
   const posted = canonicalPostedDate(row, now);
   const age = postedAgeHours(posted, now);
@@ -233,7 +214,7 @@ export function evaluateSharedJob(row, preferences, nomenclatures, now = new Dat
   const modeLabel = workMode === 'remote' ? 'Remote' : workMode === 'hybrid' ? 'Hybrid' : workMode === 'onsite' ? 'Onsite' : 'N/A';
 
   return {
-    eligible:eligibility.state!=='INELIGIBLE'&&!eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN'),
+    eligible:eligibility.state!=='INELIGIBLE'&&!remoteGeoUnknown&&!eligibility.reasons.includes('ROLE_FAMILY_UNKNOWN'),
     eligibilityState,
     eligibilityReasonCode,
     score,
@@ -292,9 +273,8 @@ export function materializeCachedJob(row, cached, preferences, now = new Date())
   const workMode = mode(row, payload);
   const remote = workMode === 'remote';
   const countries = values(payload.countries);
-  const countryCodes = [...new Set([...(row.country_codes || []), ...values(payload.country_codes), payload.country_code, payload.job_country_code]
-    .map(x => String(x || '').trim().toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x)))];
-  const remoteScope = countryScope(payload, countryCodes, remote);
+  const countryCodes = normalizedCountryCodes(row, payload);
+  const remoteScope = normalizedRemoteScope(row, payload, workMode, countryCodes);
   const type = contractType(payload, row);
   const description = String(payload.description || '');
   const text = title + ' ' + description;

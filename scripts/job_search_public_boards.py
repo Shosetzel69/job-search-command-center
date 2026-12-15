@@ -17,6 +17,7 @@ from html.entities import html5
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import Request
+from urllib.error import HTTPError
 from web_transport import measured_urlopen as urlopen, measured_pool_map
 
 import job_search as engine
@@ -40,7 +41,7 @@ PUBLIC_BOARD_SOURCES = {
     "NoDesk": {"kind": "rss", "url": "https://nodesk.co/remote-jobs/index.xml"},
     "EU Remote Jobs": {"kind": "eu_remote", "url": "https://euremotejobs.com/", "feed_url": "https://euremotejobs.com/feed/"},
     "Remote in Europe": {"kind": "rss", "url": "https://remoteineurope.com/feed/"},
-    "EU Careers / EPSO": {"kind": "eu_careers", "url": "https://selection.eu-careers.europa.eu/en/job-opportunities/open-vacancies/cast"},
+    "EU Careers / EPSO": {"kind": "eu_careers", "url": "https://eu-careers.europa.eu/en/temporary-agents-other-institutions-vacancies"},
     "Remote.co": {"kind": "rendered_heading_list", "url": "https://remote.co/remote-jobs/project-manager", "default_remote": True},
     "Remotive": {"kind": "remotive", "url": "https://remotive.com/api/remote-jobs"},
     "Atos": {"kind": "atos", "url": "https://jobs.atos.net/go/Jobs-in-Romania/3686501/"},
@@ -53,7 +54,7 @@ PUBLIC_BOARD_SOURCES = {
     "SoftServe": {"kind": "softserve", "url": "https://career.softserveinc.com/en-us/vacancies/country-romania"},
     "EPAM": {"kind": "epam", "url": "https://careers.epam.com/en/jobs/romania"},
     "Orange Romania": {"kind": "softgarden_feed", "url": "https://cariere.orange.ro/jobs.feed.json"},
-    "Mantu": {"kind": "linked_jobs", "url": "https://careers.mantu.com/brands/mantu", "job_path": r"/brands/[^/?#]+/jobs/\d+"},
+    "Mantu": {"kind": "rendered_links", "url": "https://careers.mantu.com/jobs", "job_path": r"^(?:https://careers\.mantu\.com)?/brands/[a-z0-9-]+/jobs/(?:[a-z0-9-]+-)?\d+/?$"},
     "Serco Europe": {"kind": "rendered_links", "url": "https://careers.serco.com/eu/en/search-results", "job_path": r"/eu/en/job/\d+/[^/?#]+"},
     "Next Ventures": {"kind": "nextventures", "url": "https://next-ventures.com/jobs/"},
     "Hays Romania": {"kind": "linked_jobs", "url": "https://www.hays.ro/en/job-search", "job_path": r"/en/job-detail/[^?#]+"},
@@ -712,6 +713,13 @@ def _rendered_career_board(url, provider, job_path, company=None, max_seconds=20
         link = urljoin(final_url, href)
         id_match = re.search(r"/(?:jobs?|job)/(?:[^/]+/)?(\d+)(?:/|$)", link, re.I)
         identity = id_match.group(1) if id_match else link.rstrip("/").rsplit("/", 1)[-1]
+        if provider == "Mantu":
+            parts = urlsplit(link)
+            match = re.fullmatch(r"/brands/[a-z0-9-]+/jobs/(?:[a-z0-9-]+-)?(\d+)/?", parts.path)
+            if (parts.scheme != "https" or parts.netloc != "careers.mantu.com"
+                    or parts.query or parts.fragment or not match):
+                continue
+            identity = match.group(1)
         countries = _country_names_from_text(context)
         record = _record(
             provider, identity, title, company or provider, context or title, link,
@@ -728,7 +736,9 @@ def _rendered_career_board(url, provider, job_path, company=None, max_seconds=20
 def _linked_job_board(url, provider, job_path):
     status, _kind, body = _fetch(url, "text/html,application/xhtml+xml")
     if status != 200:
-        raise RuntimeError(f"{provider} jobs page HTTP {status}")
+        # Preserve provider HTTP classification even if a transport returns
+        # a non-200 response rather than raising urllib's HTTPError.
+        raise HTTPError(url, status, f"{provider} jobs page HTTP {status}", {}, None)
     parser = _RenderedCareerJobs(job_path)
     parser.feed(body.decode("utf-8", errors="replace"))
     parser.close()
@@ -2148,6 +2158,8 @@ class _EuCareersTable(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.rows = []
+        self.headers = []
+        self.header_parts = None
         self.in_row = False
         self.in_cell = False
         self.cell_parts = []
@@ -2159,6 +2171,8 @@ class _EuCareersTable(HTMLParser):
         if tag == "tr":
             self.in_row = True
             self.cells = []
+        elif self.in_row and tag == "th":
+            self.header_parts = []
         elif self.in_row and tag == "td":
             self.in_cell = True
             self.cell_parts = []
@@ -2167,11 +2181,16 @@ class _EuCareersTable(HTMLParser):
             self.cell_link = attrs["href"]
 
     def handle_data(self, data):
-        if self.in_cell:
+        if self.header_parts is not None:
+            self.header_parts.append(data)
+        elif self.in_cell:
             self.cell_parts.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "td" and self.in_cell:
+        if tag == "th" and self.header_parts is not None:
+            self.headers.append(" ".join(" ".join(self.header_parts).split()).casefold())
+            self.header_parts = None
+        elif tag == "td" and self.in_cell:
             self.cells.append((" ".join(" ".join(self.cell_parts).split()), self.cell_link))
             self.in_cell = False
         elif tag == "tr" and self.in_row:
@@ -2190,39 +2209,63 @@ def _eu_date(value):
 
 def _eu_careers(base_url):
     records = {}
+    alternate = base_url == "https://eu-careers.europa.eu/en/temporary-agents-other-institutions-vacancies"
+    client = PublicClient(time.monotonic() + 30) if alternate else None
     for page in range(10):
         sep = "&" if "?" in base_url else "?"
         url = f"{base_url}{sep}order=created&sort=desc&page={page}"
-        status, _kind, body = _fetch(url, "text/html,application/xhtml+xml")
-        if status != 200:
-            raise RuntimeError(f"EU Careers public vacancy page HTTP {status}")
+        if alternate:
+            final, html = client.get(url)
+            if final != url:
+                raise ValueError("EU Careers unexpected vacancy listing redirect")
+        else:
+            status, _kind, body = _fetch(url, "text/html,application/xhtml+xml")
+            if status != 200:
+                raise HTTPError(url, status, f"EU Careers public vacancy page HTTP {status}", {}, None)
+            html = body.decode("utf-8", errors="replace")
         parser = _EuCareersTable()
-        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.feed(html)
+        if alternate and parser.headers != ["title", "contract type", "grade", "institution/eu body", "location(s)", "deadline", "post date"]:
+            raise ValueError("EU Careers unverified alternate table headings")
         if not parser.rows:
+            if alternate and page == 0:
+                raise ValueError("EU Careers alternate vacancy list has no verified rows")
             break
         added = 0
         for cells in parser.rows:
             title, href = cells[0]
             if not title or not href:
                 continue
-            domains = cells[1][0]
+            domains = "" if alternate else cells[1][0]
+            contract = cells[1][0] if alternate else ""
             grade = cells[2][0]
             institution = cells[3][0] or "EU Careers / EPSO"
             location = cells[4][0]
-            published = cells[5][0]
-            deadline = cells[6][0]
+            published = cells[6 if alternate else 5][0]
+            deadline = cells[5 if alternate else 6][0]
             link = urljoin(base_url, href)
-            identity = link.rsplit("/", 1)[-1] or link
+            if alternate:
+                parts = urlsplit(link)
+                if (parts.scheme != "https" or parts.netloc != "eu-careers.europa.eu"
+                        or parts.query or parts.fragment
+                        or not re.fullmatch(r"/en/job-opportunities/[^/]+/[^/]+/?", parts.path)):
+                    continue
+                if _eu_date(published) is None or _eu_date(deadline) is None:
+                    raise ValueError("EU Careers unverified vacancy dates")
+            identity = link.rstrip("/").rsplit("/", 1)[-1] or link
             record = _record(
                 "EU Careers / EPSO", identity, title, institution,
-                f"Domains: {domains}. Grade: {grade}. Deadline: {deadline}.",
+                (f"Contract: {contract}. Grade: {grade}. Deadline: {deadline}." if alternate
+                 else f"Domains: {domains}. Grade: {grade}. Deadline: {deadline}."),
                 link, date_posted=_eu_date(published), location=location,
                 countries=_country_names_from_text(location), remote=False,
-                employment_statuses=[grade] if grade else [],
+                employment_statuses=[contract] if contract else ([grade] if grade else []),
             )
             records[record["id"]] = record
             added += 1
         if added == 0:
+            if alternate and page == 0:
+                raise ValueError("EU Careers alternate list contains no trusted vacancies")
             break
     return list(records.values())
 
@@ -2877,6 +2920,8 @@ class _NextVenturesJobs(HTMLParser):
         self.current = None
         self.in_heading = False
         self.heading_parts = []
+        self.heading_links = set()
+        self.anchor_href = None
 
     def _flush(self):
         if self.current and self.current.get("ref") and self.current.get("title"):
@@ -2884,11 +2929,17 @@ class _NextVenturesJobs(HTMLParser):
         self.current = None
         self.in_heading = False
         self.heading_parts = []
+        self.heading_links = set()
 
     def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.anchor_href = dict(attrs).get("href")
+            if self.in_heading and self.anchor_href:
+                self.heading_links.add(self.anchor_href)
         if tag in {"h2","h3","h4","h5"} and self.current:
             self.in_heading = True
             self.heading_parts = []
+            self.heading_links = {self.anchor_href} if self.anchor_href else set()
 
     def handle_data(self, data):
         text = " ".join(str(data or "").split())
@@ -2911,12 +2962,34 @@ class _NextVenturesJobs(HTMLParser):
             title = " ".join(self.heading_parts).strip()
             if title:
                 self.current["title"] = title
+                self.current["heading_links"] = list(self.heading_links)
             self.in_heading = False
             self.heading_parts = []
+            self.heading_links = set()
+        if tag == "a":
+            self.anchor_href = None
 
     def close(self):
         super().close()
         self._flush()
+
+
+def _nextventures_detail_url(item, listing_url):
+    """Use only the actual same-origin job-heading hyperlink, never guess a slug."""
+    candidates = set()
+    for href in item.get("heading_links") or []:
+        try:
+            link = urljoin(listing_url, href)
+            p = urlsplit(link)
+            if (p.scheme == "https" and p.hostname == urlsplit(listing_url).hostname == "next-ventures.com"
+                    and not p.username and not p.password and not p.port
+                    and not p.query and not p.fragment
+                    and re.fullmatch(r"/jobs/[a-z0-9]+(?:-[a-z0-9]+)*/?", p.path)
+                    and p.path.rstrip("/").rsplit("/", 1)[-1] not in {"category","type","location","locations","search","page"}):
+                candidates.add(link)
+        except (ValueError, TypeError):
+            continue
+    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 def _nextventures(url):
@@ -2938,7 +3011,7 @@ def _nextventures(url):
                 employment.append(label)
         records.append(_record(
             "Next Ventures", ref, title, "Next Ventures", context or title,
-            f"{url}#ref-{ref}",
+            _nextventures_detail_url(item, url) or f"{url}#ref-{ref}",
             location=context,
             countries=countries,
             remote=bool(re.search(r"\bremote\b", context, re.I)),
@@ -3465,7 +3538,7 @@ CONTEXT_LOCATION_KINDS = frozenset((
 ))
 
 
-def _single_detail_jobposting(html, expected_title, source=None):
+def _single_detail_jobposting(html, expected_title, source=None, *, labelled_mode=None):
     # Only one individually fetched posting may supply fields. Nested schema.org
     # variants are allowed, but multiple JobPosting nodes remain ambiguous.
     from job_search_web import Page, objects, is_type, as_list
@@ -3520,6 +3593,11 @@ def _single_detail_jobposting(html, expected_title, source=None):
         mode = "onsite"
     else:
         mode = ""
+    structured_mode = mode
+    # Hipo uses TELECOMMUTE even for postings explicitly labelled Hybrid.
+    # Resolve mode before assigning office versus applicant geography.
+    if source == "Hipo" and labelled_mode in {"remote", "hybrid", "onsite"}:
+        mode = labelled_mode
     restrictions = list(dict.fromkeys(area(x) for x in as_list(job.get("applicantLocationRequirements")) if area(x)))
     # Office addresses are not evidence of where a remote applicant may work.
     countries = restrictions if mode == "remote" else office_countries
@@ -3538,8 +3616,15 @@ def _single_detail_jobposting(html, expected_title, source=None):
               "date_posted": job.get("datePosted"),
               "date_updated": job.get("dateModified"),
               "_jscc_field_provenance": provenance}
+    if source == "Hipo" and labelled_mode in {"remote", "hybrid", "onsite"}:
+        provenance["work_mode"] = "JOB_DETAIL_HTML"
+        result["work_mode_evidence"] = {"jsonld": structured_mode or None, "html": labelled_mode}
     if restrictions and mode == "remote":
         result["remote_locations"] = restrictions
+    if mode == "remote" or source == "Wellfound":
+        from geography_reference import recognize_country
+        result["office_country_codes"] = sorted({code for value in office_countries
+                                                  if (code := recognize_country(value))})
     if company:
         result["company"] = company
         provenance["company"] = "JOB_DETAIL_JSONLD"
@@ -3718,7 +3803,74 @@ def _labelled_detail(html, expected_title, name):
     return result
 
 
-def protect_context_records(records, name, kind, listing_url, *, max_details=4, max_seconds=10, config=None):
+
+def _wellfound_applicant_geography(html, expected_title, detail):
+    """Recognize the explicit applicant label on an identity-verified detail.
+    No extra requests, city guesses, listing adjacency or incidental prose.
+    """
+    from geography_reference import recognize_country, recognize_scope
+    if not detail:
+        return
+    blocks = _DetailBlocks(html).blocks
+    headings = [i for i, (tag, _) in enumerate(blocks) if tag == "h1"]
+    title = plain_text(expected_title).casefold()
+    company = plain_text(detail.get("company")).casefold()
+    accepted = {title}
+    if company:
+        accepted.add(title + " at " + company)
+    if len(headings) != 1 or plain_text(blocks[headings[0]][1]).casefold() not in accepted:
+        return
+    header = []
+    for tag, value in blocks[headings[0] + 1:]:
+        text = plain_text(value)
+        if tag in {"h1", "h2", "h3", "h4"} and not re.fullmatch(r"Hires remotely in\s*:?", text, re.I):
+            break
+        header.append(text)
+    labels = []
+    for index, value in enumerate(header):
+        match = re.fullmatch(r"Hires remotely in\s*:?\s*(.*)", value, re.I)
+        if not match:
+            continue
+        place = match[1].strip()
+        if not place and index + 1 < len(header):
+            place = header[index + 1].strip()
+        if place:
+            labels.append(place)
+    if not labels:
+        return
+    if detail.get("work_mode") not in {"remote", ""}:
+        return
+    if detail.get("work_mode") != "remote" and not any(re.fullmatch(r"Remote only", value, re.I) for value in header):
+        return
+    recognized = set()
+    for label in labels:
+        country = recognize_country(label)
+        scope = recognize_scope(label)
+        recognized.add(("Country", country) if country else (scope, None))
+    candidate = next(iter(recognized)) if len(recognized) == 1 else ("unknown", None)
+    scope, country = candidate
+    if scope == "Country" and not country:
+        scope = "unknown"
+    existing = detail.get("remote_locations") or []
+    if existing:
+        previous = set()
+        for value in existing:
+            code = recognize_country(value)
+            previous.add(("Country", code) if code else (recognize_scope(value), None))
+        if previous != {candidate}:
+            scope, country = "unknown", None
+    if scope not in {"Country", "Worldwide", "EU", "Europe", "EMEA", "LATAM"}:
+        scope, country = "unknown", None
+    detail.update(work_mode="remote", work_arrangement="remote", remote=True, hybrid=False,
+                  countries=[country] if country else [], country_codes=[country] if country else [],
+                  remote_scope=scope, remote_locations=[country or scope] if scope != "unknown" else [],
+                  remote_eligibility_evidence={"field": "Hires remotely in", "labels": labels,
+                                               "structured_restrictions": existing})
+    detail["_jscc_field_provenance"]["remote_scope"] = "JOB_DETAIL_HTML"
+    detail["_jscc_field_provenance"]["work_mode"] = "JOB_DETAIL_HTML" if "Remote only" in header else detail["_jscc_field_provenance"].get("work_mode", "JOB_DETAIL_JSONLD")
+
+
+def protect_context_records(records, name, kind, listing_url, *, max_details=4, max_seconds=10, config=None, detail_diagnostics=None):
     """Try only bounded same-origin individual detail URLs; otherwise keep
     the title/identity and make unverified fields unknown, never reuse card prose.
     """
@@ -3741,6 +3893,7 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
             return 0
         return 1 if family == "UNKNOWN" else 2
     ordered = sorted(records, key=priority) if families else records
+    stop_reason = None
     for raw in ordered:
         record = dict(raw)
         if (record.get("_jscc_field_provenance") or {}).get("description") in {"ATS_FIELD", "JOB_DETAIL_JSONLD", "JOB_DETAIL_HTML"}:
@@ -3755,22 +3908,27 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
         except ValueError:
             same_detail = False
         detail = None
-        if same_detail and attempted < max_details and time.monotonic() < deadline:
+        reason = ("UNTRUSTED_DETAIL_URL" if not same_detail else stop_reason or
+                  ("DETAIL_TIME_BUDGET" if time.monotonic() >= deadline else
+                   "DETAIL_REQUEST_CAP" if attempted >= max_details else "DETAIL_PARSE_UNVERIFIED"))
+        if same_detail and stop_reason is None and attempted < max_details and time.monotonic() < deadline:
             attempted += 1
             try:
                 final, html = PublicClient(deadline).get(link)
                 target = urlsplit(final)
                 if (target.scheme, target.netloc, target.path, target.query) == (parts.scheme, parts.netloc, parts.path, parts.query):
-                    detail = _single_detail_jobposting(html, record.get("job_title"), name)
-                    labelled = _labelled_detail(html, record.get("job_title"), name) if name == "Hipo" or not detail else None
+                    labelled = _labelled_detail(html, record.get("job_title"), name) if name == "Hipo" else None
+                    detail = _single_detail_jobposting(html, record.get("job_title"), name,
+                                                       labelled_mode=labelled.get("work_mode") if labelled else None)
+                    if name == "Wellfound":
+                        _wellfound_applicant_geography(html, record.get("job_title"), detail)
+                    if not detail and name != "Hipo":
+                        labelled = _labelled_detail(html, record.get("job_title"), name)
                     if detail and labelled and name == "Hipo":
-                        # Exact-title source HTML complements incomplete structured fields.
+                        # Work mode was resolved before selecting geography. The
+                        # HTML city/office label is not remote applicant evidence.
                         provenance = detail["_jscc_field_provenance"]
-                        if labelled.get("work_mode") and not detail.get("work_mode"):
-                            for key in ("work_arrangement", "work_mode", "remote", "hybrid"):
-                                detail[key] = labelled[key]
-                            provenance["work_mode"] = "JOB_DETAIL_HTML"
-                        if labelled.get("countries") and not detail.get("countries"):
+                        if labelled.get("countries") and not detail.get("countries") and detail.get("work_mode") != "remote":
                             detail.update(location=labelled["location"], countries=labelled["countries"], country_codes=[])
                             provenance["location"] = "JOB_DETAIL_HTML"
                         if len(labelled.get("description", "")) > len(detail.get("description", "")):
@@ -3783,8 +3941,20 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
                                 provenance.pop("date_posted", None)
                     elif not detail:
                         detail = labelled if labelled and labelled.get("description") else None
-            except (FetchError, OSError, ValueError, TypeError):
-                pass
+            except FetchError as exc:
+                status = exc.status_code
+                reason = ("AUTH_REQUIRED" if status == 401 else "RATE_LIMITED" if status == 429 else
+                          "ACCESS_DENIED" if status == 403 or exc.kind == "blocked" else
+                          "HTTP_SERVER_ERROR" if isinstance(status, int) and status >= 500 else
+                          "HTTP_CLIENT_ERROR" if isinstance(status, int) and status >= 400 else "DETAIL_FETCH_ERROR")
+                if reason in {"AUTH_REQUIRED", "RATE_LIMITED", "ACCESS_DENIED"}:
+                    stop_reason = reason
+            except TimeoutError:
+                reason = "DETAIL_TIMEOUT"
+            except OSError:
+                reason = "DETAIL_FETCH_ERROR"
+            except (ValueError, TypeError):
+                reason = "DETAIL_PARSE_UNVERIFIED"
         if detail:
             record.update(detail)
             if detail.get("company"):
@@ -3794,6 +3964,8 @@ def protect_context_records(records, name, kind, listing_url, *, max_details=4, 
                 record["company_provenance"] = "UNKNOWN"
         else:
             unresolved += 1
+            if detail_diagnostics is not None:
+                detail_diagnostics[reason] = detail_diagnostics.get(reason, 0) + 1
             context = str(record.get("description") or "")
             location = str(record.get("location") or "")
             # Preserve only an explicitly isolated per-posting description.
@@ -4005,12 +4177,13 @@ def collect(source, config=None):
                 scope_evidence["listing_cap_reached"]=bool(payload.get("nextCursor") or payload.get("hasMore") is True or len(payload.get("jobs") or [])>=20)
                 scope_evidence["listing_valid"]=len(records)
     unresolved = 0
+    detail_diagnostics = {}
     if name in CONTEXT_RISK_SOURCES:
         # Preserve same-origin and time limits; expand detail budget only for confirmed defect sources.
         if name in {"Hipo", "Just Join IT", "SkipTheDrive", "Wellfound", "No Fluff Jobs", "Societe Generale"}:
-            records, unresolved = protect_context_records(records, name, kind, url, max_details=30, max_seconds=25, config=config)
+            records, unresolved = protect_context_records(records, name, kind, url, max_details=30, max_seconds=25, config=config, detail_diagnostics=detail_diagnostics)
         else:
-            records, unresolved = protect_context_records(records, name, kind, url, config=config)
+            records, unresolved = protect_context_records(records, name, kind, url, config=config, detail_diagnostics=detail_diagnostics)
     result = [engine.CollectionResult("public_board", kind, True, records, len(records))]
     if scope_evidence is not None:
         result[0].provider_scope_details=scope_evidence
@@ -4019,11 +4192,14 @@ def collect(source, config=None):
                 "Himalayas listing may continue beyond the existing single-request cap",
                 error_code="CONNECTOR_ERROR",failure_stage="fetch"))
     if unresolved:
-        result.append(engine.CollectionResult(
-            "public_board", "unverified_detail", False, [], 0,
-            f"{unresolved} job(s) have unverified individual detail fields",
-            error_code="SCHEMA_ERROR", failure_stage="parse",
-        ))
+        for reason, count in sorted(detail_diagnostics.items()):
+            stage = "parse" if reason in {"DETAIL_PARSE_UNVERIFIED", "UNTRUSTED_DETAIL_URL"} else "fetch"
+            result.append(engine.CollectionResult(
+                "public_board", "unverified_detail", False, [], 0,
+                f"{count} job(s) have unverified individual detail fields: {reason}",
+                error_code=reason, failure_stage=stage,
+                http_status={"AUTH_REQUIRED": 401, "ACCESS_DENIED": 403, "RATE_LIMITED": 429}.get(reason),
+            ))
     invalid = partial_diagnostics.get("invalid_postings", 0) + partial_diagnostics.get("unprocessed_postings", 0)
     if invalid:
         result.append(engine.CollectionResult(

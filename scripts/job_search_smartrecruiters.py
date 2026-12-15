@@ -152,7 +152,8 @@ def _bounded_summaries(company_path, terms, max_postings, opener, *, native_plan
     active = {spec: 0 for spec in specs}
     unique = {}
     budget = (max_postings + PAGE_SIZE - 1) // PAGE_SIZE
-    partial = False
+    malformed = 0
+    incomplete = False
     while active and budget and len(unique) < max_postings:
         for spec, offset in list(active.items()):
             if not budget or len(unique) >= max_postings:
@@ -173,17 +174,19 @@ def _bounded_summaries(company_path, terms, max_postings, opener, *, native_plan
             for row in rows:
                 identity = (row.get("id") or row.get("uuid")) if isinstance(row, dict) else None
                 if not identity:
-                    partial = True
+                    malformed += 1
                 elif len(unique) < max_postings:
                     unique[str(identity)] = row
                 elif str(identity) not in unique:
-                    partial = True
+                    incomplete = True
             total = payload.get("totalFound")
             if len(rows) < limit or (isinstance(total, int) and offset + len(rows) >= total):
+                if type(total) is int and offset + len(rows) < total:
+                    incomplete = True
                 active.pop(spec)
             else:
                 active[spec] += len(rows)
-    return list(unique.values()), bool(active) or partial
+    return list(unique.values()), bool(active) or incomplete, malformed
 
 
 @engine.measure_provider_opener
@@ -197,12 +200,14 @@ def collect(company_identifier, max_postings=MAX_POSTINGS, opener=urlopen, searc
     company_path = quote(company_identifier, safe="")
     summaries = []
     partial = False
+    malformed = 0
+    enumeration_exhausted = False
     query_evidence=[]
     if search_terms or native_plan:
         terms = tuple(sorted(set(search_terms)))
         if max(len(terms),len(native_plan)) > (max_postings + PAGE_SIZE - 1) // PAGE_SIZE:
             raise ValueError('Search terms exceed the existing list request budget')
-        summaries, partial = _bounded_summaries(company_path, terms, max_postings, opener,native_plan=native_plan,evidence=query_evidence)
+        summaries, partial, malformed = _bounded_summaries(company_path, terms, max_postings, opener,native_plan=native_plan,evidence=query_evidence)
     offset = 0
     total_found = None
 
@@ -217,11 +222,15 @@ def collect(company_identifier, max_postings=MAX_POSTINGS, opener=urlopen, searc
         if total_found is None:
             total_found = payload.get("totalFound")
         summaries.extend(content)
-        if not content or len(content) < limit:
-            break
         offset += len(content)
-        if isinstance(total_found, int) and offset >= total_found:
+        if not content or len(content) < limit:
+            enumeration_exhausted = not (type(total_found) is int and offset < total_found)
             break
+        if type(total_found) is int and offset >= total_found:
+            enumeration_exhausted = True
+            break
+    if not search_terms and not native_plan:
+        partial = (not enumeration_exhausted or len(summaries) > max_postings)
 
     records = []
     selected=summaries[:max_postings]
@@ -241,9 +250,18 @@ def collect(company_identifier, max_postings=MAX_POSTINGS, opener=urlopen, searc
 
     connector = f"smartrecruiters:{company_identifier}"
     results = [engine.CollectionResult(connector, "public_postings", True, records, len(records))]
-    results[0].provider_scope_details={'query_terms':sorted({q['q'] for q in query_evidence if q.get('q')}),'requests':query_evidence,'applied_dimensions':sorted({k for q in query_evidence for k in ('q','country','locationType') if k in q}),'plan_reason':plan_reason,'listing_valid':len(selected),'details_skipped_out_of_scope':skipped_details,'listing_cap_reached':partial}
+    results[0].provider_scope_details={'query_terms':sorted({q['q'] for q in query_evidence if q.get('q')}),'requests':query_evidence,'applied_dimensions':sorted({k for q in query_evidence for k in ('q','country','locationType') if k in q}),'plan_reason':plan_reason,'listing_valid':len(selected),'details_skipped_out_of_scope':skipped_details,'listing_cap_reached':partial,'malformed_summaries':malformed}
     if partial:
-        results.append(engine.CollectionResult(connector,"bounded_search_partial",False,[],0,
-            "SmartRecruiters bounded query did not exhaust every result within the existing cap",
+        results.append(engine.CollectionResult(connector,"listing_coverage_partial",False,[],0,
+            "SmartRecruiters listing exhaustion not established within the existing budget",
+            error_code="LISTING_COVERAGE_INCOMPLETE",failure_stage="fetch"))
+    if malformed:
+        results.append(engine.CollectionResult(connector,"malformed_summaries",False,[],0,
+            f"{malformed} SmartRecruiters summaries lack posting identity",
             error_code="SCHEMA_ERROR",failure_stage="parse"))
+    # An empty set with a coverage or schema gap must never become verified zero.
+    if not records and (partial or malformed):
+        # Keep observed listing evidence on a failed subresult, not a false empty success.
+        results[1].provider_scope_details=results[0].provider_scope_details
+        return results[1:]
     return results
