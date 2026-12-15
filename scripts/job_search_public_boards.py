@@ -41,7 +41,7 @@ PUBLIC_BOARD_SOURCES = {
     "NoDesk": {"kind": "rss", "url": "https://nodesk.co/remote-jobs/index.xml"},
     "EU Remote Jobs": {"kind": "eu_remote", "url": "https://euremotejobs.com/", "feed_url": "https://euremotejobs.com/feed/"},
     "Remote in Europe": {"kind": "rss", "url": "https://remoteineurope.com/feed/"},
-    "EU Careers / EPSO": {"kind": "eu_careers", "url": "https://selection.eu-careers.europa.eu/en/job-opportunities/open-vacancies/cast"},
+    "EU Careers / EPSO": {"kind": "eu_careers", "url": "https://eu-careers.europa.eu/en/temporary-agents-other-institutions-vacancies"},
     "Remote.co": {"kind": "rendered_heading_list", "url": "https://remote.co/remote-jobs/project-manager", "default_remote": True},
     "Remotive": {"kind": "remotive", "url": "https://remotive.com/api/remote-jobs"},
     "Atos": {"kind": "atos", "url": "https://jobs.atos.net/go/Jobs-in-Romania/3686501/"},
@@ -2158,6 +2158,8 @@ class _EuCareersTable(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.rows = []
+        self.headers = []
+        self.header_parts = None
         self.in_row = False
         self.in_cell = False
         self.cell_parts = []
@@ -2169,6 +2171,8 @@ class _EuCareersTable(HTMLParser):
         if tag == "tr":
             self.in_row = True
             self.cells = []
+        elif self.in_row and tag == "th":
+            self.header_parts = []
         elif self.in_row and tag == "td":
             self.in_cell = True
             self.cell_parts = []
@@ -2177,11 +2181,16 @@ class _EuCareersTable(HTMLParser):
             self.cell_link = attrs["href"]
 
     def handle_data(self, data):
-        if self.in_cell:
+        if self.header_parts is not None:
+            self.header_parts.append(data)
+        elif self.in_cell:
             self.cell_parts.append(data)
 
     def handle_endtag(self, tag):
-        if tag == "td" and self.in_cell:
+        if tag == "th" and self.header_parts is not None:
+            self.headers.append(" ".join(" ".join(self.header_parts).split()).casefold())
+            self.header_parts = None
+        elif tag == "td" and self.in_cell:
             self.cells.append((" ".join(" ".join(self.cell_parts).split()), self.cell_link))
             self.in_cell = False
         elif tag == "tr" and self.in_row:
@@ -2200,39 +2209,63 @@ def _eu_date(value):
 
 def _eu_careers(base_url):
     records = {}
+    alternate = base_url == "https://eu-careers.europa.eu/en/temporary-agents-other-institutions-vacancies"
+    client = PublicClient(time.monotonic() + 30) if alternate else None
     for page in range(10):
         sep = "&" if "?" in base_url else "?"
         url = f"{base_url}{sep}order=created&sort=desc&page={page}"
-        status, _kind, body = _fetch(url, "text/html,application/xhtml+xml")
-        if status != 200:
-            raise RuntimeError(f"EU Careers public vacancy page HTTP {status}")
+        if alternate:
+            final, html = client.get(url)
+            if final != url:
+                raise ValueError("EU Careers unexpected vacancy listing redirect")
+        else:
+            status, _kind, body = _fetch(url, "text/html,application/xhtml+xml")
+            if status != 200:
+                raise HTTPError(url, status, f"EU Careers public vacancy page HTTP {status}", {}, None)
+            html = body.decode("utf-8", errors="replace")
         parser = _EuCareersTable()
-        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.feed(html)
+        if alternate and parser.headers != ["title", "contract type", "grade", "institution/eu body", "location(s)", "deadline", "post date"]:
+            raise ValueError("EU Careers unverified alternate table headings")
         if not parser.rows:
+            if alternate and page == 0:
+                raise ValueError("EU Careers alternate vacancy list has no verified rows")
             break
         added = 0
         for cells in parser.rows:
             title, href = cells[0]
             if not title or not href:
                 continue
-            domains = cells[1][0]
+            domains = "" if alternate else cells[1][0]
+            contract = cells[1][0] if alternate else ""
             grade = cells[2][0]
             institution = cells[3][0] or "EU Careers / EPSO"
             location = cells[4][0]
-            published = cells[5][0]
-            deadline = cells[6][0]
+            published = cells[6 if alternate else 5][0]
+            deadline = cells[5 if alternate else 6][0]
             link = urljoin(base_url, href)
-            identity = link.rsplit("/", 1)[-1] or link
+            if alternate:
+                parts = urlsplit(link)
+                if (parts.scheme != "https" or parts.netloc != "eu-careers.europa.eu"
+                        or parts.query or parts.fragment
+                        or not re.fullmatch(r"/en/job-opportunities/[^/]+/[^/]+/?", parts.path)):
+                    continue
+                if _eu_date(published) is None or _eu_date(deadline) is None:
+                    raise ValueError("EU Careers unverified vacancy dates")
+            identity = link.rstrip("/").rsplit("/", 1)[-1] or link
             record = _record(
                 "EU Careers / EPSO", identity, title, institution,
-                f"Domains: {domains}. Grade: {grade}. Deadline: {deadline}.",
+                (f"Contract: {contract}. Grade: {grade}. Deadline: {deadline}." if alternate
+                 else f"Domains: {domains}. Grade: {grade}. Deadline: {deadline}."),
                 link, date_posted=_eu_date(published), location=location,
                 countries=_country_names_from_text(location), remote=False,
-                employment_statuses=[grade] if grade else [],
+                employment_statuses=[contract] if contract else ([grade] if grade else []),
             )
             records[record["id"]] = record
             added += 1
         if added == 0:
+            if alternate and page == 0:
+                raise ValueError("EU Careers alternate list contains no trusted vacancies")
             break
     return list(records.values())
 
