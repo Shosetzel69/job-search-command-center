@@ -123,6 +123,9 @@ def prepare_validation_items(catalog: dict, source_ids: list[str]) -> list[dict]
     prepared: list[dict] = []
     for source_id in source_ids:
         original = index[source_id]
+        hold = orchestration.source_review_hold(original)
+        if hold:
+            raise ValidationError(f"{source_id} source review hold: {hold}")
         source_status = str(original.get("validation_status") or "").strip().lower()
         if source_status in RESTRICTED_SOURCE_STATUSES:
             raise ValidationError(f"{source_id} is not eligible for public DEV validation: {source_status}")
@@ -246,11 +249,19 @@ def execute_validation(
         evidence["source_results"].append(row)
         diagnostics.emit_event("source.validation.result", "WARN" if row["outcome"] in {"failed", "partial"} else "INFO", **row)
 
-    failures = [item for item in evidence["source_results"] if item["outcome"] == "failed"]
-    evidence["status"] = "completed_with_source_failures" if failures else "completed"
+    outcomes = [item["outcome"] for item in evidence["source_results"]]
+    succeeded = sum(outcome in {"success", "success_empty"} for outcome in outcomes)
+    failed = outcomes.count("failed")
+    partial = outcomes.count("partial")
+    # Keep execution-completion status compatible with the existing workflow.
+    # A completed execution is not source acceptance; count each outcome once.
+    evidence["status"] = "completed_with_source_failures" if failed else "completed"
     evidence["sources_requested"] = len(items)
-    evidence["sources_failed"] = len(failures)
-    evidence["sources_succeeded"] = len(items) - len(failures)
+    evidence["sources_failed"] = failed
+    evidence["sources_succeeded"] = succeeded
+    evidence["sources_partial"] = partial
+    evidence["sources_other"] = len(items) - succeeded - failed - partial
+    evidence["source_outcomes"] = {outcome: outcomes.count(outcome) for outcome in sorted(set(outcomes))}
     return evidence
 
 
@@ -309,6 +320,10 @@ def main(argv: list[str] | None = None) -> int:
             "source_sha": evidence["source_sha"],
             "sources_requested": evidence["sources_requested"],
             "sources_failed": evidence["sources_failed"],
+            "sources_succeeded": evidence["sources_succeeded"],
+            "sources_partial": evidence["sources_partial"],
+            "sources_other": evidence["sources_other"],
+            "source_outcomes": evidence["source_outcomes"],
             "publication": "none",
         }))
         return 0

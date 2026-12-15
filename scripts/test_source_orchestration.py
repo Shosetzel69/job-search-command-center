@@ -55,6 +55,27 @@ class OrchestrationTests(unittest.TestCase):
         for name in ("Arc.dev", "Welcome to the Jungle", "CGI"):
             self.assertTrue(orchestration.policy_excluded({"name": name}))
 
+    def test_dq01_review_holds_are_dev_only_and_prevent_collection(self):
+        rows = [{"id": sid, "name": reason.split(":", 1)[0],
+                 "url": "https://example.com/jobs", "active": True,
+                 "validation_status": "validated", "approval_status": "approved"}
+                for sid, reason in orchestration.DEV_SOURCE_REVIEW_HOLDS.items()]
+        snapshot = {"sources": rows}
+        before = copy.deepcopy(snapshot)
+        self.assertEqual(len(rows), 13)
+        with patch.dict(os.environ, {"APP_ENV": "dev"}):
+            plan = orchestration.build_plan(snapshot)
+        self.assertTrue(all(x["status"] == "inactive" and not x["active"]
+                            and x["outcome"] == "validation_pending" for x in plan))
+        self.assertEqual(snapshot, before)
+        with patch.dict(os.environ, {"APP_ENV": "prod"}):
+            prod_plan = orchestration.build_plan({"sources": [rows[0]]})
+        self.assertEqual(prod_plan[0]["status"], "pending")
+        with patch.dict(os.environ, {"APP_ENV": "dev"}):
+            control = orchestration.build_plan({"sources":[{"id":"src-07fe3d5c",
+                "name":"Infinity Quest","url":"https://www.i-q.net/","active":True}]})
+        self.assertEqual(control[0]["status"], "pending")
+
     def test_generic_ats_roots_are_deferred_providers(self):
         catalog = {"sources": [
             {"id": "r", "name": "Recruitee", "url": "https://recruitee.com/", "active": True},
