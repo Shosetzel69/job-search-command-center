@@ -54,7 +54,7 @@ PUBLIC_BOARD_SOURCES = {
     "SoftServe": {"kind": "softserve", "url": "https://career.softserveinc.com/en-us/vacancies/country-romania"},
     "EPAM": {"kind": "epam", "url": "https://careers.epam.com/en/jobs/romania"},
     "Orange Romania": {"kind": "softgarden_feed", "url": "https://cariere.orange.ro/jobs.feed.json"},
-    "Mantu": {"kind": "linked_jobs", "url": "https://careers.mantu.com/brands/mantu", "job_path": r"/brands/[^/?#]+/jobs/\d+"},
+    "Mantu": {"kind": "rendered_links", "url": "https://careers.mantu.com/jobs", "job_path": r"^(?:https://careers\.mantu\.com)?/brands/[a-z0-9-]+/jobs/(?:[a-z0-9-]+-)?\d+/?$"},
     "Serco Europe": {"kind": "rendered_links", "url": "https://careers.serco.com/eu/en/search-results", "job_path": r"/eu/en/job/\d+/[^/?#]+"},
     "Next Ventures": {"kind": "nextventures", "url": "https://next-ventures.com/jobs/"},
     "Hays Romania": {"kind": "linked_jobs", "url": "https://www.hays.ro/en/job-search", "job_path": r"/en/job-detail/[^?#]+"},
@@ -713,6 +713,13 @@ def _rendered_career_board(url, provider, job_path, company=None, max_seconds=20
         link = urljoin(final_url, href)
         id_match = re.search(r"/(?:jobs?|job)/(?:[^/]+/)?(\d+)(?:/|$)", link, re.I)
         identity = id_match.group(1) if id_match else link.rstrip("/").rsplit("/", 1)[-1]
+        if provider == "Mantu":
+            parts = urlsplit(link)
+            match = re.fullmatch(r"/brands/[a-z0-9-]+/jobs/(?:[a-z0-9-]+-)?(\d+)/?", parts.path)
+            if (parts.scheme != "https" or parts.netloc != "careers.mantu.com"
+                    or parts.query or parts.fragment or not match):
+                continue
+            identity = match.group(1)
         countries = _country_names_from_text(context)
         record = _record(
             provider, identity, title, company or provider, context or title, link,

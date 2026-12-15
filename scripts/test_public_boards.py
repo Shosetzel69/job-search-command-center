@@ -16,14 +16,18 @@ class PublicBoardAdapterTests(unittest.TestCase):
 
     def test_mantu_uses_public_brand_links(self):
         spec = boards.PUBLIC_BOARD_SOURCES["Mantu"]
-        self.assertEqual(spec["kind"], "linked_jobs")
-        self.assertEqual(spec["url"], "https://careers.mantu.com/brands/mantu")
-        html = '<a href="/brands/amaris-consulting/jobs/45293">Project Manager</a> Brussels Belgium Permanent Job'
-        with patch.object(boards, "_fetch", return_value=(200, "text/html", html.encode())):
-            rows = boards._linked_job_board(spec["url"], "Mantu", spec["job_path"])
-        self.assertEqual(len(rows), 1)
+        self.assertEqual(spec["kind"], "rendered_links")
+        self.assertEqual(spec["url"], "https://careers.mantu.com/jobs")
+        html = ('<a href="/brands/amaris-consulting/jobs/45293">Project Manager</a> Brussels Belgium Permanent Job'
+                '<a href="/brands/mantu/jobs/financial-accounts-manager-f-m-x-45955">Financial Accounts Manager</a>'
+                '<a href="https://other.example/brands/mantu/jobs/45956">External</a>')
+        with patch.object(boards.browser, "render", return_value=(spec["url"], html, {"browser_status":"rendered"})):
+            rows = boards._rendered_career_board(spec["url"], "Mantu", spec["job_path"])
+        self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]["job_title"], "Project Manager")
         self.assertIn("Belgia", rows[0]["countries"])
+        self.assertEqual([row["id"] for row in rows], ["mantu:45293","mantu:45955"])
+        self.assertTrue(rows[1]["source_url"].endswith("-45955"))
 
     def test_altia_bizneo_paginates_public_jobs(self):
         pages = {
