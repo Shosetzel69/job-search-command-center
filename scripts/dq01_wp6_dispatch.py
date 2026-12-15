@@ -31,10 +31,30 @@ def dispatch_private_candidate(source_id, *, environment, owner_scope, permissio
         return batch
     batch = collect_public_candidate(provider, owner_scope=owner_scope,
         permission_review=permission_review, client_factory=client_factory)
-    if batch.get("storage") != owner_scope:
+    if batch.get("storage") != "EPHEMERAL_OWNER_ONLY":
         raise ValueError("Unexpected provider scope")
     records = [{"provider_posting_id": row["id"], "title": row["job_title"],
                 "source_url": row["source_url"], "publication_at": None,
                 "posting_status": "UNKNOWN", "eligibility_state": "UNKNOWN", "evidence": {}}
                for row in batch["records"]]
-    return {**batch, "source_id": source_id, "records": records, "coverage_verified": False}
+    return {**batch, "source_id": source_id, "storage": owner_scope, "records": records, "coverage_verified": False}
+
+def main():
+    """Private subprocess protocol; no credentials, tenant IDs or payload logging."""
+    import json
+    import sys
+    try:
+        raw = sys.stdin.buffer.read(16385)
+        if len(raw) > 16384:
+            raise ValueError("Request too large")
+        request = json.loads(raw)
+        if not isinstance(request, dict) or set(request) != {"source_id","permission_review","keyword","location"}:
+            raise ValueError("Invalid request")
+        batch = dispatch_private_candidate(**request, environment="dev", owner_scope="PRIVATE_OWNER_ONLY")
+        sys.stdout.write(json.dumps(batch, ensure_ascii=True))
+        return 0
+    except Exception:
+        return 2
+
+if __name__ == "__main__":
+    raise SystemExit(main())

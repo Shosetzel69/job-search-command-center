@@ -2368,13 +2368,14 @@ class WP6DispatcherTests(unittest.TestCase):
         grant = {"source_id":24,"provider":"Mund Consulting","method":"PUBLIC_HTML",
                  "status":"APPROVED","evidence":"synthetic fixture only"}
         with patch.object(dispatch,"collect_public_candidate",return_value={
-                "storage":"PRIVATE_OWNER_ONLY","records":[{"id":"mund:1","job_title":"PM",
+                "storage":"EPHEMERAL_OWNER_ONLY","records":[{"id":"mund:1","job_title":"PM",
                 "source_url":"https://mund-consulting.de/projekt/1","date_posted":"2026-12-15"}],
                 "failure_counts":{"DETAIL_FETCH_ERROR":1}}) as collect:
             batch = dispatch.dispatch_private_candidate(24,environment="dev",
                 owner_scope="PRIVATE_OWNER_ONLY",permission_review=grant)
         collect.assert_called_once()
         self.assertEqual(batch["source_id"],24)
+        self.assertEqual(batch["storage"],"PRIVATE_OWNER_ONLY")
         self.assertEqual(batch["records"][0]["posting_status"],"UNKNOWN")
         self.assertIsNone(batch["records"][0]["publication_at"])
         self.assertEqual(batch["failure_counts"],{"DETAIL_FETCH_ERROR":1})
