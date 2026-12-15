@@ -89,5 +89,29 @@ class GreenhouseConnectorTests(unittest.TestCase):
             greenhouse.collect("example", "Example Co", opener=opener)
 
 
+
+class DQ01GreenhouseCoverageTests(unittest.TestCase):
+    def test_reported_nonzero_empty_is_not_success(self):
+        opener=Mock(return_value=FakeResponse({"jobs":[],"meta":{"total":3}}))
+        result=greenhouse.collect("automatticcareers","Automattic",opener=opener)
+        self.assertEqual(len(result),1)
+        self.assertFalse(result[0].ok)
+        self.assertEqual(result[0].error_code,"LISTING_COVERAGE_INCOMPLETE")
+
+    def test_status_404_not_retried_or_replaced(self):
+        from urllib.error import HTTPError
+        opener=Mock(side_effect=HTTPError("https://boards-api.greenhouse.io/v1/boards/automatticcareers/jobs",404,"not found",{},None))
+        with self.assertRaises(HTTPError) as error:
+            greenhouse.collect("automatticcareers","Automattic",opener=opener)
+        self.assertEqual(error.exception.code,404)
+        self.assertEqual(opener.call_count,1)
+
+    def test_explicit_zero_and_inconsistent_total(self):
+        opener=Mock(return_value=FakeResponse({"jobs":[],"meta":{"total":0}}))
+        self.assertTrue(greenhouse.collect("example","Example",opener=opener)[0].ok)
+        opener=Mock(return_value=FakeResponse({"jobs":[{"id":1}],"meta":{"total":0}}))
+        with self.assertRaisesRegex(ValueError,"total inconsistent"):
+            greenhouse.collect("example","Example",opener=opener)
+
 if __name__ == "__main__":
     unittest.main()

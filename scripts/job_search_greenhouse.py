@@ -115,9 +115,19 @@ def collect(board_token, company_name, max_postings=MAX_POSTINGS, opener=urlopen
     jobs = payload.get("jobs")
     if not isinstance(jobs, list):
         raise ValueError("Greenhouse jobs response must contain a jobs array")
-    jobs = jobs[:max_postings]
-    records = [normalize(item, board_token, company_name) for item in jobs]
-    return [engine.CollectionResult(
-        f"greenhouse:{board_token}", "public_board", True, records,
-        int((payload.get("meta") or {}).get("total") or len(records)),
-    )]
+    reported = (payload.get("meta") or {}).get("total")
+    if reported is not None and (type(reported) is not int or reported < len(jobs)):
+        raise ValueError("Greenhouse jobs total inconsistent with returned list")
+    total = reported if reported is not None else len(jobs)
+    records = [normalize(item, board_token, company_name) for item in jobs[:max_postings]]
+    connector = f"greenhouse:{board_token}"
+    evidence = {"listing_valid": len(jobs), "listing_cap_reached": total > len(records)}
+    results = [engine.CollectionResult(connector, "public_board", True, records,
+        total, provider_scope_details=evidence)]
+    if total > len(records):
+        gap = engine.CollectionResult(connector, "listing_coverage_partial", False, [], 0,
+            "Greenhouse returned or reported more postings than processed",
+            error_code="LISTING_COVERAGE_INCOMPLETE", failure_stage="fetch",
+            provider_scope_details=evidence)
+        return results + [gap] if records else [gap]
+    return results
