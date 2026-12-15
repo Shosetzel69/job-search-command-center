@@ -1279,6 +1279,17 @@ class D2ObservedAccountingTests(unittest.TestCase):
         self.assertEqual(item["scope_reconciliation"]["delta"],1)
 
 
+
+class DQ01CoverageDiagnosticsTests(unittest.TestCase):
+    def test_listing_coverage_not_schema_and_partial_reason_preserved(self):
+        item={}
+        results=[engine.CollectionResult("smartrecruiters:fixture","public_postings",True,[record()],1),
+          engine.CollectionResult("smartrecruiters:fixture","listing_coverage_partial",False,[],0,"not exhausted",error_code="LISTING_COVERAGE_INCOMPLETE",failure_stage="fetch")]
+        orchestration.record_results(item,results)
+        self.assertEqual(item["outcome"],"partial")
+        self.assertIsNone(item["error_code"])
+        self.assertEqual(item["subresult_failure_counts"],{"fetch:LISTING_COVERAGE_INCOMPLETE:-":1})
+
 if __name__ == "__main__":
     unittest.main()
 

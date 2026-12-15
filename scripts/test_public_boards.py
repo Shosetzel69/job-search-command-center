@@ -1830,6 +1830,33 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertFalse(boards.source_supported("Unknown Board"))
 
 
+
+class DQ01FailedRouteContractTests(unittest.TestCase):
+    def test_linked_failed_routes_distinguish_missing_structure_and_http_status(self):
+        from urllib.error import HTTPError
+        import source_orchestration as orchestration
+        for provider in ("Hays Romania","Mantu","GitHub","Fujitsu Belgium"):
+            spec=boards.PUBLIC_BOARD_SOURCES[provider]
+            with self.subTest(provider=provider):
+                with patch.object(boards,"_fetch",return_value=(200,"text/html",b"<html><h1>Careers</h1></html>")):
+                    with self.assertRaises(ValueError):
+                        boards._linked_job_board(spec["url"],provider,spec["job_path"])
+                for status,expected in ((401,"AUTH_REQUIRED"),(403,"ACCESS_DENIED"),(429,"RATE_LIMITED"),(503,"HTTP_SERVER_ERROR")):
+                    with patch.object(boards,"_fetch",return_value=(status,"text/html",b"blocked")) as fetch:
+                        with self.assertRaises(HTTPError) as error:
+                            boards._linked_job_board(spec["url"],provider,spec["job_path"])
+                        self.assertEqual(orchestration.classify_exception(error.exception)[0],expected)
+                        self.assertEqual(fetch.call_count,1)
+
+    def test_rendered_failed_routes_no_links_is_not_verified_empty(self):
+        for provider in ("PowerToFly","Torre","Serco Europe"):
+            spec=boards.PUBLIC_BOARD_SOURCES[provider]
+            with self.subTest(provider=provider),patch.object(boards.browser,"render",return_value=(spec["url"],"<html><h1>Careers</h1></html>",{})):
+                with self.assertRaises(ValueError):
+                    boards._rendered_career_board(spec["url"],provider,spec["job_path"])
+        with self.assertRaises(ValueError):
+            boards._heading_list_records_from_html("<html></html>","https://example.test/","Vector Synergy")
+
 if __name__ == "__main__":
     unittest.main()
 

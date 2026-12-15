@@ -149,5 +149,38 @@ class NativeScopeTests(unittest.TestCase):
                 self.assertEqual(smartrecruiters.normalize({**detail,"location":location},"Example")["work_arrangement"],expected)
 
 
+
+class DQ01SmartRecruitersCoverageTests(unittest.TestCase):
+    def detail(self):
+        return {"id":"1","name":"Project Manager","company":{"name":"Example"},"postingUrl":"https://jobs.smartrecruiters.com/example/1"}
+
+    def test_scoped_cap_is_not_schema_failure(self):
+        opener=Mock(side_effect=[FakeResponse({"totalFound":342,"content":[{"id":"1"}]}),FakeResponse(self.detail())])
+        results=smartrecruiters.collect("Example",max_postings=1,opener=opener,search_terms=("project",))
+        self.assertTrue(results[0].ok)
+        self.assertEqual(results[1].error_code,"LISTING_COVERAGE_INCOMPLETE")
+        self.assertEqual(opener.call_count,2)
+
+    def test_enumeration_cap_not_false_complete(self):
+        opener=Mock(side_effect=[FakeResponse({"totalFound":342,"content":[{"id":"1"}]}),FakeResponse(self.detail())])
+        results=smartrecruiters.collect("Example",max_postings=1,opener=opener)
+        self.assertEqual(results[1].error_code,"LISTING_COVERAGE_INCOMPLETE")
+        self.assertTrue(results[0].provider_scope_details["listing_cap_reached"])
+
+    def test_malformed_only_is_not_verified_empty(self):
+        opener=Mock(return_value=FakeResponse({"totalFound":1,"content":[{}]}))
+        results=smartrecruiters.collect("Example",max_postings=1,opener=opener,search_terms=("project",))
+        self.assertEqual(len(results),1)
+        self.assertFalse(results[0].ok)
+        self.assertEqual(results[0].error_code,"SCHEMA_ERROR")
+
+    def test_explicit_zero_controls(self):
+        for company in ("InfinityQuest","InfoplusTechnologies"):
+            opener=Mock(return_value=FakeResponse({"totalFound":0,"content":[]}))
+            results=smartrecruiters.collect(company,opener=opener,search_terms=("project",))
+            self.assertEqual(len(results),1)
+            self.assertTrue(results[0].ok)
+            self.assertEqual(opener.call_count,1)
+
 if __name__ == "__main__":
     unittest.main()

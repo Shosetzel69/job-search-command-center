@@ -17,6 +17,7 @@ from html.entities import html5
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.request import Request
+from urllib.error import HTTPError
 from web_transport import measured_urlopen as urlopen, measured_pool_map
 
 import job_search as engine
@@ -728,7 +729,9 @@ def _rendered_career_board(url, provider, job_path, company=None, max_seconds=20
 def _linked_job_board(url, provider, job_path):
     status, _kind, body = _fetch(url, "text/html,application/xhtml+xml")
     if status != 200:
-        raise RuntimeError(f"{provider} jobs page HTTP {status}")
+        # Preserve provider HTTP classification even if a transport returns
+        # a non-200 response rather than raising urllib's HTTPError.
+        raise HTTPError(url, status, f"{provider} jobs page HTTP {status}", {}, None)
     parser = _RenderedCareerJobs(job_path)
     parser.feed(body.decode("utf-8", errors="replace"))
     parser.close()
