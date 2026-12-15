@@ -2880,6 +2880,8 @@ class _NextVenturesJobs(HTMLParser):
         self.current = None
         self.in_heading = False
         self.heading_parts = []
+        self.heading_links = set()
+        self.anchor_href = None
 
     def _flush(self):
         if self.current and self.current.get("ref") and self.current.get("title"):
@@ -2887,11 +2889,17 @@ class _NextVenturesJobs(HTMLParser):
         self.current = None
         self.in_heading = False
         self.heading_parts = []
+        self.heading_links = set()
 
     def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.anchor_href = dict(attrs).get("href")
+            if self.in_heading and self.anchor_href:
+                self.heading_links.add(self.anchor_href)
         if tag in {"h2","h3","h4","h5"} and self.current:
             self.in_heading = True
             self.heading_parts = []
+            self.heading_links = {self.anchor_href} if self.anchor_href else set()
 
     def handle_data(self, data):
         text = " ".join(str(data or "").split())
@@ -2914,12 +2922,34 @@ class _NextVenturesJobs(HTMLParser):
             title = " ".join(self.heading_parts).strip()
             if title:
                 self.current["title"] = title
+                self.current["heading_links"] = list(self.heading_links)
             self.in_heading = False
             self.heading_parts = []
+            self.heading_links = set()
+        if tag == "a":
+            self.anchor_href = None
 
     def close(self):
         super().close()
         self._flush()
+
+
+def _nextventures_detail_url(item, listing_url):
+    """Use only the actual same-origin job-heading hyperlink, never guess a slug."""
+    candidates = set()
+    for href in item.get("heading_links") or []:
+        try:
+            link = urljoin(listing_url, href)
+            p = urlsplit(link)
+            if (p.scheme == "https" and p.hostname == urlsplit(listing_url).hostname == "next-ventures.com"
+                    and not p.username and not p.password and not p.port
+                    and not p.query and not p.fragment
+                    and re.fullmatch(r"/jobs/[a-z0-9]+(?:-[a-z0-9]+)*/?", p.path)
+                    and p.path.rstrip("/").rsplit("/", 1)[-1] not in {"category","type","location","locations","search","page"}):
+                candidates.add(link)
+        except (ValueError, TypeError):
+            continue
+    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 def _nextventures(url):
@@ -2941,7 +2971,7 @@ def _nextventures(url):
                 employment.append(label)
         records.append(_record(
             "Next Ventures", ref, title, "Next Ventures", context or title,
-            f"{url}#ref-{ref}",
+            _nextventures_detail_url(item, url) or f"{url}#ref-{ref}",
             location=context,
             countries=countries,
             remote=bool(re.search(r"\bremote\b", context, re.I)),
