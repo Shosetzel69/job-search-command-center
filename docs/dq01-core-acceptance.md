@@ -9,3 +9,6 @@ WP3 linked-route HTTP status preservation and synthetic negative controls for fo
 WP4 SmartRecruiters scoped and enumeration cap separated from schema defects; incomplete listing and malformed summary tracked independently. Greenhouse reported/processed coverage gap no longer silently complete; synthetic Automattic 404 and inconsistent empty control, no guessed token change. Workday existing bounded retry retained. OSF static inactive/pending and historical run executed; #544 runtime override authorization unresolved, no change to pilot. No provider collection.
 
 WP5 exact new HEAD CI, independent review, #659 and live acceptance still required. Separate WP6 activation/migration approval. Core merge not authorized.
+
+## CI remediation and evidence recovery
+119275aa failed one Python regression because the existing bounded-summaries test unpacked the previous two-element return contract. Updated test to assert the new malformed counter without weakening dedup/budget assertions. Native Nile and Chromium passed on 119275aa. Historical sanitized operation op-mxmcuj5e-k6mstkymciq recovered 13 unique partial terminal events of reported 43; 30 identities remain unavailable. No provider request or new Retrieve.

@@ -1327,7 +1327,8 @@ class RetrieveRemainingGapTests(unittest.TestCase):
         self.assertEqual(adapter.bounded_terms(config), ("program", "programme", "project"))
         shared = {"id": "same"}
         with patch.object(adapter, "_request_json", return_value={"content":[shared], "totalFound":1}) as fetch:
-            rows, partial = adapter._bounded_summaries("Example", ("program", "project"), 200, None)
+            rows, partial, malformed = adapter._bounded_summaries("Example", ("program", "project"), 200, None)
+        self.assertEqual(malformed, 0)
         self.assertEqual(rows, [shared])
         self.assertFalse(partial)
         self.assertEqual([parse_qs(urlsplit(call.args[0]).query)["q"][0] for call in fetch.call_args_list], ["program", "project"])

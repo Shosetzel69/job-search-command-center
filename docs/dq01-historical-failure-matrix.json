@@ -334,7 +334,103 @@
         "reason": "query cap, valid quality, 342 raw /1 retained"
       }
     ],
-    "blocker": "full source_results and exact runtime snapshot unavailable; no invented residual identities"
+    "blocker": "Existing sanitized historical receipt is truncated; 13/43 partial terminal events recovered, 30 unresolved; full source_results and runtime snapshot unavailable.",
+    "verified_terminal_events": [
+      {
+        "name": "Traefik Labs",
+        "source_id": "src-d4663776",
+        "records": 6,
+        "reason": "9 collected job(s) incomplete; essential fields missing or provisional",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Thaleria",
+        "source_id": "src-627fe4ae",
+        "records": 3,
+        "reason": "3 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Trasys International",
+        "source_id": "src-3720e0c9",
+        "records": 1,
+        "reason": "3 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "KEYES / NRB",
+        "source_id": "src-de00bad8",
+        "records": 21,
+        "reason": "24 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Proactive.IT",
+        "source_id": "src-caa85833",
+        "records": 3,
+        "reason": "7 job(s) have unverified individual detail fields; rejected 2 of 7 collected job(s) for field quality",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Lawrence Harvey",
+        "source_id": "src-52730da8",
+        "records": 54,
+        "reason": "57 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Next Ventures",
+        "source_id": "src-5e2000e7",
+        "records": 11,
+        "reason": "12 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Brains Consulting",
+        "source_id": "src-04910401",
+        "records": 34,
+        "reason": "34 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "Source Group International",
+        "source_id": "src-3827c764",
+        "records": 100,
+        "reason": "105 job(s) have unverified individual detail fields",
+        "quality_disposition": "MIXED"
+      },
+      {
+        "name": "Square One Resources",
+        "source_id": "src-ea3cff6e",
+        "records": 9,
+        "reason": "5 job(s) have unverified individual detail fields",
+        "quality_disposition": "MIXED"
+      },
+      {
+        "name": "Avance Consulting",
+        "source_id": "src-635a05cb",
+        "records": 1,
+        "reason": "SmartRecruiters bounded query did not exhaust every result within the existing cap",
+        "quality_disposition": "VALID"
+      },
+      {
+        "name": "Salt",
+        "source_id": "src-1b80f6e3",
+        "records": 5,
+        "reason": "6 job(s) have unverified individual detail fields",
+        "quality_disposition": "NO_VALID_FIELDS"
+      },
+      {
+        "name": "RED Global",
+        "source_id": "src-022e1882",
+        "records": 10,
+        "reason": "6 job(s) have unverified individual detail fields",
+        "quality_disposition": "MIXED"
+      }
+    ],
+    "verified_count": 13,
+    "unrecovered_count": 30,
+    "evidence_operation": "op-mxmcuj5e-k6mstkymciq"
   },
   "positive_controls": [
     "Infinity Quest",
