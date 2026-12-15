@@ -635,6 +635,25 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertIn("Contract",rows[0]["employment_statuses"])
         self.assertTrue(rows[0]["source_url"].endswith("#ref-75221"))
 
+    def test_nextventures_preserves_real_heading_links_and_rejects_untrusted(self):
+        html = """<section>
+          <div>Ref: #76249</div><a href="/jobs/technical-project-manager-europe-remote/"><h4>Technical Project Manager</h4></a>
+          <div>Contract</div>
+          <div>Ref: #76233</div><h4><a href="https://next-ventures.com/jobs/project-manager/">Project Manager</a></h4>
+          <div>Permanent</div>
+          <div>Ref: #12345</div><h4><a href="https://other.example/jobs/pm/">PM</a></h4>
+          <div>Ref: #12346</div><h4><a href="/jobs/a/">A</a><a href="/jobs/b/">B</a></h4>
+          <div>Ref: #12347</div><h4><a href="/jobs/category/">Category</a></h4>
+        </section>"""
+        with patch.object(boards,"_fetch",return_value=(200,"text/html",html.encode())):
+            rows=boards._nextventures("https://next-ventures.com/jobs/")
+        self.assertEqual(len(rows),5)
+        self.assertEqual(rows[0]["source_url"],"https://next-ventures.com/jobs/technical-project-manager-europe-remote/")
+        self.assertEqual(rows[1]["source_url"],"https://next-ventures.com/jobs/project-manager/")
+        self.assertTrue(rows[2]["source_url"].endswith("#ref-12345"))
+        self.assertTrue(rows[3]["source_url"].endswith("#ref-12346"))
+        self.assertTrue(rows[4]["source_url"].endswith("#ref-12347"))
+
     def test_hays_romania_extracts_job_detail_links(self):
         html='''<section>
           <a href="/en/job-detail/noc-lead-bucharest_1200467">NOC Lead</a>
