@@ -83,6 +83,29 @@ def policy_excluded(source):
     return str(source.get("name") or "").strip().casefold() in POLICY_EXCLUDED_SOURCE_NAMES
 
 
+# DQ01 reviewed stop dispositions, not a catalog mutation or permanent exclusion.
+# Release or revision of a hold requires separate reviewed provider evidence.
+DEV_SOURCE_REVIEW_HOLDS = {
+    "src-c449712a": "Jobgether: ACCESS_DENIED; explicit source permission required; run 49658609221",
+    "src-0d30c544": "Mantu: ACCESS_DENIED robots HTTP 403; run 49661215390",
+    "src-60eb92d7": "EU Careers / EPSO: RATE_LIMITED HTTP 429; run 49661618478",
+    "src-01389b06": "eFinancialCareers: ACCESS_DENIED; historical run fdf06dba",
+    "src-ab8eef5d": "SoftServe: ACCESS_DENIED; historical run fdf06dba",
+    "src-63ad859c": "W Talent: ACCESS_DENIED; historical run fdf06dba",
+    "src-cd35311d": "ING Careers: RATE_LIMITED; historical run fdf06dba",
+    "src-db53eef5d": "Deutsche Bank: RATE_LIMITED; historical run fdf06dba",
+    "src-06a35de2": "Accenture: RATE_LIMITED; historical run fdf06dba",
+    "src-151ed5ae": "eJobs: Written permission for external storage/reuse not established; issue 87 comment 7751773448",
+    "src-051631b2": "PowerToFly: Automated access restricted; issue 87 comment 7751773448",
+    "src-6f69f067": "Remote.co: Automated access restricted; issue 87 comment 7751773448",
+    "src-5ba28ea2": "FlexJobs: Automated access restricted; issue 87 comment 7751773448",
+}
+
+
+def source_review_hold(source):
+    return DEV_SOURCE_REVIEW_HOLDS.get(str(source.get("id") or "").strip())
+
+
 def _source_route(source):
     """Resolve the public provider route without broadening any non-Zoho gate."""
     static = ATS_ROUTES.get(source.get("name"))
@@ -474,6 +497,15 @@ def build_plan(catalog):
                 "records": 0, "error": None, "failure_reason": None,
                 "error_code": None, "failure_stage": None, "http_status": None,
                 "policy_excluded": excluded_by_policy}
+        hold = source_review_hold(source) if str(os.environ.get("APP_ENV") or "").strip().lower() == "dev" else None
+        if hold:
+            # Stop before any route override or collector; retain the catalog row.
+            if route:
+                item["connector_config"] = route
+            item.update(active=False, status="inactive", outcome="validation_pending",
+                        error=hold, failure_reason=hold)
+            plan.append(item)
+            continue
         if excluded_by_policy:
             reason = "Excluded operationally by project source policy"
             item.update(status="inactive", outcome="excluded_policy", error=reason, failure_reason=reason)

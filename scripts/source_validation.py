@@ -36,9 +36,6 @@ ZOHO_VALIDATION_REASONS = {
     "Outside owner-approved Option A pilot; activation not authorized",
 }
 PROHIBITED_CONNECTORS = {"jobspipe"}
-# Explicit read-only documented API route; never the legacy collector.
-JOBGETHER_VALIDATION_ID = "src-c449712a"
-JOBGETHER_DOCS = "https://jobgether.com/developers"
 RESTRICTED_SOURCE_STATUSES = {"blocked_credentials", "excluded_policy", "deferred", "unsupported"}
 
 
@@ -126,19 +123,14 @@ def prepare_validation_items(catalog: dict, source_ids: list[str]) -> list[dict]
     prepared: list[dict] = []
     for source_id in source_ids:
         original = index[source_id]
+        hold = orchestration.source_review_hold(original)
+        if hold:
+            raise ValidationError(f"{source_id} source review hold: {hold}")
         source_status = str(original.get("validation_status") or "").strip().lower()
         if source_status in RESTRICTED_SOURCE_STATUSES:
             raise ValidationError(f"{source_id} is not eligible for public DEV validation: {source_status}")
         if bool(original.get("policy_excluded")) or orchestration.policy_excluded(original):
             raise ValidationError(f"{source_id} is excluded by source policy")
-
-        if source_id == JOBGETHER_VALIDATION_ID:
-            if (original.get("name"), original.get("url"), original.get("approval_status"),
-                    source_status, original.get("active")) != ("Jobgether", "https://jobgether.com/", "approved", "validated", True):
-                raise ValidationError("Jobgether exact catalog approval required for read-only API probe")
-            prepared.append({"source_id": source_id, "source": "Jobgether", "connector": "wp6_official_api_probe",
-                             "validation_override": "documented_read_only_api_probe"})
-            continue
 
         candidate_source = copy.deepcopy(original)
         was_inactive = candidate_source.get("active") is False
@@ -219,37 +211,6 @@ def _source_evidence(item: dict, duration_ms: int) -> dict:
     }
 
 
-def probe_jobgether_read_only(item, *, collect=None):
-    """Bounded documented API only; no publication, legacy fallback or inferred eligibility."""
-    from dq01_wp6_dispatch import dispatch_private_candidate
-    from web_transport import request_measurement
-    started = time.monotonic()
-    with request_measurement() as attempts:
-        try:
-            batch = (collect or dispatch_private_candidate)(12, environment="dev",
-                owner_scope="PRIVATE_OWNER_ONLY", keyword="project manager", location="romania",
-                permission_review={"source_id":12,"provider":"Jobgether","method":"PUBLIC_API",
-                                   "status":"APPROVED","evidence":JOBGETHER_DOCS})
-            if (batch.get("source_id") != 12 or batch.get("storage") != "PRIVATE_OWNER_ONLY"
-                    or not isinstance(batch.get("records"), list) or len(batch["records"]) > 30):
-                raise ValueError("Unexpected probe batch")
-            count = len(batch["records"])
-            item.update(outcome="partial", records=count, records_collected_raw=count,
-                        quality_disposition="NOT_MEASURED", provider_scope_mode="bounded_query",
-                        provider_scope_evidence="documented Romania freelance keyword query")
-            verdict = "RESPONSE_CONTRACT_PASS"
-        except Exception as exc:
-            error_code, stage, status = orchestration.classify_exception(exc)
-            item.update(outcome="failed", records=0, error_code=error_code, failure_stage=stage,
-                        http_status=status)
-            verdict = "RESPONSE_CONTRACT_UNVERIFIED"
-    item.update(provider_request_attempts=attempts[0], provider_request_measurement="public_transport_attempts")
-    row = _source_evidence(item, int((time.monotonic()-started)*1000))
-    row.update(probe_verdict=verdict, coverage_verified=False, eligibility_verified=False,
-               activation_authorized=False)
-    return row
-
-
 def execute_validation(
     catalog: dict,
     config: dict,
@@ -273,11 +234,6 @@ def execute_validation(
 
     for index, prepared in enumerate(items):
         item = copy.deepcopy(prepared)
-        if item.get("connector") == "wp6_official_api_probe":
-            row = probe_jobgether_read_only(item)
-            evidence["source_results"].append(row)
-            diagnostics.emit_event("source.validation.result", "WARN", **row)
-            continue
         run_id = f"source-validation-{index + 1}-{item['source_id']}"
         item["provider_scope_mode"], item["provider_scope_evidence"] = orchestration.provider_scope_capability(item, config)
         started = time.monotonic()
@@ -293,11 +249,19 @@ def execute_validation(
         evidence["source_results"].append(row)
         diagnostics.emit_event("source.validation.result", "WARN" if row["outcome"] in {"failed", "partial"} else "INFO", **row)
 
-    failures = [item for item in evidence["source_results"] if item["outcome"] == "failed"]
-    evidence["status"] = "completed_with_source_failures" if failures else "completed"
+    outcomes = [item["outcome"] for item in evidence["source_results"]]
+    succeeded = sum(outcome in {"success", "success_empty"} for outcome in outcomes)
+    failed = outcomes.count("failed")
+    partial = outcomes.count("partial")
+    # Keep execution-completion status compatible with the existing workflow.
+    # A completed execution is not source acceptance; count each outcome once.
+    evidence["status"] = "completed_with_source_failures" if failed else "completed"
     evidence["sources_requested"] = len(items)
-    evidence["sources_failed"] = len(failures)
-    evidence["sources_succeeded"] = len(items) - len(failures)
+    evidence["sources_failed"] = failed
+    evidence["sources_succeeded"] = succeeded
+    evidence["sources_partial"] = partial
+    evidence["sources_other"] = len(items) - succeeded - failed - partial
+    evidence["source_outcomes"] = {outcome: outcomes.count(outcome) for outcome in sorted(set(outcomes))}
     return evidence
 
 
@@ -356,6 +320,10 @@ def main(argv: list[str] | None = None) -> int:
             "source_sha": evidence["source_sha"],
             "sources_requested": evidence["sources_requested"],
             "sources_failed": evidence["sources_failed"],
+            "sources_succeeded": evidence["sources_succeeded"],
+            "sources_partial": evidence["sources_partial"],
+            "sources_other": evidence["sources_other"],
+            "source_outcomes": evidence["source_outcomes"],
             "publication": "none",
         }))
         return 0
