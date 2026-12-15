@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -153,13 +153,14 @@
         "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
         "route": "https://euroremotetalent.com/remote-jobs-api.json",
         "additional_evidence": "https://www.euroremotetalent.com/remote-jobs-api",
-        "restriction": "Free documented JSON and RSS; source attribution and direct provider link required; at most one fetch/hour; no Google for Jobs. Direct API and RSS open unavailable; one direct JSON probe failed DNS before HTTP response. Employer provenance still pending."
+        "restriction": "Free documented JSON and RSS; source attribution and direct provider link required; at most one fetch/hour; no Google for Jobs. Direct API and RSS open unavailable; one direct JSON probe failed DNS before HTTP response. Employer provenance still pending.",
+        "freshness_constraint": "Official API docs state feed entry is delayed 24 hours after original job-board appearance; supplemental discovery only until a source meets last-24h freshness independently."
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "LIVE_API_AND_HOURLY_BUDGET_ATTRIBUTION_PROVENANCE_PENDING"
+        "blocker": "DELAYED_FEED_NOT_PRIMARY_LAST_24H_LIVE_RESPONSE_UNVERIFIED"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -404,7 +405,8 @@
         "evidence_status": "OFFICIAL_API_DOC_SCHEMA_AND_FAIR_USE_VERIFIED",
         "route": "https://jobgether.com/developers",
         "restriction": "Official documentation supports unauthenticated GET /api/v1/jobs for user job searches, 25/page, reasonable volume and caching. Response contract documented; live probe inaccessible from research tool, robots and private retention policy pending. No legacy endpoint or browser bypass.",
-        "technical_blocker": "LIVE_API_RESPONSE_UNVERIFIED"
+        "technical_blocker": "LIVE_API_RESPONSE_UNVERIFIED",
+        "validation_route": "Controlled DEV source validation, canonical src-c449712a; official bounded API response only, no legacy route, no publish or activate"
       },
       "operational_readiness": {
         "state": "NOT_READY",
@@ -1795,7 +1797,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -1810,6 +1812,14 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-418d4402",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "PENDING"
       }
     },
     {
@@ -1828,7 +1838,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -1843,6 +1853,14 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-08e07524",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "PENDING"
       }
     },
     {
@@ -2198,7 +2216,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -2213,6 +2231,14 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-5e2000e7",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "PENDING"
       }
     },
     {
@@ -2231,7 +2257,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -2246,6 +2272,14 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-022e1882",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "PENDING"
       }
     },
     {

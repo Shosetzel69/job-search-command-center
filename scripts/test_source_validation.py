@@ -255,5 +255,46 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn('[[ "$SOURCE_SHA_INPUT" =~ ^[0-9a-fA-F]{40}$ ]]', workflow)
 
 
+
+
+class WP6ReadOnlyPilotTests(unittest.TestCase):
+    def approved_jobgether(self):
+        return source(validation.JOBGETHER_VALIDATION_ID, name="Jobgether",
+                      url="https://jobgether.com/", approval_status="approved")
+
+    def test_exact_pilot_only_and_policy_block(self):
+        original = self.approved_jobgether()
+        item = validation.prepare_validation_items(catalog(original), [original["id"]])[0]
+        self.assertEqual(item["connector"], "wp6_official_api_probe")
+        for changed in ({"approval_status":"pending"},{"policy_excluded":True},{"active":False},
+                        {"url":"https://example.com/"}):
+            with self.assertRaises(validation.ValidationError):
+                validation.prepare_validation_items(catalog({**original,**changed}),[original["id"]])
+
+    def test_probe_counts_only_never_eligibility_or_publication(self):
+        original = self.approved_jobgether()
+        item = validation.prepare_validation_items(catalog(original), [original["id"]])[0]
+        collect = MagicMock(return_value={"source_id":12,"storage":"PRIVATE_OWNER_ONLY",
+                                          "records":[{"title":"DO_NOT_LOG"}]})
+        row = validation.probe_jobgether_read_only(item,collect=collect)
+        self.assertEqual(row["probe_verdict"],"RESPONSE_CONTRACT_PASS")
+        self.assertEqual(row["outcome"],"partial")
+        self.assertEqual(row["records"],1)
+        self.assertEqual(row["publication"],"none")
+        self.assertFalse(row["eligibility_verified"])
+        self.assertFalse(row["coverage_verified"])
+        self.assertNotIn("DO_NOT_LOG",json.dumps(row))
+        collect.assert_called_once()
+
+    def test_probe_never_uses_legacy_shared_collector(self):
+        original = self.approved_jobgether()
+        shared = MagicMock()
+        with patch.object(validation,"probe_jobgether_read_only",return_value={
+                "outcome":"partial","publication":"none","probe_verdict":"RESPONSE_CONTRACT_PASS"}):
+            result = validation.execute_validation(catalog(original),CONFIG,SHA,[original["id"]],collector=shared,now=NOW)
+        shared.assert_not_called()
+        self.assertEqual(result["source_results"][0]["publication"],"none")
+
+
 if __name__ == "__main__":
     unittest.main()
