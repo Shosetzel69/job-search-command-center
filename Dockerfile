@@ -27,6 +27,8 @@ RUN python3 -m pip install --no-cache-dir --disable-pip-version-check -r require
 # engineering/control-plane directories. Preserve all provider connectors.
 COPY scripts/dev_installation.py \
     scripts/diagnostics.py \
+    scripts/dq01_wp6_adapters.py \
+    scripts/dq01_wp6_dispatch.py \
     scripts/finalize_source_registry.py \
     scripts/gcp_dev_run_supervisor.py \
     scripts/gcp_finalize_run.py \

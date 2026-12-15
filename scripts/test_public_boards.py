@@ -2343,3 +2343,51 @@ class WP6AlternativeReviewTests(unittest.TestCase):
                 self.assertEqual(x["validation_plan"]["state"],"NOT_READY")
                 self.assertTrue(x.get("adapter") or x.get("alternative_review"))
 
+
+
+class WP6DispatcherTests(unittest.TestCase):
+    def test_denies_before_transport(self):
+        import dq01_wp6_dispatch as dispatch
+        factory = Mock()
+        grant = {"source_id":24,"provider":"Mund Consulting","method":"PUBLIC_HTML",
+                 "status":"APPROVED","evidence":"synthetic fixture only"}
+        for overrides in ({"environment":"prod"},{"owner_scope":"SHARED"},
+                          {"permission_review":{}},{"permission_review":{**grant,"method":"BROWSER"}}):
+            args = dict(environment="dev",owner_scope="PRIVATE_OWNER_ONLY",
+                        permission_review=grant,client_factory=factory)
+            args.update(overrides)
+            with self.assertRaises(PermissionError):
+                dispatch.dispatch_private_candidate(24,**args)
+        with self.assertRaises(ValueError):
+            dispatch.dispatch_private_candidate(5,environment="dev",owner_scope="PRIVATE_OWNER_ONLY",
+                                                permission_review=grant,client_factory=factory)
+        factory.assert_not_called()
+
+    def test_html_dispatch_preserves_unknown_and_failure_evidence(self):
+        import dq01_wp6_dispatch as dispatch
+        grant = {"source_id":24,"provider":"Mund Consulting","method":"PUBLIC_HTML",
+                 "status":"APPROVED","evidence":"synthetic fixture only"}
+        with patch.object(dispatch,"collect_public_candidate",return_value={
+                "storage":"PRIVATE_OWNER_ONLY","records":[{"id":"mund:1","job_title":"PM",
+                "source_url":"https://mund-consulting.de/projekt/1","date_posted":"2026-12-15"}],
+                "failure_counts":{"DETAIL_FETCH_ERROR":1}}) as collect:
+            batch = dispatch.dispatch_private_candidate(24,environment="dev",
+                owner_scope="PRIVATE_OWNER_ONLY",permission_review=grant)
+        collect.assert_called_once()
+        self.assertEqual(batch["source_id"],24)
+        self.assertEqual(batch["records"][0]["posting_status"],"UNKNOWN")
+        self.assertIsNone(batch["records"][0]["publication_at"])
+        self.assertEqual(batch["failure_counts"],{"DETAIL_FETCH_ERROR":1})
+        self.assertFalse(batch["coverage_verified"])
+
+    def test_api_dispatch_exact_route_and_scope(self):
+        import dq01_wp6_dispatch as dispatch
+        grant = {"source_id":12,"provider":"Jobgether","method":"PUBLIC_API",
+                 "status":"APPROVED","evidence":"synthetic fixture only"}
+        expected = {"source_id":12,"storage":"PRIVATE_OWNER_ONLY","records":[]}
+        with patch.object(dispatch,"collect_jobgether_private_candidate",return_value=expected) as collect:
+            self.assertEqual(dispatch.dispatch_private_candidate(12,environment="dev",
+                owner_scope="PRIVATE_OWNER_ONLY",permission_review=grant,
+                keyword="project manager",location="europe"),expected)
+        collect.assert_called_once_with("project manager","europe",owner_scope="PRIVATE_OWNER_ONLY",
+                                        permission_review=grant,client_factory=None)
