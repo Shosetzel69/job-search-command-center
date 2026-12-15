@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "scope": "WP6 discovery only; not runtime registry",
   "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
   "source_issue": 765,
@@ -24,6 +24,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PERSONAL_ALERT_OR_PUBLIC_ROUTE_REVIEW",
+        "evidence_url": "https://www.freelancermap.com/projects",
+        "assessment": "Official public project search and account-based alerts; automation rights and actual listing fixture still unverified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -47,6 +61,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -68,6 +88,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "POLICY_EXCLUDED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "POLICY_EXCLUDED",
+        "evidence_url": "https://help.malt.com/hc/en-150/articles/29534878703506-How-do-opportunities-work-for-freelancers",
+        "assessment": "Matching exists; retain exclusion, no collection.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -81,15 +115,29 @@
       "personal_review": {
         "disposition": "AGGREGATOR_DEDUP_REVIEW",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://workremotely.eu/remote-jobs/freelance",
+        "route": "https://workremotely.eu/how-it-works",
         "additional_evidence": "https://workremotely.eu/how-it-works",
-        "restriction": "Original employer link required; terms review incomplete"
+        "restriction": "Official daily/weekly alerts with one email confirmation, no account; original employer apply link. Terms https://workremotely.eu/terms restrict substantial or repeated extraction, private API not public."
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "EMAIL_ALERT_NO_ACCOUNT",
+        "evidence_url": "https://workremotely.eu/how-it-works",
+        "assessment": "Official daily/weekly alerts with one email confirmation, no account; original employer apply link. Terms https://workremotely.eu/terms restrict substantial or repeated extraction, private API not public.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -101,17 +149,32 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "AGGREGATOR_DEDUP_REVIEW",
-        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://www.euroremotetalent.com/remote-jobs/",
-        "additional_evidence": "https://www.euroremotetalent.com/remote-jobs-in-romania",
-        "restriction": "Original employer provenance and terms pending"
+        "disposition": "OFFICIAL_API_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://euroremotetalent.com/remote-jobs-api.json",
+        "additional_evidence": "https://www.euroremotetalent.com/remote-jobs-api",
+        "restriction": "Free documented JSON and RSS; source attribution and direct provider link required; at most one fetch/hour; no Google for Jobs. Direct API and RSS open unavailable; one direct JSON probe failed DNS before HTTP response. Employer provenance still pending."
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "LIVE_API_AND_HOURLY_BUDGET_ATTRIBUTION_PROVENANCE_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_JSON_RSS_DOCUMENTED",
+        "evidence_url": "https://www.euroremotetalent.com/remote-jobs-api",
+        "assessment": "Free documented JSON and RSS; source attribution and direct provider link required; at most one fetch/hour; no Google for Jobs. Direct API and RSS open unavailable; one direct JSON probe failed DNS before HTTP response. Employer provenance still pending.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_DOCUMENTED_API_CANDIDATE",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -133,6 +196,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PAID_EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://www.insidejobs.tech/terms",
+        "assessment": "Terms prohibit scraping/bulk export; €29/month current membership includes daily email and original links. No purchase.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -155,6 +232,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_ORIGINAL_APPLY_ROUTE_REVIEW",
+        "evidence_url": "https://workacross.co/projects?location=REMOTE",
+        "assessment": "Public listings with direct-company or platform apply route; original links possible; automated collection terms/robots not established.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -176,6 +267,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://www.outvise.com/features",
+        "assessment": "Vetted account/profile opportunities; no anonymous full inventory verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -198,6 +303,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://consultport.com/for-consultants/",
+        "assessment": "Consultant registration and matching; no public full inventory verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -219,6 +338,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_NETWORK_OR_EMAIL_ALERT",
+        "evidence_url": "https://www.riverflex.com/network",
+        "assessment": "Official network page offers roles and email opportunity alerts; no verified automated listing route.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -240,6 +373,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_OR_CONTACT_LOW_ROLE_FIT",
+        "evidence_url": "https://www.uptalen.com/freelancers",
+        "assessment": "Focus on senior freelance developers from Romania/Eastern Europe, application/profile matching; PM fit not established.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -264,6 +411,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_API_RESPONSE_UNVERIFIED"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -287,6 +440,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PAID_SAVED_SEARCH_OR_MANUAL",
+        "evidence_url": "https://www.freelance.de/pages/freelance-projekte-e-1.html",
+        "assessment": "Starter advertised €8/month with search agents and twice-daily notifications; restriction on copying remains; no purchase.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -311,6 +478,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "PERMISSION_REVIEW_REQUIRED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_OR_PROFILE_MATCHING",
+        "evidence_url": "https://www.gulp.de/freelancing/projekte/externe-projekte",
+        "assessment": "Official project search and profile matching; prior terms restriction remains, do not automate outside supplied interfaces.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -334,6 +515,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -357,6 +544,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -368,16 +561,33 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "PERSONAL_ALERT_CANDIDATE",
-        "evidence_status": "OFFICIAL_ALERT_DOCUMENTATION",
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
         "route": "https://www.etengo.de/it-projektsuche",
-        "terms_evidence": "https://www.etengo.de/datenschutz/"
+        "terms_evidence": "https://www.etengo.de/datenschutz/",
+        "additional_evidence": "https://www.etengo.de/it-projektsuche/104143/",
+        "restriction": "Official indexed detail has numeric identity, explicit publication date and onsite attendance. Terms/robots pending, not eligible by remote assumption."
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "LIVE_FIXTURE_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_HTML_REFERENCE_REVIEW",
+        "evidence_url": "https://www.etengo.de/it-projektsuche/104143/",
+        "assessment": "Official indexed detail has numeric identity, explicit publication date and onsite attendance. Terms/robots pending, not eligible by remote assumption.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -401,6 +611,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -424,6 +640,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -447,6 +669,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -467,6 +695,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PAID_PERSONAL_MATCH_API",
+        "evidence_url": "https://projectmatch.io/en",
+        "assessment": "14 sources, free account limited matches, seven-day no-account email trial after profile check, €49/month subscription includes API/MCP. No account, CV submission, subscription or permission to replicate underlying sources.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -488,6 +730,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "GEOGRAPHY_INCOMPATIBLE"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "GEOGRAPHY_INCOMPATIBLE",
+        "evidence_url": "https://uplink.tech/en/recruiters",
+        "assessment": "Provider states full-time freelancers must permanently reside in DACH; no suitable workaround.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -511,6 +767,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -535,6 +797,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -560,6 +828,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RENDERED_CONTRACT_UNVERIFIED"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -581,6 +855,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://www.free-work.com/en-gb/tech-it",
+        "assessment": "Official daily alerts for past 24 hours; registration/profile route. Prior reuse restriction remains.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -603,6 +891,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_PUBLIC_LIST_OR_PERMISSION",
+        "evidence_url": "https://www.lehibou.com/recherche/annonces",
+        "assessment": "Public mission index visible; existing reuse restriction remains. No official alert contract confirmed.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -626,6 +928,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://mindquest.io/en/finance-it-freelancer-jobs",
+        "assessment": "Official filtered alert control visible; account requirements and alert reuse terms unverified. Existing copying restriction remains.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -649,6 +965,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -672,6 +994,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -696,6 +1024,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -717,6 +1051,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://www.comet.co/faq-article/hors-scope-pourquoi-mon-profil-ne-correspond-pas-aux-criteres-comet",
+        "assessment": "Qualification by profile; anonymous assignment inventory not verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -738,6 +1086,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://app.cherry-pick.io/",
+        "assessment": "Official freelancer entry and matching, no anonymous complete listing verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -761,6 +1123,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -784,6 +1152,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -805,6 +1179,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://plateforme.freelance.com/en/freelances",
+        "assessment": "Profile and talent sourcing route, no verified public assignment export.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -828,6 +1216,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -851,6 +1245,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -874,6 +1274,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -895,6 +1301,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_OR_SUPPLIER_API",
+        "evidence_url": "https://www.connecting-expertise.com/freelancers",
+        "assessment": "Free registration for freelancer applications; CE API described for suppliers. Personal listing export entitlement unverified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -918,6 +1338,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -931,14 +1357,28 @@
       "personal_review": {
         "disposition": "ACCOUNT_FALLBACK",
         "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://beelance.io/faq/freelance",
-        "restriction": "Matching and registration; anonymous listing not established"
+        "route": "https://beelance.io/search",
+        "restriction": "Public index exists; observed examples dated 2022–2023. No current opening or stable individual detail URL established. Recheck freshness/terms before adapter."
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_LIST_STALE_REVIEW",
+        "evidence_url": "https://beelance.io/search",
+        "assessment": "Public index exists; observed examples dated 2022–2023. No current opening or stable individual detail URL established. Recheck freshness/terms before adapter.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -963,6 +1403,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -986,6 +1432,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1009,6 +1461,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1031,6 +1489,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "WEEKLY_EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://funle.nl/hoe-werkt-het",
+        "assessment": "Weekly free search-profile email; verification and password required, faster alerts paid. Scraping restriction retained.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1053,6 +1525,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_OR_ORIGINAL_SOURCE_REVIEW",
+        "evidence_url": "https://freelapp.nl/",
+        "assessment": "Aggregator advertises 80 sources; no authorized reusable API or verified alert contract established. Prior extraction restriction retained.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1074,6 +1560,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://editx.eu/en/privacy-policy/",
+        "assessment": "Official job alert by email, unsubscribe available; automated extraction restriction retained. Account requirement unverified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1098,6 +1598,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1119,6 +1625,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LICENSE_REQUIRED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "LICENSED_ASSIGNMENT_EXPORT",
+        "evidence_url": "https://developer.brainville.com/assignment-export/introduction/",
+        "assessment": "Official push/pull Assignment Export, license and activation required; price/entitlement not confirmed, no purchase.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1142,6 +1662,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1163,6 +1689,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ROUTE_UNAVAILABLE"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "CONSULTANT_MATCHING_ROUTE_REVIEW",
+        "evidence_url": "https://www.7n.com/",
+        "assessment": "Official consultant network, anonymous open assignment inventory remains unverified; previous jobs subdomain unavailable.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1174,16 +1714,32 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "PERSONAL_ALERT_CANDIDATE",
-        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://www.keyman.se/en/subscribe-to-assignments/",
-        "restriction": "Account-based alert, fallback"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://www.keyman.se/en/current-assignments/",
+        "restriction": "Public current assignment list; official individual detail has reference ID; application requires registered partner. Terms/robots pending.",
+        "additional_evidence": "https://www.keyman.se/en/data-it/senior-nordic-project-manager-hr-erp-workforce-management-wfm-16869/"
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+        "blocker": "LIVE_FIXTURE_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_HTML_REFERENCE_REVIEW",
+        "evidence_url": "https://www.keyman.se/en/current-assignments/",
+        "assessment": "Public current assignment list; official individual detail has reference ID; application requires registered partner. Terms/robots pending.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1195,16 +1751,32 @@
       "method": null,
       "enabled": false,
       "personal_review": {
-        "disposition": "ACCOUNT_FALLBACK",
-        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
-        "route": "https://witted.com/for-talents/partners",
-        "restriction": "Partner contact/matching; anonymous project inventory not established"
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://witted.com/projects",
+        "restriction": "Official public list and detail pages; project geography must be verified, no automatic inference of Romania eligibility. Terms/robots pending.",
+        "additional_evidence": "https://witted.com/projects/flutter-app-developer-6b9304ad"
       },
       "operational_readiness": {
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "ACCOUNT_FALLBACK"
+        "blocker": "LIVE_FIXTURE_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_HTML_REFERENCE_REVIEW",
+        "evidence_url": "https://witted.com/projects",
+        "assessment": "Official public list and detail pages; project geography must be verified, no automatic inference of Romania eligibility. Terms/robots pending.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1224,6 +1796,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://nofluffjobs.com/remote/pm",
+        "assessment": "Official remote PM index displays B2B. Existing registry connector revalidation needed; Poland locations not proof of RO eligibility.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1243,6 +1829,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://justjoin.it/job-offers/remote/pm",
+        "assessment": "Official remote PM index displays B2B. Existing connector revalidation needed; no fresh live parser run.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1266,6 +1866,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1290,6 +1896,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1313,6 +1925,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1337,6 +1955,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "RENDERED_LIST_AND_PERMISSION_UNVERIFIED"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1361,6 +1985,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1384,6 +2014,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1408,6 +2044,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1431,6 +2073,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1454,6 +2102,12 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1475,6 +2129,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ROUTE_UNAVAILABLE"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_OR_AUTHORIZED_ALERT_REVIEW",
+        "evidence_url": "https://www.cwjobs.co.uk/jobs/contract",
+        "assessment": "Prior public route inaccessible; official jobseeker alert/API contract not established in new research; recruiter registration is not a candidate solution.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1498,6 +2166,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "API_SCOPE_AND_PROVENANCE_UNVERIFIED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "LICENSE_OR_API_ENQUIRY",
+        "evidence_url": "https://www.itjobswatch.co.uk/contact",
+        "assessment": "Official API enquiry from previous review; scope, price, listing export and provenance remain unverified. RSS skill-trend pages are not proof of a job feed.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1517,6 +2199,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://next-ventures.com/jobs/type/contract/",
+        "assessment": "Official contract list and indexed remote Europe project with travel. Existing connector revalidation needed; not a new source.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1536,6 +2232,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://redglobal.com/jobs",
+        "assessment": "Official listings and registered personalized alerts; existing connector revalidation needed.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     },
     {
@@ -1558,6 +2268,20 @@
         "activation_authorized": false,
         "live_verified": false,
         "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_APPROVED_NOTIFICATIONS",
+        "evidence_url": "https://help.yunojuno.com/en/articles/6777675-new-job-post-notifications",
+        "assessment": "Official notifications and Zapier example for approved contractors. No account or integration authorization.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
       }
     }
   ],
@@ -1574,6 +2298,7 @@
     "limits": "minimal metadata and source links; bounded requests, honor cooldowns, no access-control circumvention",
     "activation_authorized": false,
     "approved": "2026-12-14",
-    "runtime_boundary": "Shared Retrieve writes canonical_jobs/source_postings globally. WP6 private-only sources must not enter that path; separate tenant storage/feed required before runtime activation."
+    "runtime_boundary": "Shared Retrieve writes canonical_jobs/source_postings globally. WP6 private-only sources must not enter that path; separate tenant storage/feed required before runtime activation.",
+    "alternative_review": "2026-12-15: all original 37 non-adapter dispositions reassessed; no account or subscription creation. No live-verified connector. API documentation is not actual HTTP acceptance."
   }
 }

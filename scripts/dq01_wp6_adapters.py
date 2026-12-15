@@ -517,6 +517,9 @@ def titans_open_reference_links(payload):
 # not authorize requests, and do not produce verified vacancies. Canonical
 # identity and route are provider-specific; never dispatch to shared Retrieve.
 WP6_REFERENCE_BATCH = {
+    "Etengo": ("https://www.etengo.de/it-projektsuche/", "www.etengo.de", r"/(?:it-projektsuche|en/it-project-search)/([0-9]+)/?"),
+    "KeyMan": ("https://www.keyman.se/en/current-assignments/", "www.keyman.se", r"/(?:en|sv)/data-it/[a-z0-9-]+-([0-9]+)/?"),
+    "Witted": ("https://witted.com/projects", "witted.com", r"/projects/[a-z0-9-]+-([0-9a-f]{8})/?"),
     "Inhire": ("https://inhire.io/job-offers", "inhire.io", r"/praca/[a-z0-9-]+-job-arbeit-([0-9]+)/?"),
     "Nemensis": ("https://jobs.nemensis.de/en", "jobs.nemensis.de", r"/en/job/([0-9]+)/[a-z0-9-]+/?"),
     "LittleBig Connection": ("https://www.littlebigconnection.com/en/rfp", "www.littlebigconnection.com", r"/v2/project-brief/[a-z0-9-]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/?"),
@@ -673,3 +676,51 @@ def collect_jobgether_private_candidate(keyword, location, *, owner_scope, permi
             break
     return {"source_id":12,"storage":"PRIVATE_OWNER_ONLY","records":records[:30],
             "pages":pages,"coverage_verified":False,"truncated":more or len(records)>30}
+
+
+def euro_remote_talent_query():
+    """One documented query; no request here. Runtime must enforce a durable
+    per-provider hourly limit across all queries/RSS and show attribution.
+    Country search includes unknown-location roles: never infer eligibility.
+    """
+    return "https://euroremotetalent.com/remote-jobs-api.json?" + urlencode({
+        "category":"operations-and-project-management","country":"ro","limit":30})
+
+
+def euro_remote_talent_page(payload):
+    """Documented JSON contract; fixture-only, not a live response receipt."""
+    from datetime import datetime
+    if not isinstance(payload,dict) or payload.get("source")!="Euro Remote Talent":
+        raise ValueError("Unexpected provider")
+    jobs=payload.get("jobs")
+    if not isinstance(jobs,list) or len(jobs)>30 or type(payload.get("count")) is not int or payload["count"]!=len(jobs):
+        raise ValueError("Unexpected feed count")
+    rows={}
+    for item in jobs:
+        if not isinstance(item,dict) or item.get("source")!="Euro Remote Talent":
+            raise ValueError("Unexpected posting source")
+        identity,title=item.get("id"),item.get("title")
+        if not isinstance(identity,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,512}",identity) or not isinstance(title,str) or not title.strip() or len(title)>300 or re.search(r"[\x00-\x1f\x7f]",title):
+            raise ValueError("Missing or invalid identity/title")
+        url=_link(item.get("url"),"euroremotetalent.com")
+        p=urlsplit(url)
+        if p.query or p.fragment or not re.fullmatch(r"/remote-jobs/[a-z0-9-]+/?",p.path):
+            raise ValueError("Unexpected provider detail URL")
+        date=item.get("posted_at")
+        if isinstance(date,str) and len(date)<=40:
+            try:
+                dt=datetime.fromisoformat(date.replace("Z","+00:00"))
+                date=date if dt.tzinfo is not None else None
+            except ValueError:
+                date=None
+        else:
+            date=None
+        row={"provider_posting_id":identity,"title":title.strip(),"source_url":url,
+             "publication_at":date,"posting_status":"UNKNOWN","eligibility_state":"UNKNOWN",
+             "evidence":{"publication":"Euro Remote Talent posted_at"} if date else {}}
+        if identity in rows and rows[identity]!=row:
+            raise ValueError("Conflicting provider identity")
+        rows[identity]=row
+    return {"source_id":5,"storage":"PRIVATE_OWNER_ONLY","records":list(rows.values()),
+            "coverage_verified":False,"attribution":"Jobs by Euro Remote Talent",
+            "minimum_fetch_interval_seconds":3600}

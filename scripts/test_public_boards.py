@@ -2265,3 +2265,52 @@ class RiskInventoryRegressionTests(unittest.TestCase):
                 records,unresolved=boards.protect_context_records([raw],name,spec["kind"],spec["url"])
                 self.assertEqual(unresolved,0)
                 self.assertEqual(records,[raw])
+
+
+class WP6AlternativeReviewTests(unittest.TestCase):
+    def test_documented_euro_remote_talent_api_fixture(self):
+        import dq01_wp6_adapters as adapter
+        from urllib.parse import urlsplit,parse_qs
+        self.assertEqual(parse_qs(urlsplit(adapter.euro_remote_talent_query()).query),{"category":["operations-and-project-management"],"country":["ro"],"limit":["30"]})
+        row={"id":"remote-example","title":"Project Manager","source":"Euro Remote Talent","url":"https://euroremotetalent.com/remote-jobs/remote-example","posted_at":"2026-12-15T08:00:00Z","added_at":"2026-12-15T09:00:00Z","countries":["RO"],"europe_wide":True,"employment_type":"Contract"}
+        def feed(*items):return {"source":"Euro Remote Talent","count":len(items),"jobs":list(items)}
+        result=adapter.euro_remote_talent_page(feed(row,row))
+        self.assertEqual(len(result["records"]),1)
+        self.assertEqual(result["records"][0]["publication_at"],row["posted_at"])
+        self.assertEqual(result["records"][0]["eligibility_state"],"UNKNOWN")
+        self.assertEqual(result["records"][0]["posting_status"],"UNKNOWN")
+        self.assertEqual(result["minimum_fetch_interval_seconds"],3600)
+        self.assertEqual(result["attribution"],"Jobs by Euro Remote Talent")
+        self.assertFalse(result["coverage_verified"])
+        self.assertIsNone(adapter.euro_remote_talent_page(feed({**row,"posted_at":None}))["records"][0]["publication_at"])
+        for bad in [feed({**row,"url":"https://evil.example/remote-jobs/a"}),feed({**row,"url":row["url"]+"?token=x"}),feed(row,{**row,"title":"conflict"}),{**feed(row),"count":2}]:
+            with self.assertRaises(ValueError):adapter.euro_remote_talent_page(bad)
+        self.assertFalse(adapter.euro_remote_talent_page(feed())["coverage_verified"])
+
+    def test_three_new_public_reference_contracts(self):
+        import dq01_wp6_adapters as adapter
+        for provider,href,expected in [
+            ("Etengo","/it-projektsuche/104143/","https://www.etengo.de/it-projektsuche/104143/"),
+            ("KeyMan","/en/data-it/senior-nordic-project-manager-hr-erp-workforce-management-wfm-16869/","https://www.keyman.se/en/data-it/senior-nordic-project-manager-hr-erp-workforce-management-wfm-16869/"),
+            ("Witted","/projects/flutter-app-developer-6b9304ad","https://witted.com/projects/flutter-app-developer-6b9304ad")]:
+            with self.subTest(provider=provider):
+                self.assertEqual(adapter.wp6_reference_batch_links(provider,'<a href="'+href+'">Reference</a>')["detail_urls"],[expected])
+                with self.assertRaises(ValueError):adapter.wp6_reference_batch_links(provider,'<a href="https://evil.example'+href+'">Reference</a>')
+
+    def test_inventory_all_70_and_original_37_alternative_dispositions(self):
+        import json
+        from pathlib import Path
+        m=json.loads((Path(__file__).resolve().parents[1]/"data"/"dq01-wp6-candidates.json").read_text(encoding="utf-8"))
+        self.assertEqual({x["id"] for x in m["candidates"]},set(range(1,71)))
+        self.assertEqual(len(m["candidates"]),70)
+        reviewed=[x for x in m["candidates"] if "alternative_review" in x]
+        self.assertEqual(len(reviewed),37)
+        self.assertEqual(sum(bool(x.get("adapter")) for x in m["candidates"]),37)
+        for x in m["candidates"]:
+            with self.subTest(source=x["name"]):
+                self.assertFalse(x["enabled"])
+                self.assertFalse(x["operational_readiness"]["activation_authorized"])
+                self.assertFalse(x["operational_readiness"]["live_verified"])
+                self.assertEqual(x["validation_plan"]["state"],"NOT_READY")
+                self.assertTrue(x.get("adapter") or x.get("alternative_review"))
+
