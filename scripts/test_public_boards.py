@@ -255,6 +255,27 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertIn("Belgia",rows[0]["countries"])
         self.assertEqual(rows[0]["date_posted"],"2026-09-25T00:00:00+00:00")
 
+    def test_eu_careers_alternate_maps_contract_and_dates_from_verified_headers(self):
+        base = boards.PUBLIC_BOARD_SOURCES["EU Careers / EPSO"]["url"]
+        headers = "<tr>" + "".join("<th>" + h + "</th>" for h in
+            ["Title","Contract type","Grade","Institution/EU body","Location(s)","Deadline","Post date"]) + "</tr>"
+        row = """<tr><td><a href="/en/job-opportunities/project-officer/example-123">IT Project Officer</a></td>
+          <td>Contract staff</td><td>FG IV</td><td>EU Agency</td><td>Brussels (Belgium)</td>
+          <td>20/12/2026 - 12:00</td><td>15/12/2026</td></tr>"""
+        with patch.object(boards,"PublicClient") as factory:
+            client = factory.return_value
+            client.get.side_effect = [(base+"?order=created&sort=desc&page=0", "<table>"+headers+row+"</table>"),
+                (base+"?order=created&sort=desc&page=1", "<table>"+headers+"</table>")]
+            rows = boards._eu_careers(base)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]["date_posted"],"2026-12-15T00:00:00+00:00")
+        self.assertEqual(rows[0]["employment_statuses"],["Contract staff"])
+        self.assertIn("20/12/2026",rows[0]["description"])
+        with patch.object(boards,"PublicClient") as factory:
+            factory.return_value.get.return_value = (base+"?order=created&sort=desc&page=0", "<table>"+row+"</table>")
+            with self.assertRaisesRegex(ValueError,"headings"):
+                boards._eu_careers(base)
+
     def test_remotive_public_api_normalizes_jobs(self):
         rows = boards._remotive({"jobs":[{
             "id":123,"title":"IT Project Manager","company_name":"Example",
@@ -1677,7 +1698,7 @@ class PublicBoardAdapterTests(unittest.TestCase):
     def test_eu_careers_route_uses_current_selection_portal(self):
         self.assertEqual(
             boards.PUBLIC_BOARD_SOURCES["EU Careers / EPSO"]["url"],
-            "https://selection.eu-careers.europa.eu/en/job-opportunities/open-vacancies/cast",
+            "https://eu-careers.europa.eu/en/temporary-agents-other-institutions-vacancies",
         )
 
     def test_torre_route_uses_first_party_parent_host_for_browser_scope(self):
