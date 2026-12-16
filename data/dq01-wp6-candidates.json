@@ -34,10 +34,19 @@
         "activation_authorized": false
       },
       "validation_plan": {
-        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://www.freelancermap.com/project/senior-it-project-manager-non-erp-enterprise-applications-remote",
+        "scope": "INDEXED_DETAIL_PATH_ONLY",
+        "permission": "UNVERIFIED",
+        "original_employer_provenance": "UNVERIFIED",
+        "live_collection": "NOT_VERIFIED"
       }
     },
     {
@@ -243,10 +252,19 @@
         "activation_authorized": false
       },
       "validation_plan": {
-        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://workacross.co/projects/implementation-project-manager-healthcare-uk-singu-60bec83825",
+        "scope": "INDEXED_DETAIL_PATH_ONLY",
+        "permission": "UNVERIFIED",
+        "original_employer_provenance": "UNVERIFIED",
+        "live_collection": "NOT_VERIFIED"
       }
     },
     {

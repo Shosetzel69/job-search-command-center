@@ -517,6 +517,8 @@ def titans_open_reference_links(payload):
 # not authorize requests, and do not produce verified vacancies. Canonical
 # identity and route are provider-specific; never dispatch to shared Retrieve.
 WP6_REFERENCE_BATCH = {
+    "Freelancermap": ("https://www.freelancermap.com/projects/remote", "www.freelancermap.com", r"/project/([a-z0-9]+(?:-[a-z0-9]+)*)/?"),
+    "Work Across": ("https://workacross.co/projects", "workacross.co", r"/projects/([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{10})/?"),
     "Etengo": ("https://www.etengo.de/it-projektsuche/", "www.etengo.de", r"/(?:it-projektsuche|en/it-project-search)/([0-9]+)/?"),
     "KeyMan": ("https://www.keyman.se/en/current-assignments/", "www.keyman.se", r"/(?:en|sv)/data-it/[a-z0-9-]+-([0-9]+)/?"),
     "Witted": ("https://witted.com/projects", "witted.com", r"/projects/[a-z0-9-]+-([0-9a-f]{8})/?"),

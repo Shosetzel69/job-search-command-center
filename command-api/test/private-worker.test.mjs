@@ -24,16 +24,17 @@ test('worker forwards only private batch after exact owner and durable reservati
  resolve:async()=>({result:'FOUND',user_id:user,profile_id:profile,status:'ACTIVE'}),readiness:ready,purge:notPurging,
  reserve:async()=>{calls.push('reserve');return true;},collect:async request=>{calls.push('collect');assert.equal(request.source_id,24);
  assert.equal('owner_user_id' in request,false);return {source_id:24,storage:'PRIVATE_OWNER_ONLY',records:[]};},
- acquire:async(input,{collect})=>{assert.equal(input.auth.profile_id,profile);return collect({sourceId:24,method:'PUBLIC_HTML'});}});
- assert.deepEqual(calls,['reserve','collect']);assert.equal(result.storage,'PRIVATE_OWNER_ONLY');
+ acquire:async(input,{collect})=>{assert.equal(input.auth.profile_id,profile);const batch=await collect({sourceId:24,method:'PUBLIC_HTML'});assert.equal(batch.storage,'PRIVATE_OWNER_ONLY');return {outcome:'COLLECTED',accepted:0};}});
+ assert.deepEqual(calls,['reserve','collect']);assert.equal(result.collected,1);
 });
 test('budget refusal prevents collection',async()=>{
- await assert.rejects(runPrivateWorker(env,fixture,{db:{query:async()=>({rows:[{database:'jobsearch_dev'}]})},
+ const result=await runPrivateWorker(env,fixture,{db:{query:async()=>({rows:[{database:'jobsearch_dev'}]})},
  resolve:async()=>({result:'FOUND',user_id:user,profile_id:profile,status:'ACTIVE'}),readiness:ready,purge:notPurging,reserve:async()=>false,
- collect:()=>assert.fail('network'),acquire:async(input,{collect})=>collect({sourceId:24,method:'PUBLIC_HTML'})}),/PRIVATE_BUDGET_NOT_AVAILABLE/);
+ collect:()=>assert.fail('network'),acquire:async(input,{collect})=>collect({sourceId:24,method:'PUBLIC_HTML'})});
+ assert.equal(result.blocked,1);assert.equal(result.failed,0);
 });
 test('durable budget is conditional and fail closed',async()=>{
- assert.equal(await reservePrivateWorkerBudget({query:async sql=>{assert.match(sql,/3600000/);assert.match(sql,/ELSE false/);return {rowCount:0};}}),false);
+ assert.equal(await reservePrivateWorkerBudget({query:async (sql,params)=>{assert.match(sql,/3600000/);assert.match(sql,/ELSE false/);assert.match(sql,/wp6_last_attempt_ms/);assert.deepEqual(params,['24']);return {rowCount:0};}},24),false);
 });
 
 test('schema or maintenance blocks before budget and network',async()=>{
@@ -58,6 +59,25 @@ test('worker exercises real private acquisition and tenant writer with bounded f
  assert.match(sql,/INSERT INTO private_source_posting/);assert.deepEqual(params.slice(0,3),[profile,24,'fixture']);
  assert.equal(params[5],null);assert.deepEqual(params.slice(-2),['UNKNOWN','UNKNOWN']);
  calls.push('private_insert');return {rowCount:1};}});}});
- assert.deepEqual(result,{outcome:'COLLECTED',accepted:1,coverage_verified:false});
+ assert.deepEqual(result,{outcome:'COMPLETED',collected:1,blocked:0,failed:0,accepted:1,coverage_verified:false});
  assert.deepEqual(calls,['budget','transport','guard','private_insert']);
+});
+
+test('multi-source exact grants, isolated failures and per-source budget',async()=>{
+ const second={...grant,source_id:43};
+ const multi={...env,JSCC_PRIVATE_SOURCE_POLICY_JSON:JSON.stringify({enabled:true,owner_user_id:user,owner_profile_id:profile,grants:[second,grant]})};
+ const rows={candidates:[...fixture.candidates,{...fixture.candidates[0],id:43,name:'Staff-IT'}]};
+ assert.deepEqual(privateWorkerPlan(multi,rows).map(x=>x.source.id),[24,43]);
+ assert.equal(privateWorkerPlan(multi,fixture),null);
+ assert.equal(privateWorkerPlan({...multi,JSCC_PRIVATE_SOURCE_POLICY_JSON:JSON.stringify({enabled:true,owner_user_id:user,owner_profile_id:profile,grants:[grant,grant]})},rows),null);
+ const reserved=[],transport=[],writes=[];
+ const result=await runPrivateWorker(multi,rows,{db:{query:async()=>({rows:[{database:'jobsearch_dev'}]})},
+ resolve:async()=>({result:'FOUND',user_id:user,profile_id:profile,status:'ACTIVE'}),readiness:ready,purge:notPurging,
+ reserve:async(db,id)=>{reserved.push(id);return true;},collect:async req=>{
+ transport.push(req.source_id);if(req.source_id===24)throw Error('provider failure');
+ return {source_id:43,storage:'PRIVATE_OWNER_ONLY',records:[{provider_posting_id:'staff-1',title:'PM',source_url:'https://staffit.be/jobs/1-pm'}]};},
+ guard:async()=>{},transaction:async(auth,fn)=>fn({tenantId:profile,authContext:auth,query:async(sql,params)=>{
+ writes.push(params[1]);return {rowCount:1};}})});
+ assert.deepEqual(reserved,[24,43]);assert.deepEqual(transport,[24,43]);assert.deepEqual(writes,[43]);
+ assert.deepEqual(result,{outcome:'COMPLETED_WITH_ERRORS',collected:1,blocked:0,failed:1,accepted:1,coverage_verified:false});
 });

@@ -368,7 +368,7 @@ def run_private_retrieve_hook(env=None, run=None):
         return
     try:
         (run or subprocess.run)(["node", str(engine.ROOT / "command-api/scripts/refresh-private-nile.mjs")],
-            env=env, timeout=60, check=True, stdout=None, stderr=None)
+            env=env, timeout=180, check=True, stdout=None, stderr=None)
     except (OSError, subprocess.SubprocessError):
         print("Private Retrieve hook failed; shared outcome unchanged", file=sys.stderr)
 

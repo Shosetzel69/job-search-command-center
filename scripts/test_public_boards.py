@@ -2376,7 +2376,7 @@ class WP6AlternativeReviewTests(unittest.TestCase):
         self.assertEqual(len(m["candidates"]),70)
         reviewed=[x for x in m["candidates"] if "alternative_review" in x]
         self.assertEqual(len(reviewed),37)
-        self.assertEqual(sum(bool(x.get("adapter")) for x in m["candidates"]),37)
+        self.assertEqual(sum(bool(x.get("adapter")) for x in m["candidates"]),39)
         for x in m["candidates"]:
             with self.subTest(source=x["name"]):
                 self.assertFalse(x["enabled"])
@@ -2442,6 +2442,20 @@ class WP6PublicationContractTests(unittest.TestCase):
         self.assertEqual(explicit_utc_publication("2026-12-14T07:00:00Z"),"2026-12-14T07:00:00.000Z")
         for value in (None,"2026-12-14","2026-12-14T07:00:00","2026-02-30T07:00:00Z","bad"):
             self.assertIsNone(explicit_utc_publication(value))
+
+class WP6AdditionalReferenceTests(unittest.TestCase):
+    def test_two_exact_reference_routes_and_no_external_link(self):
+        from dq01_wp6_adapters import wp6_reference_batch_links
+        for provider,href,host in (
+            ("Freelancermap","/project/synthetic-project-manager","https://www.freelancermap.com"),
+            ("Work Across","/projects/synthetic-project-manager-123456789a","https://workacross.co")):
+            with self.subTest(provider=provider):
+                result=wp6_reference_batch_links(provider,f'<a href="{href}">Fixture</a><a href="{href}">Duplicate</a>')
+                self.assertEqual(result["detail_urls"],[host+href])
+                self.assertFalse(result["coverage_verified"])
+                for bad in ("https://evil.example"+href,href+"?token=x",href+"#fragment"):
+                    with self.assertRaises(ValueError):
+                        wp6_reference_batch_links(provider,f'<a href="{bad}">Bad</a>')
 
 if __name__ == "__main__":
     unittest.main()
