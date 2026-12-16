@@ -769,3 +769,68 @@ def brainville_export_fixture(payload):
             raise ValueError("Conflicting assignment identity")
         rows[identity] = row
     return {"source_id":50, "storage":"OFFLINE_FIXTURE_ONLY", "records":list(rows.values()), "coverage_verified":False}
+
+
+# Source-specific entitlement gate for a future reviewed alert decoder.
+# This is a normalized fixture boundary, NOT an email parser or inbox client.
+PRIVATE_ALERT_ROUTES = {
+    4: "WorkRemotely.eu", 10: "Riverflex", 26: "Free-Work",
+    28: "Mindquest", 46: "Funle", 48: "Editx", 70: "YunoJuno",
+}
+
+def private_alert_fixture(source_id, payload, *, environment, owner_scope, permission_review):
+    """Pure offline normalized-alert contract. No network, message access or writes.
+    A future server-owned decoder must first authenticate the message, verify
+    entitlement and provider permission, and establish each direct link's origin.
+    Never use message receipt time as publication date or alert presence as OPEN.
+    """
+    import hashlib
+    if environment != "dev" or owner_scope != "PRIVATE_OWNER_ONLY":
+        raise PermissionError("DEV private scope required")
+    if type(source_id) is not int or source_id not in PRIVATE_ALERT_ROUTES:
+        raise ValueError("Unknown alert source")
+    if (not isinstance(permission_review, dict)
+            or permission_review.get("source_id") != source_id
+            or permission_review.get("provider") != PRIVATE_ALERT_ROUTES[source_id]
+            or permission_review.get("method") != "OWNER_ALERT_FIXTURE"
+            or permission_review.get("status") != "SYNTHETIC_ONLY"
+            or not isinstance(permission_review.get("evidence"), str)
+            or not permission_review["evidence"].strip()):
+        raise PermissionError("Exact offline review required")
+    hosts = permission_review.get("detail_hosts")
+    if (not isinstance(hosts, list) or not 1 <= len(hosts) <= 30
+            or any(not isinstance(host, str) or not re.fullmatch(r"[a-z0-9]+(?:[.-][a-z0-9]+)+", host)
+                   for host in hosts)):
+        raise ValueError("Explicit reviewed detail hosts required")
+    if not isinstance(payload, dict) or set(payload) != {"source_id", "records"} or payload["source_id"] != source_id:
+        raise ValueError("Invalid fixture envelope")
+    records = payload["records"]
+    if not isinstance(records, list) or len(records) > 30:
+        raise ValueError("Invalid fixture batch size")
+    rows = {}
+    for item in records:
+        if not isinstance(item, dict) or set(item) - {"title", "source_url", "provider_posting_id", "alert_received_at"}:
+            raise ValueError("Unexpected alert fixture fields")
+        title, url = item.get("title"), item.get("source_url")
+        if not isinstance(title, str) or not title.strip() or len(title) > 300 or re.search(r"[\x00-\x1f\x7f]", title):
+            raise ValueError("Invalid title")
+        if not isinstance(url, str) or len(url) > 2048 or re.search(r"[\s\x00-\x1f\x7f]", url):
+            raise ValueError("Invalid URL")
+        p = urlsplit(url)
+        if (p.scheme != "https" or p.hostname not in hosts or p.username or p.password or p.port
+                or p.query or p.fragment or not p.path.strip("/")
+                or re.search(r"(?:^|/)(?:unsubscribe|login|register|account|redirect|track|tracking|click)(?:/|$)", p.path, re.I)
+                or re.search(r"%(?:2f|5c|00|0a|0d)", p.path, re.I)):
+            raise ValueError("Unreviewed or non-detail link")
+        identity = item.get("provider_posting_id")
+        if identity is None:
+            identity = "url:" + hashlib.sha256(url.encode("utf-8")).hexdigest()
+        if not isinstance(identity, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,512}", identity):
+            raise ValueError("Invalid posting identity")
+        row = {"provider_posting_id":identity,"title":title.strip(),"source_url":url,
+               "publication_at":None,"posting_status":"UNKNOWN","eligibility_state":"UNKNOWN","evidence":{}}
+        if identity in rows and rows[identity] != row:
+            raise ValueError("Conflicting alert identity")
+        rows[identity] = row
+    return {"source_id":source_id,"storage":"OFFLINE_FIXTURE_ONLY",
+            "records":list(rows.values()),"coverage_verified":False}

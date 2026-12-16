@@ -159,6 +159,18 @@
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
         "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://workremotely.eu/how-it-works",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
       }
     },
     {
@@ -406,6 +418,18 @@
         "gate": "ALERT_ENTITLEMENT",
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://www.riverflex.com/network",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
         "activation_authorized": false
       }
     },
@@ -961,6 +985,18 @@
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
         "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://www.free-work.com/en-gb/tech-it",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1045,6 +1081,18 @@
         "gate": "ALERT_ENTITLEMENT",
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://mindquest.io/en/finance-it-freelancer-jobs",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
         "activation_authorized": false
       }
     },
@@ -1652,6 +1700,18 @@
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
         "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://funle.nl/hoe-werkt-het",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1734,6 +1794,18 @@
         "gate": "ALERT_ENTITLEMENT",
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://editx.eu/en/terms-of-use",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
         "activation_authorized": false
       }
     },
@@ -2513,6 +2585,18 @@
         "gate": "ALERT_ENTITLEMENT",
         "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
         "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://help.yunojuno.com/en/articles/6777675-new-job-post-notifications",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
         "activation_authorized": false
       }
     }

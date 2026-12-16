@@ -2505,5 +2505,41 @@ class WP6RemainingSourceContractTests(unittest.TestCase):
         self.assertEqual(brainville["permission"],"LICENSE_REQUIRED")
         self.assertEqual(brainville["adapter"],"OFFLINE_LICENSED_EXPORT_FIXTURE")
 
+class WP6PrivateAlertContractTests(unittest.TestCase):
+    def test_all_seven_routes_have_exact_offline_entitlement(self):
+        from dq01_wp6_adapters import PRIVATE_ALERT_ROUTES, private_alert_fixture
+        for source_id, provider in PRIVATE_ALERT_ROUTES.items():
+            grant={"source_id":source_id,"provider":provider,"method":"OWNER_ALERT_FIXTURE",
+                   "status":"SYNTHETIC_ONLY","evidence":"synthetic fixture only",
+                   "detail_hosts":["careers.example.invalid"]}
+            row={"title":"Project Manager","source_url":"https://careers.example.invalid/jobs/pm",
+                 "alert_received_at":"2026-12-16T08:00:00Z"}
+            envelope={"source_id":source_id,"records":[row,row]}
+            args={"environment":"dev","owner_scope":"PRIVATE_OWNER_ONLY","permission_review":grant}
+            with self.subTest(source_id=source_id):
+                result=private_alert_fixture(source_id,envelope,**args)
+                self.assertEqual(result["storage"],"OFFLINE_FIXTURE_ONLY")
+                self.assertEqual(len(result["records"]),1)
+                self.assertFalse(result["coverage_verified"])
+                record=result["records"][0]
+                self.assertIsNone(record["publication_at"])
+                self.assertEqual(record["posting_status"],"UNKNOWN")
+                self.assertEqual(record["eligibility_state"],"UNKNOWN")
+                self.assertNotIn("alert_received_at",record)
+                for overrides in ({"environment":"prod"},{"owner_scope":"SHARED"},
+                                  {"permission_review":{**grant,"status":"APPROVED"}},
+                                  {"permission_review":{**grant,"source_id":999}}):
+                    with self.assertRaises(PermissionError):
+                        private_alert_fixture(source_id,envelope,**{**args,**overrides})
+                for bad in ("https://evil.example/jobs/pm","https://careers.example.invalid/unsubscribe",
+                            "https://careers.example.invalid/jobs/pm?token=secret",
+                            "https://careers.example.invalid/jobs%2fpm"):
+                    with self.assertRaises(ValueError):
+                        private_alert_fixture(source_id,{**envelope,"records":[{**row,"source_url":bad}]},**args)
+                with self.assertRaises(ValueError):
+                    private_alert_fixture(source_id,{**envelope,"records":[{**row,"sender_email":"private@example.invalid"}]},**args)
+                with self.assertRaises(ValueError):
+                    private_alert_fixture(source_id,{**envelope,"records":[row]*31},**args)
+
 if __name__ == "__main__":
     unittest.main()
