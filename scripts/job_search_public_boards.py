@@ -4180,7 +4180,12 @@ def collect(source, config=None):
     detail_diagnostics = {}
     if name in CONTEXT_RISK_SOURCES:
         # Preserve same-origin and time limits; expand detail budget only for confirmed defect sources.
-        if name in {"Hipo", "Just Join IT", "SkipTheDrive", "Wellfound", "No Fluff Jobs", "Societe Generale"}:
+        if name in {"Just Join IT", "RED Global", "Next Ventures"}:
+            # Historical cohorts contained 50, 10 and 12 rows respectively.
+            # Bound enrichment independently of the generic four-detail cap.
+            max_details, max_seconds = {"Just Join IT": (50, 60), "RED Global": (10, 30), "Next Ventures": (12, 30)}[name]
+            records, unresolved = protect_context_records(records, name, kind, url, max_details=max_details, max_seconds=max_seconds, config=config, detail_diagnostics=detail_diagnostics)
+        elif name in {"Hipo", "SkipTheDrive", "Wellfound", "No Fluff Jobs", "Societe Generale"}:
             records, unresolved = protect_context_records(records, name, kind, url, max_details=30, max_seconds=25, config=config, detail_diagnostics=detail_diagnostics)
         else:
             records, unresolved = protect_context_records(records, name, kind, url, config=config, detail_diagnostics=detail_diagnostics)
