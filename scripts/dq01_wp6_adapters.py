@@ -627,6 +627,18 @@ def megapart_rendered_reference_probe(rendered_text):
             "discovered":len(ids), "detail_cap_reached":len(ids)>30, "coverage_verified":False}
 
 
+def explicit_utc_publication(value):
+    """Normalize an explicit timestamp; date-only, naive and malformed stay unknown."""
+    from datetime import datetime, timezone
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})", value):
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return dt.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    except (ValueError, OverflowError):
+        return None
+
+
 def collect_jobgether_private_candidate(keyword, location, *, owner_scope, permission_review, client_factory=None):
     """Documented public search API only. Candidate, not a registered dispatcher.
     Bounded request budget, no retries, no browser fallback, private metadata only.
@@ -667,10 +679,11 @@ def collect_jobgether_private_candidate(keyword, location, *, owner_scope, permi
                 continue
             seen.add(row["id"])
             # No verified open status or cross-border eligibility from API search alone.
+            publication = explicit_utc_publication(row["date_posted"])
             records.append({"provider_posting_id":row["id"].removeprefix("jobgether:"),"title":row["job_title"],
-                "source_url":row["source_url"],"publication_at":row["date_posted"],
+                "source_url":row["source_url"],"publication_at":publication,
                 "posting_status":"UNKNOWN","eligibility_state":"UNKNOWN",
-                "evidence":{"publication":"Jobgether API postedAt"} if isinstance(row["date_posted"],str) else {}})
+                "evidence":{"publication":"Jobgether API postedAt"} if publication else {}})
         more=result["has_more"]
         if not more or len(records)>=30 or time.monotonic()>=deadline:
             break

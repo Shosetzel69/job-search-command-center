@@ -2,7 +2,9 @@
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {getPool} from './db/pool.js';
-import {resolveAccountDeletionTarget} from './db/tenant-gateway.js';
+import {runtimePrivilegeReadiness} from './db/privilege-readiness.js';
+import {devPurgeActive} from './runtime-gcp.js';
+import {resolveAccountDeletionTarget,withTenantTransaction,guardDevProjectionWrite} from './db/tenant-gateway.js';
 import {privateSchemaLifecycleEnabled} from './db/personal-table-registry.js';
 import {devProductRuntime} from './dev-installation.js';
 import {acquirePrivateSource} from './private-acquisition.js';
@@ -36,7 +38,7 @@ export function privateWorkerPlan(env,inventory){
   if(route[1]==='PUBLIC_API'&&(!['romania','europe','anywhere'].includes(g.location)||
     typeof g.keyword!=='string'||!g.keyword.trim()||g.keyword.length>100))return null;
   return {policy,source:{id,enabled:true,method:route[1],permission:'APPROVED_PRIVATE',
-    adapter_status:'VERIFIED_RUNTIME',detail_hosts:[route[2]]},user,profile,
+    adapter_status:'VERIFIED_RUNTIME',detail_hosts:[route[2],'www.'+route[2]]},user,profile,
     request:{source_id:id,permission_review:{source_id:id,provider:route[0],method:route[1],status:'APPROVED',evidence:g.evidence},
       keyword:g.keyword??null,location:g.location??null}};
 }
@@ -61,7 +63,9 @@ export function collectPrivateWorker(request){
   return JSON.parse(result.stdout);
 }
 export async function runPrivateWorker(env,inventory,{db,resolve=resolveAccountDeletionTarget,
-    reserve=reservePrivateWorkerBudget,collect=collectPrivateWorker,acquire=acquirePrivateSource}={}){
+    reserve=reservePrivateWorkerBudget,collect=collectPrivateWorker,acquire=acquirePrivateSource,
+    readiness=runtimePrivilegeReadiness,purge=devPurgeActive,transaction=withTenantTransaction,
+    guard=guardDevProjectionWrite}={}){
   const plan=privateWorkerPlan(env,inventory);
   if(!plan)return blocked('NOT_AUTHORIZED');
   db ||= getPool(env);
@@ -69,9 +73,14 @@ export async function runPrivateWorker(env,inventory,{db,resolve=resolveAccountD
   const owner=await resolve(db,plan.user);
   if(owner?.result!=='FOUND'||owner.user_id!==plan.user||owner.profile_id!==plan.profile||owner.status!=='ACTIVE')return blocked('OWNER_NOT_ACTIVE');
   const auth={user_id:plan.user,profile_id:plan.profile,status:'ACTIVE'};
+  // Check deployed schema/role and maintenance before spending provider quota.
+  const schema=await readiness(env,{db});
+  if(schema?.status!=='ok'||!schema.tenant_tables?.some(x=>x.table==='private_source_posting'&&x.present===true&&x.tenant_id_ready===true))
+    return blocked('PRIVATE_SCHEMA_NOT_READY');
+  if(await purge(env))return blocked('MAINTENANCE_ACTIVE');
   return acquire({env,auth,source:plan.source,policy:plan.policy},{collect:async({sourceId,method})=>{
     if(sourceId!==plan.source.id||method!==plan.source.method)throw Error('PRIVATE_ROUTE_MISMATCH');
     if(!await reserve(db))throw Error('PRIVATE_BUDGET_NOT_AVAILABLE');
     return collect(plan.request);
-  }});
+  },transaction:(a,fn)=>transaction(a,fn,{env,db}),guard});
 }

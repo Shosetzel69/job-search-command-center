@@ -2185,8 +2185,6 @@ class DQ01FailedRouteContractTests(unittest.TestCase):
 
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RetrievePublicDetailTests(unittest.TestCase):
@@ -2436,3 +2434,14 @@ class WP6DispatcherTests(unittest.TestCase):
                 keyword="project manager",location="europe"),expected)
         collect.assert_called_once_with("project manager","europe",owner_scope="PRIVATE_OWNER_ONLY",
                                         permission_review=grant,client_factory=None)
+
+class WP6PublicationContractTests(unittest.TestCase):
+    def test_explicit_utc_normalization(self):
+        from dq01_wp6_adapters import explicit_utc_publication
+        self.assertEqual(explicit_utc_publication("2026-12-14T09:00:00+02:00"),"2026-12-14T07:00:00.000Z")
+        self.assertEqual(explicit_utc_publication("2026-12-14T07:00:00Z"),"2026-12-14T07:00:00.000Z")
+        for value in (None,"2026-12-14","2026-12-14T07:00:00","2026-02-30T07:00:00Z","bad"):
+            self.assertIsNone(explicit_utc_publication(value))
+
+if __name__ == "__main__":
+    unittest.main()
