@@ -2049,7 +2049,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -2071,7 +2071,23 @@
         "registry_approval": "approved",
         "route": "public_board",
         "implementation": "EXISTING_REUSE_NO_DUPLICATE",
-        "live_revalidation": "PENDING"
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 20,
+          "valid": 0,
+          "incomplete": 20,
+          "invalid": 0,
+          "provider_request_attempts": 41,
+          "reason": "DETAIL_PARSE_UNVERIFIED",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        }
       }
     },
     {
@@ -2090,7 +2106,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -2112,7 +2128,23 @@
         "registry_approval": "approved",
         "route": "public_board",
         "implementation": "EXISTING_REUSE_NO_DUPLICATE",
-        "live_revalidation": "PENDING"
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 50,
+          "valid": 16,
+          "incomplete": 34,
+          "invalid": 0,
+          "provider_request_attempts": 35,
+          "reason": "DETAIL_FETCH_ERROR:1; DETAIL_TIME_BUDGET:33",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        }
       }
     },
     {
@@ -2480,7 +2512,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -2502,7 +2534,33 @@
         "registry_approval": "approved",
         "route": "public_board",
         "implementation": "EXISTING_REUSE_NO_DUPLICATE",
-        "live_revalidation": "PENDING"
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 12,
+          "valid": 0,
+          "incomplete": 12,
+          "invalid": 0,
+          "provider_request_attempts": 1,
+          "reason": "UNTRUSTED_DETAIL_URL",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        },
+        "historical_retest": {
+          "run_id": 49659834643,
+          "job_id": 152956209424,
+          "source_sha": "bf9be50fdebe1a21a3b405644e4112d7063fc9bd",
+          "date": "2026-12-15",
+          "outcome": "failed",
+          "records": 0,
+          "error_code": "SCHEMA_ERROR",
+          "reason": "Next Ventures jobs page contained no extractable Ref listings"
+        }
       }
     },
     {
@@ -2521,7 +2579,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "EXISTING_CONNECTOR_LIVE_REVALIDATION_PENDING"
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -2543,7 +2601,23 @@
         "registry_approval": "approved",
         "route": "public_board",
         "implementation": "EXISTING_REUSE_NO_DUPLICATE",
-        "live_revalidation": "PENDING"
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 10,
+          "valid": 4,
+          "incomplete": 6,
+          "invalid": 0,
+          "provider_request_attempts": 9,
+          "reason": "DETAIL_REQUEST_CAP",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        }
       }
     },
     {
