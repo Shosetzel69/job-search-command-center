@@ -111,6 +111,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "POLICY_EXCLUDED",
+        "next_evidence": "Explicit policy change required; no collection.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -147,6 +153,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -220,6 +232,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -300,6 +318,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -336,6 +360,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -371,6 +401,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -406,6 +442,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -474,6 +516,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -512,6 +560,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -729,6 +783,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -764,6 +824,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "GEOGRAPHY_EXCLUDED",
+        "next_evidence": "Provider confirms Romanian residency accepted for eligible remote contract before review.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -889,6 +955,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -925,6 +997,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -962,6 +1040,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1085,6 +1169,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1120,6 +1210,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1213,6 +1309,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1335,6 +1437,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1384,7 +1492,7 @@
         "state": "NOT_READY",
         "activation_authorized": false,
         "live_verified": false,
-        "blocker": "ACCOUNT_FALLBACK"
+        "blocker": "PERMISSION_AND_LAST_24H_FRESHNESS_UNVERIFIED"
       },
       "alternative_review": {
         "reviewed_on": "2026-12-15",
@@ -1395,10 +1503,25 @@
         "activation_authorized": false
       },
       "validation_plan": {
-        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "PUBLIC_REFERENCE_OFFLINE",
+        "next_evidence": "Stable official detail paths observed; permission, current vacancy, publication and applicant geography remain unverified. Account alert alternative exists.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://beelance.io/missions/it-project-manager-2-finaxys",
+        "additional_evidence": "https://beelance.io/missions/it-project-manager-waterfall%2C-hybrid-and-agile-2-nv-bridgestone-europe-nv-sa",
+        "scope": "INDEXED_DETAIL_PATH_ONLY",
+        "permission": "UNVERIFIED",
+        "live_collection": "NOT_VERIFIED"
       }
     },
     {
@@ -1523,6 +1646,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1559,6 +1688,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1594,6 +1729,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -1655,10 +1796,25 @@
         "activation_authorized": false
       },
       "validation_plan": {
-        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_LICENSED_EXPORT_FIXTURE",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://developer.brainville.com/assignment-export/data-format/",
+        "additional_evidence": "https://developer.brainville.com/assignment-export/export-example/",
+        "scope": "DOCUMENTED_JSON_FIXTURE_ONLY",
+        "permission": "LICENSE_REQUIRED",
+        "live_collection": "NOT_VERIFIED"
       }
     },
     {
@@ -1723,6 +1879,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -2179,6 +2341,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -2216,6 +2384,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     },
     {
@@ -2334,6 +2508,12 @@
         "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
         "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
         "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
       }
     }
   ],

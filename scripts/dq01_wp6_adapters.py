@@ -517,6 +517,8 @@ def titans_open_reference_links(payload):
 # not authorize requests, and do not produce verified vacancies. Canonical
 # identity and route are provider-specific; never dispatch to shared Retrieve.
 WP6_REFERENCE_BATCH = {
+    # Indexed official detail paths, including encoded punctuation in slugs.
+    "Beelance": ("https://beelance.io/search", "beelance.io", r"/missions/((?:[a-z0-9-]|%2[cC]|%26|%3[aA]){1,240})/?"),
     "Freelancermap": ("https://www.freelancermap.com/projects/remote", "www.freelancermap.com", r"/project/([a-z0-9]+(?:-[a-z0-9]+)*)/?"),
     "Work Across": ("https://workacross.co/projects", "workacross.co", r"/projects/([a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{10})/?"),
     "Etengo": ("https://www.etengo.de/it-projektsuche/", "www.etengo.de", r"/(?:it-projektsuche|en/it-project-search)/([0-9]+)/?"),
@@ -739,3 +741,31 @@ def euro_remote_talent_page(payload):
     return {"source_id":5,"storage":"PRIVATE_OWNER_ONLY","records":list(rows.values()),
             "coverage_verified":False,"attribution":"Jobs by Euro Remote Talent",
             "minimum_fetch_interval_seconds":3600}
+
+
+def brainville_export_fixture(payload):
+    """Documented Assignment Export example only; not a licensed transport.
+    No publication/open/eligibility inference from created, remote or end dates.
+    Reject mismatched URL identities and discard accountEmail and all rich text.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("results"), list) or len(payload["results"]) > 30:
+        raise ValueError("Invalid bounded export fixture")
+    rows = {}
+    for item in payload["results"]:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid assignment")
+        identity, title = item.get("id"), item.get("title")
+        if type(identity) is not int or not 1 <= identity <= 9223372036854775807:
+            raise ValueError("Invalid assignment identity")
+        if not isinstance(title, str) or not title.strip() or len(title) > 300 or re.search(r"[\x00-\x1f\x7f]", title):
+            raise ValueError("Invalid assignment title")
+        url = _link(item.get("url"), "brainville.com")
+        p = urlsplit(url)
+        if p.query or p.fragment or p.path != "/Market/RequisitionSearchResult/Details/" + str(identity):
+            raise ValueError("Assignment URL identity mismatch")
+        row = {"provider_posting_id":str(identity), "title":title.strip(), "source_url":url,
+               "publication_at":None, "posting_status":"UNKNOWN", "eligibility_state":"UNKNOWN", "evidence":{}}
+        if identity in rows and rows[identity] != row:
+            raise ValueError("Conflicting assignment identity")
+        rows[identity] = row
+    return {"source_id":50, "storage":"OFFLINE_FIXTURE_ONLY", "records":list(rows.values()), "coverage_verified":False}

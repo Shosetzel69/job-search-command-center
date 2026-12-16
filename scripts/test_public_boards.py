@@ -2376,7 +2376,7 @@ class WP6AlternativeReviewTests(unittest.TestCase):
         self.assertEqual(len(m["candidates"]),70)
         reviewed=[x for x in m["candidates"] if "alternative_review" in x]
         self.assertEqual(len(reviewed),37)
-        self.assertEqual(sum(bool(x.get("adapter")) for x in m["candidates"]),39)
+        self.assertEqual(sum(bool(x.get("adapter")) for x in m["candidates"]),41)
         for x in m["candidates"]:
             with self.subTest(source=x["name"]):
                 self.assertFalse(x["enabled"])
@@ -2456,6 +2456,54 @@ class WP6AdditionalReferenceTests(unittest.TestCase):
                 for bad in ("https://evil.example"+href,href+"?token=x",href+"#fragment"):
                     with self.assertRaises(ValueError):
                         wp6_reference_batch_links(provider,f'<a href="{bad}">Bad</a>')
+
+class WP6RemainingSourceContractTests(unittest.TestCase):
+    def test_beelance_reference_encoded_slug_and_host_boundary(self):
+        from dq01_wp6_adapters import wp6_reference_batch_links
+        path="/missions/it-project-manager-waterfall%2C-hybrid-and-agile-2-nv-bridgestone-europe-nv-sa"
+        out=wp6_reference_batch_links("Beelance", f'<a href="{path}">Fixture</a><a href="{path}">Duplicate</a>')
+        self.assertEqual(out["detail_urls"],["https://beelance.io"+path])
+        self.assertFalse(out["coverage_verified"])
+        for bad in ("/missions/foo%2fbar",path+"?id=1","https://evil.example"+path,"/register"):
+            with self.assertRaises(ValueError):
+                wp6_reference_batch_links("Beelance",f'<a href="{bad}">Denied</a>')
+
+    def test_brainville_documented_export_is_offline_only(self):
+        from dq01_wp6_adapters import brainville_export_fixture
+        row={"id":123,"title":"Project Manager","url":"https://www.brainville.com/Market/RequisitionSearchResult/Details/123",
+             "created":"2026-12-16T08:00:00","publicationEndDate":"2027-01-01","allowRemote":"Yes",
+             "acceptSubcontractors":True,"accountEmail":"synthetic@example.invalid","text":"not retained"}
+        result=brainville_export_fixture({"results":[row,row]})
+        self.assertEqual(result["storage"],"OFFLINE_FIXTURE_ONLY")
+        self.assertFalse(result["coverage_verified"])
+        self.assertEqual(len(result["records"]),1)
+        record=result["records"][0]
+        self.assertIsNone(record["publication_at"])
+        self.assertEqual(record["posting_status"],"UNKNOWN")
+        self.assertEqual(record["eligibility_state"],"UNKNOWN")
+        self.assertNotIn("accountEmail",record)
+        self.assertNotIn("text",record)
+        for bad in ({**row,"id":True},{**row,"id":124},{**row,"url":"https://evil.example/Market/RequisitionSearchResult/Details/123"},{**row,"title":"bad\nname"}):
+            with self.assertRaises(ValueError):
+                brainville_export_fixture({"results":[bad]})
+        with self.assertRaises(ValueError):
+            brainville_export_fixture({"results":[row,{**row,"title":"conflict"}]})
+
+    def test_remaining_dispositions_have_explicit_gate_and_no_activation(self):
+        import json
+        from pathlib import Path
+        inventory=json.loads((Path(__file__).resolve().parents[1]/"data"/"dq01-wp6-candidates.json").read_text())
+        rows=[x for x in inventory["candidates"] if "remaining_route_gate" in x]
+        self.assertEqual(len(rows),27)
+        self.assertEqual(sum(not x.get("adapter") for x in rows),25)
+        for row in rows:
+            self.assertTrue(row["remaining_route_gate"]["next_evidence"])
+            self.assertFalse(row["enabled"])
+            self.assertFalse(row["operational_readiness"]["activation_authorized"])
+            self.assertFalse(row["operational_readiness"]["live_verified"])
+        brainville=next(x for x in rows if x["id"]==50)
+        self.assertEqual(brainville["permission"],"LICENSE_REQUIRED")
+        self.assertEqual(brainville["adapter"],"OFFLINE_LICENSED_EXPORT_FIXTURE")
 
 if __name__ == "__main__":
     unittest.main()
