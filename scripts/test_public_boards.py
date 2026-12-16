@@ -645,6 +645,28 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertIn("Belgia",rows[0]["countries"])
         self.assertTrue(rows[0]["remote"])
 
+    def test_nextventures_public_search_fallback(self):
+        html = b'<div>Ref : 76249</div><h4><a href="/jobs/project-manager/">Project Manager</a></h4>'
+        listing = "https://next-ventures.com/jobs/"
+        with patch.object(boards, "_fetch", side_effect=[(200, "text/html", b"<html></html>"), (200, "text/html", html)]) as fetch:
+            rows = boards._nextventures(listing)
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(fetch.call_args.args[0], listing + "?cmd=submit")
+        self.assertEqual(rows[0]["source_url"], listing + "project-manager/")
+
+    def test_dq01_exact_detail_typographic_normalization(self):
+        import json
+        job = {"@context": "https://schema.org", "@type": "JobPosting",
+               "title": "Project Manager – Remote", "description": "Manage delivery.",
+               "hiringOrganization": {"name": "Employer"}}
+        html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        for source in ("No Fluff Jobs", "Next Ventures"):
+            with self.subTest(source=source):
+                detail = boards._single_detail_jobposting(html, "Project Manager - Remote", source)
+                self.assertIsNotNone(detail)
+                self.assertEqual(detail["company"], "Employer")
+                self.assertIsNone(boards._single_detail_jobposting(html, "Delivery Manager", source))
+
     def test_nextventures_extracts_ref_listings(self):
         html='''<section>
           <div>Ref: #75221</div><h4>Technical Product Owner</h4>
