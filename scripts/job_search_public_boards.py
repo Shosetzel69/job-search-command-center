@@ -2945,7 +2945,7 @@ class _NextVenturesJobs(HTMLParser):
         text = " ".join(str(data or "").split())
         if not text:
             return
-        match = re.search(r"\bRef:\s*#(\d+)\b", text, re.I)
+        match = re.search(r"\bRef\s*:\s*#?\s*(\d+)\b", text, re.I)
         if match:
             self._flush()
             self.current = {"ref": match.group(1), "title": "", "context": []}
@@ -2999,6 +2999,14 @@ def _nextventures(url):
     parser = _NextVenturesJobs()
     parser.feed(body.decode("utf-8", errors="replace"))
     parser.close()
+    if not parser.jobs and url == "https://next-ventures.com/jobs/":
+        # Public search form route; one bounded fallback, not an access bypass.
+        status, _kind, body = _fetch(url + "?cmd=submit", "text/html,application/xhtml+xml")
+        if status != 200:
+            raise HTTPError(url, status, f"Next Ventures search HTTP {status}", {}, None)
+        parser = _NextVenturesJobs()
+        parser.feed(body.decode("utf-8", errors="replace"))
+        parser.close()
     records = []
     for item in parser.jobs:
         ref = item["ref"]
@@ -3556,7 +3564,13 @@ def _single_detail_jobposting(html, expected_title, source=None, *, labelled_mod
         requirements = plain_text(job.get("educationRequirements"))
         if requirements and requirements not in description:
             description = requirements if description in requirements else "\n\n".join(filter(None, (description, requirements)))
-    if not title or title.casefold() != plain_text(expected_title).casefold() or not description:
+    def title_key(value):
+        value = plain_text(value)
+        if source in {"No Fluff Jobs", "Next Ventures"}:
+            import unicodedata
+            value = unicodedata.normalize("NFKC", value).translate(str.maketrans({"–": "-", "—": "-", "−": "-"}))
+        return " ".join(value.casefold().split())
+    if not title or title_key(title) != title_key(expected_title) or not description:
         return None
     organizations = [plain_text(x.get("name")) for x in as_list(job.get("hiringOrganization"))
                      if isinstance(x, dict) and x.get("name")]
@@ -4180,7 +4194,12 @@ def collect(source, config=None):
     detail_diagnostics = {}
     if name in CONTEXT_RISK_SOURCES:
         # Preserve same-origin and time limits; expand detail budget only for confirmed defect sources.
-        if name in {"Hipo", "Just Join IT", "SkipTheDrive", "Wellfound", "No Fluff Jobs", "Societe Generale"}:
+        if name in {"Just Join IT", "RED Global", "Next Ventures"}:
+            # Historical cohorts contained 50, 10 and 12 rows respectively.
+            # Bound enrichment independently of the generic four-detail cap.
+            max_details, max_seconds = {"Just Join IT": (50, 60), "RED Global": (10, 30), "Next Ventures": (12, 30)}[name]
+            records, unresolved = protect_context_records(records, name, kind, url, max_details=max_details, max_seconds=max_seconds, config=config, detail_diagnostics=detail_diagnostics)
+        elif name in {"Hipo", "SkipTheDrive", "Wellfound", "No Fluff Jobs", "Societe Generale"}:
             records, unresolved = protect_context_records(records, name, kind, url, max_details=30, max_seconds=25, config=config, detail_diagnostics=detail_diagnostics)
         else:
             records, unresolved = protect_context_records(records, name, kind, url, config=config, detail_diagnostics=detail_diagnostics)

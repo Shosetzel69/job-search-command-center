@@ -645,6 +645,28 @@ class PublicBoardAdapterTests(unittest.TestCase):
         self.assertIn("Belgia",rows[0]["countries"])
         self.assertTrue(rows[0]["remote"])
 
+    def test_nextventures_public_search_fallback(self):
+        html = b'<div>Ref : 76249</div><h4><a href="/jobs/project-manager/">Project Manager</a></h4>'
+        listing = "https://next-ventures.com/jobs/"
+        with patch.object(boards, "_fetch", side_effect=[(200, "text/html", b"<html></html>"), (200, "text/html", html)]) as fetch:
+            rows = boards._nextventures(listing)
+        self.assertEqual(fetch.call_count, 2)
+        self.assertEqual(fetch.call_args.args[0], listing + "?cmd=submit")
+        self.assertEqual(rows[0]["source_url"], listing + "project-manager/")
+
+    def test_dq01_exact_detail_typographic_normalization(self):
+        import json
+        job = {"@context": "https://schema.org", "@type": "JobPosting",
+               "title": "Project Manager – Remote", "description": "Manage delivery.",
+               "hiringOrganization": {"name": "Employer"}}
+        html = '<script type="application/ld+json">' + json.dumps(job) + '</script>'
+        for source in ("No Fluff Jobs", "Next Ventures"):
+            with self.subTest(source=source):
+                detail = boards._single_detail_jobposting(html, "Project Manager - Remote", source)
+                self.assertIsNotNone(detail)
+                self.assertEqual(detail["company"], "Employer")
+                self.assertIsNone(boards._single_detail_jobposting(html, "Delivery Manager", source))
+
     def test_nextventures_extracts_ref_listings(self):
         html='''<section>
           <div>Ref: #75221</div><h4>Technical Product Owner</h4>
@@ -1875,6 +1897,288 @@ class PublicBoardAdapterTests(unittest.TestCase):
 
 
 
+
+class WP6OfflineAdapterTests(unittest.TestCase):
+    def test_jobgether_bounded_and_unknown_geography(self):
+        import dq01_wp6_adapters as adapter
+        from urllib.parse import urlsplit, parse_qs
+        query = parse_qs(urlsplit(adapter.jobgether_query("project manager", 2)).query)
+        self.assertEqual(query["page"], ["2"])
+        with self.assertRaises(ValueError):
+            adapter.jobgether_query("project manager", 3)
+        row = {"id":"fixture", "title":"Project Manager", "company":"Example",
+               "url":"https://jobgether.com/offer/fixture", "remote":"Full Remote", "location":"Brazil"}
+        result = adapter.jobgether_page({"jobs":[row,row], "pagination":{"page":2,"limit":25,"hasMore":True}},2)
+        self.assertTrue(result["budget_exhausted"])
+        self.assertEqual(len(result["records"]),1)
+        self.assertEqual(result["records"][0]["country_codes"],[])
+        self.assertEqual(result["records"][0]["remote_scope"],"unknown")
+        self.assertEqual(result["records"][0]["description"],"")
+        with self.assertRaises(ValueError):
+            adapter.jobgether_page({"jobs":[]},1)
+
+    def test_jobserve_rss_fail_closed(self):
+        import dq01_wp6_adapters as adapter
+        rows = adapter.jobserve_rss(b'<rss><channel><item><title>Project Manager</title><link>https://jobserve.com/jobs/example</link></item></channel></rss>')
+        self.assertEqual(rows[0]["work_mode"],"unknown")
+        self.assertEqual(rows[0]["country_codes"],[])
+        for payload in (b'<html/>', b'<!DOCTYPE rss><rss/>',
+                        b'<rss><channel><item><title>PM</title><link>https://evil.example/x</link></item></channel></rss>'):
+            with self.assertRaises(ValueError):
+                adapter.jobserve_rss(payload)
+
+
+
+class WP6StaffITOfflineTests(unittest.TestCase):
+    def test_staffit_public_detail_does_not_infer_work_mode_or_rate(self):
+        import dq01_wp6_adapters as adapter
+        url = "https://staffit.be/jobs/17325-project-manager-it-expert"
+        row = adapter.staffit_detail("<h1>Project Manager (IT) - Expert</h1>", url)
+        self.assertEqual(row["id"], "staff-it:17325")
+        self.assertEqual(row["remote_scope"], "unknown")
+        self.assertEqual(row["country_codes"], [])
+        self.assertIsNone(row["date_posted"])
+        self.assertNotIn("salary_display", row)
+        for payload in ("<h1>Access denied</h1>", "<h1>Other role</h1>", "<h1>Project Manager (IT) - Expert</h1><h1>Other</h1>"):
+            with self.assertRaises(ValueError):
+                adapter.staffit_detail(payload, url)
+        with self.assertRaises(ValueError):
+            adapter.staffit_detail("<h1>Project Manager (IT) - Expert</h1>", "https://evil.example/jobs/17325-project-manager-it-expert")
+
+
+
+class WP6RightPeopleGroupTests(unittest.TestCase):
+    def test_assignment_link_discovery_is_bounded_and_same_origin(self):
+        import dq01_wp6_adapters as adapter
+        good = '<a href="/open-assignments/project-manager">Project manager</a>'
+        html = good + good + '<a href="https://evil.example/open-assignments/other">bad</a><a href="/open-assignments">list</a>'
+        result = adapter.right_people_group_links(html)
+        self.assertEqual(result["detail_urls"], ["https://rightpeoplegroup.com/open-assignments/project-manager"])
+        self.assertFalse(result["coverage_verified"])
+        self.assertFalse(result["detail_cap_reached"])
+        many = "".join(f'<a href="/open-assignments/role-{i}">role</a>' for i in range(31))
+        result = adapter.right_people_group_links(many)
+        self.assertEqual(len(result["detail_urls"]), 30)
+        self.assertTrue(result["detail_cap_reached"])
+        with self.assertRaises(ValueError):
+            adapter.right_people_group_links("<h1>Access denied</h1>")
+
+
+
+class WP6PublicCandidateCollectorTests(unittest.TestCase):
+    def test_mund_links_and_unknown_geography(self):
+        import dq01_wp6_adapters as adapter
+        result = adapter.public_candidate_links("Mund Consulting", '<a href="/projekt/1304/">PM</a><a href="https://evil.example/projekt/9/">bad</a>')
+        self.assertEqual(result["detail_urls"], ["https://mund-consulting.de/projekt/1304"])
+        row = adapter.public_candidate_detail("Mund Consulting", "<h1>Project Manager 90% remote</h1>", result["detail_urls"][0])
+        self.assertEqual(row["remote_scope"], "unknown")
+        self.assertEqual(row["work_mode"], "unknown")
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("Mund Consulting", "<h1>Access denied</h1>", result["detail_urls"][0])
+
+    def test_collection_gates_and_stops_on_denial(self):
+        import dq01_wp6_adapters as adapter
+        from web_transport import FetchError
+        from unittest.mock import Mock
+        client = Mock()
+        factory = Mock(return_value=client)
+        with self.assertRaises(PermissionError):
+            adapter.collect_public_candidate("Mund Consulting", owner_scope="SHARED", permission_review={}, client_factory=factory)
+        with self.assertRaises(PermissionError):
+            adapter.collect_public_candidate("Mund Consulting", owner_scope="PRIVATE_OWNER_ONLY", permission_review={}, client_factory=factory)
+        factory.assert_not_called()
+        client.get.side_effect = [
+            ("https://mund-consulting.de/projekte/", '<a href="/projekt/1/">one</a><a href="/projekt/2/">two</a>'),
+            FetchError("denied", "blocked", 403),
+        ]
+        result = adapter.collect_public_candidate("Mund Consulting", owner_scope="PRIVATE_OWNER_ONLY", permission_review={"provider":"Mund Consulting","status":"APPROVED","evidence":"synthetic unit fixture only"}, client_factory=factory)
+        self.assertEqual(client.get.call_count, 2)
+        self.assertEqual(result["records"], [])
+        self.assertEqual(result["failure_counts"], {"ACCESS_OR_RATE_LIMIT":1})
+        self.assertFalse(result["coverage_verified"])
+
+
+
+class WP6InsitooVeramaTests(unittest.TestCase):
+    def test_insitoo_rejects_filled_and_unverified_mission(self):
+        import dq01_wp6_adapters as adapter
+        url = "https://insitoo.com/mission-freelance/project-manager/"
+        html = "<h1>Project manager</h1><h1>Trouvez votre mission freelance</h1><h3>Project manager</h3><p>Référence : REF-1</p>"
+        row = adapter.public_candidate_detail("Insitoo Freelances", html, url)
+        self.assertEqual(row["job_title"], "Project manager")
+        self.assertEqual(row["remote_scope"], "unknown")
+        self.assertIsNone(row["date_posted"])
+        for bad in (html+"<p>Poste pourvu !</p>", "<h3>Project manager</h3>", html.replace("<h3>Project manager</h3>", "<h3>Other</h3>")):
+            with self.assertRaises(ValueError):
+                adapter.public_candidate_detail("Insitoo Freelances", bad, url)
+        self.assertEqual(adapter.public_candidate_links("Insitoo Freelances", '<a href="/mission-freelance/project-manager/">PM</a>')["detail_urls"], [url.rstrip("/")])
+
+    def test_verama_rendered_only_and_same_origin(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/job-requests/86790">PM</a><a href="/en/job-requests/86790">dup</a><a href="https://evil.example/job-requests/1">bad</a>'
+        result = adapter.verama_rendered_links(html)
+        self.assertEqual(result["detail_urls"], ["https://app.verama.com/job-requests/86790"])
+        self.assertFalse(result["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.verama_rendered_links("<noscript>Please enable JavaScript</noscript>")
+
+
+
+class WP6ReferenceOnlyTests(unittest.TestCase):
+    def test_itds_excludes_action_urls_and_external_hosts(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/it-jobs/project-manager/">PM</a><a href="/it-jobs/?add-to-cart=4">cart</a><a href="https://evil.example/it-jobs/project-manager/">bad</a>'
+        result = adapter.reference_only_links("ITDS", html)
+        self.assertEqual(result["detail_urls"], ["https://itds.pl/it-jobs/project-manager"])
+        self.assertFalse(result["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.reference_only_links("ITDS", '<a href="/it-jobs/?add-to-cart=4">cart</a>')
+
+    def test_bulldog_requires_numeric_posting_identity(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/companies/jobs/259813-it-project-manager-flying-bisons">PM</a><a href="/companies/jobs/s/project-manager">filter</a>'
+        self.assertEqual(adapter.reference_only_links("Bulldogjob", html)["detail_urls"], ["https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons"])
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("Bulldogjob", "<h1>PM</h1>", "https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons")
+
+
+class WP6BrainbridgeSolcomTests(unittest.TestCase):
+    def test_reference_only_brainbridge_solcom(self):
+        import dq01_wp6_adapters as adapter
+        self.assertEqual(adapter.reference_only_links("BrainBridge", '<a href="/job/14404-it-project-manager/">PM</a><a href="/jobs/">list</a>')["detail_urls"], ["https://brainbridge-itstaffing.be/job/14404-it-project-manager"])
+        self.assertEqual(adapter.reference_only_links("SOLCOM", '<a href="/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865">role</a><a href="/asp/robots/detail.aspx?id=1">legacy</a>')["detail_urls"], ["https://solcom.de/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865"])
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("BrainBridge", "<h1>PM</h1>", "https://brainbridge-itstaffing.be/job/14404-it-project-manager")
+
+
+class WP6ProUnityReferenceTests(unittest.TestCase):
+    def test_prounity_uuid_detail_paths_only(self):
+        import dq01_wp6_adapters as adapter
+        html = '<a href="/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/">PM</a><a href="/job/not-a-uuid/">invalid</a><a href="https://evil.example/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/">bad</a>'
+        self.assertEqual(adapter.reference_only_links("ProUnity", html)["detail_urls"], ["https://pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef"])
+        with self.assertRaises(ValueError):
+            adapter.public_candidate_detail("ProUnity", "<h1>PM</h1>", "https://pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef")
+
+
+class WP6WesthouseFreelanceInformatiqueTests(unittest.TestCase):
+    def test_reference_only_detail_identity_and_no_category_links(self):
+        import dq01_wp6_adapters as adapter
+        self.assertEqual(adapter.reference_only_links("Westhouse", '<a href="/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote/">PM</a><a href="/en/career/">career</a>')["detail_urls"], ["https://westhouse-group.com/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote"])
+        html='<a href="/mission-chef-de-projet-it-260825D002">PM</a><a href="/mission-chef-de-projet-n11582">category</a>'
+        self.assertEqual(adapter.reference_only_links("Freelance Informatique", html)["detail_urls"], ["https://freelance-informatique.fr/mission-chef-de-projet-it-260825D002"])
+        with self.assertRaises(ValueError):
+            adapter.reference_only_links("Freelance Informatique", '<a href="/mission-chef-de-projet-n11582">category</a>')
+
+
+class WP6TitansReferenceTests(unittest.TestCase):
+    def test_titans_listing_excludes_explicit_occupied(self):
+        import dq01_wp6_adapters as adapter
+        html='<a href="/en/it-delivery-manager-crm-implementation-260806DCZ">IT Delivery Manager</a><a href="/en/it-project-manager-atlassian-cloud-migration-260623ACZ">Successfully occupied IT Project Manager</a><a href="/en/project-manager-jobs">category</a>'
+        out=adapter.titans_open_reference_links(html)
+        self.assertEqual(out["detail_urls"], ["https://join.titans.eu/en/it-delivery-manager-crm-implementation-260806DCZ"])
+        self.assertFalse(out["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.titans_open_reference_links('<a href="/en/it-project-manager-atlassian-cloud-migration-260623ACZ">Position filled</a>')
+
+
+class WP6BatchReferenceTests(unittest.TestCase):
+    def test_reference_batch_offline_and_same_origin(self):
+        import dq01_wp6_adapters as adapter
+        fixtures = [["emagine","/jobs/178191/project-manager-junior-mid-senior","https://portal.emagine.org/jobs/178191/project-manager-junior-mid-senior"],["Silkhom","/annonce/chef-de-projet-applicatif-gpao-2/","https://www.silkhom.com/annonce/chef-de-projet-applicatif-gpao-2/"],["CoolPeople","/en/project-manager/44561","https://www.cooljobs.eu/en/project-manager/44561"],["TechnoJobs","/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e","https://technojobs.co.uk/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e"],["Contractor UK","/job/546349-project_manager","https://www.contractoruk.com/job/546349-project_manager"],["The Protocol","/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b","https://theprotocol.it/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b"],["Freeling","/missions-marche/cmxg1jnzc008o4r94bs8g9zh1","https://www.freeling.fr/missions-marche/cmxg1jnzc008o4r94bs8g9zh1"],["Freelance.nl","/opdracht/1195299-projectmanager-crm-erp","https://www.freelance.nl/opdracht/1195299-projectmanager-crm-erp"],["Hays Germany","/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&amp;prospectNr=903056%2F1","https://www.hays.de/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&prospectNr=903056%2F1"],["Interlance","/pages/jobs.php?bn=52867&amp;bx=","https://www.interlance.de/pages/jobs.php?bn=52867&bx="],["Striive","/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15","https://striive.com/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15"]]
+        for provider, href, expected in fixtures:
+            with self.subTest(provider=provider):
+                html = '<a href="' + href + '">Job</a>'
+                result = adapter.wp6_reference_batch_links(provider, html + html)
+                self.assertEqual(result["detail_urls"], [expected])
+                self.assertFalse(result["coverage_verified"])
+                with self.assertRaises(ValueError):
+                    adapter.wp6_reference_batch_links(provider, '<a href="https://evil.example' + href + '">bad</a>')
+                with self.assertRaises(ValueError):
+                    adapter.wp6_reference_batch_links(provider, '<a href="/">category</a>')
+
+    def test_query_actions_not_references(self):
+        import dq01_wp6_adapters as adapter
+        for provider, href in [
+            ("Hays Germany", "/jobsuche/stellenangebote-jobs-detail?description=role&prospectNr=12%2F1&apply=true"),
+            ("Interlance", "/pages/jobs.php?bn=1&bx=apply"),
+            ("Striive", "/nl/opdrachten?id=1"),
+        ]:
+            with self.assertRaises(ValueError):
+                adapter.wp6_reference_batch_links(provider, '<a href="' + href + '">bad</a>')
+
+
+class WP6FinalReferenceTests(unittest.TestCase):
+    def test_four_more_reference_routes(self):
+        import dq01_wp6_adapters as adapter
+        fixtures = [["Nemensis","/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen","https://jobs.nemensis.de/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen"],["LittleBig Connection","/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849","https://www.littlebigconnection.com/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849"],["Wisefreelance","/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931","https://wisefreelance.com/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931"],["FreelanceRepublik","/missions/chef-de-projet-technique-technico-fonctionnel-7a293316","https://www.freelancerepublik.com/missions/chef-de-projet-technique-technico-fonctionnel-7a293316"]]
+        for provider, href, expected in fixtures:
+            with self.subTest(provider=provider):
+                self.assertEqual(adapter.wp6_reference_batch_links(provider, '<a href="'+href+'">job</a>')["detail_urls"], [expected])
+                with self.assertRaises(ValueError):
+                    adapter.wp6_reference_batch_links(provider, '<a href="https://evil.example'+href+'">bad</a>')
+        with self.assertRaises(ValueError):
+            adapter.wp6_reference_batch_links("Nemensis", '<a href="/en/apply/77525/nearshore-100-remote-seo-project-manager">apply</a>')
+
+    def test_project_pool_inline_ids_not_vacancies(self):
+        import dq01_wp6_adapters as adapter
+        out=adapter.project_pool_listing_references("Projekt Nr.:\n29813\nRegion: Bundesweit\nProjekt Nr.: 29813\nProjekt Nr.: 29810")
+        self.assertEqual([x["provider_posting_id"] for x in out["references"]], ["29813","29810"])
+        self.assertFalse(out["coverage_verified"])
+        self.assertNotIn("source_url",out["references"][0])
+        with self.assertRaises(ValueError):
+            adapter.project_pool_listing_references("no offers")
+
+
+class WP6FinalBrowserAndApiTests(unittest.TestCase):
+    def test_inhire_references_and_megapart_unrendered_template(self):
+        import dq01_wp6_adapters as adapter
+        href="/praca/technical-project-manager-6-months-fixed-term-contract--remote-poland--job-arbeit-106424"
+        out=adapter.wp6_reference_batch_links("Inhire", '<a href="'+href+'">Historical listing</a>')
+        self.assertEqual(out["detail_urls"], ["https://inhire.io"+href])
+        self.assertFalse(out["coverage_verified"])
+        with self.assertRaises(ValueError):
+            adapter.megapart_rendered_reference_probe("Keine Angebote gefunden\nStelle: {{ job.id }}")
+        self.assertEqual(adapter.megapart_rendered_reference_probe("Stelle: 4415-3297\nStelle: 4415-3297")["references"], [{"provider_posting_id":"4415-3297","source_page":"https://www.megapart.de/jobs"}])
+        with self.assertRaises(ValueError):
+            adapter.megapart_rendered_reference_probe("Keine Angebote gefunden")
+
+    def test_documented_api_bounded_and_no_positive_eligibility(self):
+        import dq01_wp6_adapters as adapter
+        from unittest.mock import Mock
+        import json
+        from urllib.parse import parse_qs,urlsplit
+        client=Mock()
+        factory=Mock(return_value=client)
+        review={"provider":"Jobgether","method":"PUBLIC_API","status":"APPROVED","evidence":"synthetic only"}
+        with self.assertRaises(PermissionError):
+            adapter.collect_jobgether_private_candidate("project manager","romania",owner_scope="SHARED",permission_review=review,client_factory=factory)
+        factory.assert_not_called()
+        def response(url):
+            q=parse_qs(urlsplit(url).query)
+            self.assertEqual(q["locations"],["romania"])
+            self.assertEqual(q["contractType"],["freelance"])
+            page=int(q["page"][0])
+            return url,json.dumps({"jobs":[{"id":"fixture","title":"Project Manager","url":"https://www.jobgether.com/offer/fixture","remote":"Full Remote","location":"Romania","postedAt":"2026-12-14T07:00:00.000Z"}],"pagination":{"page":page,"limit":25,"hasMore":True}})
+        client.get.side_effect=response
+        out=adapter.collect_jobgether_private_candidate("project manager","romania",owner_scope="PRIVATE_OWNER_ONLY",permission_review=review,client_factory=factory)
+        self.assertEqual(client.get.call_count,2)
+        self.assertEqual(len(out["records"]),1)
+        self.assertEqual(out["records"][0]["posting_status"],"UNKNOWN")
+        self.assertEqual(out["records"][0]["eligibility_state"],"UNKNOWN")
+        self.assertTrue(out["truncated"])
+        self.assertFalse(out["coverage_verified"])
+
+    def test_documented_api_denial_not_retried(self):
+        import dq01_wp6_adapters as adapter
+        from unittest.mock import Mock
+        from web_transport import FetchError
+        client=Mock()
+        client.get.side_effect=FetchError("rate limited","blocked",429)
+        with self.assertRaises(FetchError):
+            adapter.collect_jobgether_private_candidate("project manager","romania",owner_scope="PRIVATE_OWNER_ONLY",permission_review={"provider":"Jobgether","method":"PUBLIC_API","status":"APPROVED","evidence":"synthetic only"},client_factory=Mock(return_value=client))
+        self.assertEqual(client.get.call_count,1)
+
+
 class DQ01FailedRouteContractTests(unittest.TestCase):
     def test_linked_failed_routes_distinguish_missing_structure_and_http_status(self):
         from urllib.error import HTTPError
@@ -1901,8 +2205,8 @@ class DQ01FailedRouteContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             boards._heading_list_records_from_html("<html></html>","https://example.test/","Vector Synergy")
 
-if __name__ == "__main__":
-    unittest.main()
+
+
 
 
 class RetrievePublicDetailTests(unittest.TestCase):
@@ -2054,3 +2358,210 @@ class RiskInventoryRegressionTests(unittest.TestCase):
                 records,unresolved=boards.protect_context_records([raw],name,spec["kind"],spec["url"])
                 self.assertEqual(unresolved,0)
                 self.assertEqual(records,[raw])
+
+
+class WP6AlternativeReviewTests(unittest.TestCase):
+    def test_documented_euro_remote_talent_api_fixture(self):
+        import dq01_wp6_adapters as adapter
+        from urllib.parse import urlsplit,parse_qs
+        self.assertEqual(parse_qs(urlsplit(adapter.euro_remote_talent_query()).query),{"category":["operations-and-project-management"],"country":["ro"],"limit":["30"]})
+        row={"id":"remote-example","title":"Project Manager","source":"Euro Remote Talent","url":"https://euroremotetalent.com/remote-jobs/remote-example","posted_at":"2026-12-15T08:00:00Z","added_at":"2026-12-15T09:00:00Z","countries":["RO"],"europe_wide":True,"employment_type":"Contract"}
+        def feed(*items):return {"source":"Euro Remote Talent","count":len(items),"jobs":list(items)}
+        result=adapter.euro_remote_talent_page(feed(row,row))
+        self.assertEqual(len(result["records"]),1)
+        self.assertEqual(result["records"][0]["publication_at"],row["posted_at"])
+        self.assertEqual(result["records"][0]["eligibility_state"],"UNKNOWN")
+        self.assertEqual(result["records"][0]["posting_status"],"UNKNOWN")
+        self.assertEqual(result["minimum_fetch_interval_seconds"],3600)
+        self.assertEqual(result["attribution"],"Jobs by Euro Remote Talent")
+        self.assertFalse(result["coverage_verified"])
+        self.assertIsNone(adapter.euro_remote_talent_page(feed({**row,"posted_at":None}))["records"][0]["publication_at"])
+        for bad in [feed({**row,"url":"https://evil.example/remote-jobs/a"}),feed({**row,"url":row["url"]+"?token=x"}),feed(row,{**row,"title":"conflict"}),{**feed(row),"count":2}]:
+            with self.assertRaises(ValueError):adapter.euro_remote_talent_page(bad)
+        self.assertFalse(adapter.euro_remote_talent_page(feed())["coverage_verified"])
+
+    def test_three_new_public_reference_contracts(self):
+        import dq01_wp6_adapters as adapter
+        for provider,href,expected in [
+            ("Etengo","/it-projektsuche/104143/","https://www.etengo.de/it-projektsuche/104143/"),
+            ("KeyMan","/en/data-it/senior-nordic-project-manager-hr-erp-workforce-management-wfm-16869/","https://www.keyman.se/en/data-it/senior-nordic-project-manager-hr-erp-workforce-management-wfm-16869/"),
+            ("Witted","/projects/flutter-app-developer-6b9304ad","https://witted.com/projects/flutter-app-developer-6b9304ad")]:
+            with self.subTest(provider=provider):
+                self.assertEqual(adapter.wp6_reference_batch_links(provider,'<a href="'+href+'">Reference</a>')["detail_urls"],[expected])
+                with self.assertRaises(ValueError):adapter.wp6_reference_batch_links(provider,'<a href="https://evil.example'+href+'">Reference</a>')
+
+    def test_inventory_all_70_and_original_37_alternative_dispositions(self):
+        import json
+        from pathlib import Path
+        m=json.loads((Path(__file__).resolve().parents[1]/"data"/"dq01-wp6-candidates.json").read_text(encoding="utf-8"))
+        self.assertEqual({x["id"] for x in m["candidates"]},set(range(1,71)))
+        self.assertEqual(len(m["candidates"]),70)
+        reviewed=[x for x in m["candidates"] if "alternative_review" in x]
+        self.assertEqual(len(reviewed),37)
+        self.assertEqual(sum(bool(x.get("adapter")) for x in m["candidates"]),41)
+        for x in m["candidates"]:
+            with self.subTest(source=x["name"]):
+                self.assertFalse(x["enabled"])
+                self.assertFalse(x["operational_readiness"]["activation_authorized"])
+                self.assertFalse(x["operational_readiness"]["live_verified"])
+                self.assertEqual(x["validation_plan"]["state"],"NOT_READY")
+                self.assertTrue(x.get("adapter") or x.get("alternative_review"))
+
+
+
+class WP6DispatcherTests(unittest.TestCase):
+    def test_denies_before_transport(self):
+        import dq01_wp6_dispatch as dispatch
+        factory = Mock()
+        grant = {"source_id":24,"provider":"Mund Consulting","method":"PUBLIC_HTML",
+                 "status":"APPROVED","evidence":"synthetic fixture only"}
+        for overrides in ({"environment":"prod"},{"owner_scope":"SHARED"},
+                          {"permission_review":{}},{"permission_review":{**grant,"method":"BROWSER"}}):
+            args = dict(environment="dev",owner_scope="PRIVATE_OWNER_ONLY",
+                        permission_review=grant,client_factory=factory)
+            args.update(overrides)
+            with self.assertRaises(PermissionError):
+                dispatch.dispatch_private_candidate(24,**args)
+        with self.assertRaises(ValueError):
+            dispatch.dispatch_private_candidate(5,environment="dev",owner_scope="PRIVATE_OWNER_ONLY",
+                                                permission_review=grant,client_factory=factory)
+        factory.assert_not_called()
+
+    def test_html_dispatch_preserves_unknown_and_failure_evidence(self):
+        import dq01_wp6_dispatch as dispatch
+        grant = {"source_id":24,"provider":"Mund Consulting","method":"PUBLIC_HTML",
+                 "status":"APPROVED","evidence":"synthetic fixture only"}
+        with patch.object(dispatch,"collect_public_candidate",return_value={
+                "storage":"EPHEMERAL_OWNER_ONLY","records":[{"id":"mund:1","job_title":"PM",
+                "source_url":"https://mund-consulting.de/projekt/1","date_posted":"2026-12-15"}],
+                "failure_counts":{"DETAIL_FETCH_ERROR":1}}) as collect:
+            batch = dispatch.dispatch_private_candidate(24,environment="dev",
+                owner_scope="PRIVATE_OWNER_ONLY",permission_review=grant)
+        collect.assert_called_once()
+        self.assertEqual(batch["source_id"],24)
+        self.assertEqual(batch["storage"],"PRIVATE_OWNER_ONLY")
+        self.assertEqual(batch["records"][0]["posting_status"],"UNKNOWN")
+        self.assertIsNone(batch["records"][0]["publication_at"])
+        self.assertEqual(batch["failure_counts"],{"DETAIL_FETCH_ERROR":1})
+        self.assertFalse(batch["coverage_verified"])
+
+    def test_api_dispatch_exact_route_and_scope(self):
+        import dq01_wp6_dispatch as dispatch
+        grant = {"source_id":12,"provider":"Jobgether","method":"PUBLIC_API",
+                 "status":"APPROVED","evidence":"synthetic fixture only"}
+        expected = {"source_id":12,"storage":"PRIVATE_OWNER_ONLY","records":[]}
+        with patch.object(dispatch,"collect_jobgether_private_candidate",return_value=expected) as collect:
+            self.assertEqual(dispatch.dispatch_private_candidate(12,environment="dev",
+                owner_scope="PRIVATE_OWNER_ONLY",permission_review=grant,
+                keyword="project manager",location="europe"),expected)
+        collect.assert_called_once_with("project manager","europe",owner_scope="PRIVATE_OWNER_ONLY",
+                                        permission_review=grant,client_factory=None)
+
+class WP6PublicationContractTests(unittest.TestCase):
+    def test_explicit_utc_normalization(self):
+        from dq01_wp6_adapters import explicit_utc_publication
+        self.assertEqual(explicit_utc_publication("2026-12-14T09:00:00+02:00"),"2026-12-14T07:00:00.000Z")
+        self.assertEqual(explicit_utc_publication("2026-12-14T07:00:00Z"),"2026-12-14T07:00:00.000Z")
+        for value in (None,"2026-12-14","2026-12-14T07:00:00","2026-02-30T07:00:00Z","bad"):
+            self.assertIsNone(explicit_utc_publication(value))
+
+class WP6AdditionalReferenceTests(unittest.TestCase):
+    def test_two_exact_reference_routes_and_no_external_link(self):
+        from dq01_wp6_adapters import wp6_reference_batch_links
+        for provider,href,host in (
+            ("Freelancermap","/project/synthetic-project-manager","https://www.freelancermap.com"),
+            ("Work Across","/projects/synthetic-project-manager-123456789a","https://workacross.co")):
+            with self.subTest(provider=provider):
+                result=wp6_reference_batch_links(provider,f'<a href="{href}">Fixture</a><a href="{href}">Duplicate</a>')
+                self.assertEqual(result["detail_urls"],[host+href])
+                self.assertFalse(result["coverage_verified"])
+                for bad in ("https://evil.example"+href,href+"?token=x",href+"#fragment"):
+                    with self.assertRaises(ValueError):
+                        wp6_reference_batch_links(provider,f'<a href="{bad}">Bad</a>')
+
+class WP6RemainingSourceContractTests(unittest.TestCase):
+    def test_beelance_reference_encoded_slug_and_host_boundary(self):
+        from dq01_wp6_adapters import wp6_reference_batch_links
+        path="/missions/it-project-manager-waterfall%2C-hybrid-and-agile-2-nv-bridgestone-europe-nv-sa"
+        out=wp6_reference_batch_links("Beelance", f'<a href="{path}">Fixture</a><a href="{path}">Duplicate</a>')
+        self.assertEqual(out["detail_urls"],["https://beelance.io"+path])
+        self.assertFalse(out["coverage_verified"])
+        for bad in ("/missions/foo%2fbar",path+"?id=1","https://evil.example"+path,"/register"):
+            with self.assertRaises(ValueError):
+                wp6_reference_batch_links("Beelance",f'<a href="{bad}">Denied</a>')
+
+    def test_brainville_documented_export_is_offline_only(self):
+        from dq01_wp6_adapters import brainville_export_fixture
+        row={"id":123,"title":"Project Manager","url":"https://www.brainville.com/Market/RequisitionSearchResult/Details/123",
+             "created":"2026-12-16T08:00:00","publicationEndDate":"2027-01-01","allowRemote":"Yes",
+             "acceptSubcontractors":True,"accountEmail":"synthetic@example.invalid","text":"not retained"}
+        result=brainville_export_fixture({"results":[row,row]})
+        self.assertEqual(result["storage"],"OFFLINE_FIXTURE_ONLY")
+        self.assertFalse(result["coverage_verified"])
+        self.assertEqual(len(result["records"]),1)
+        record=result["records"][0]
+        self.assertIsNone(record["publication_at"])
+        self.assertEqual(record["posting_status"],"UNKNOWN")
+        self.assertEqual(record["eligibility_state"],"UNKNOWN")
+        self.assertNotIn("accountEmail",record)
+        self.assertNotIn("text",record)
+        for bad in ({**row,"id":True},{**row,"id":124},{**row,"url":"https://evil.example/Market/RequisitionSearchResult/Details/123"},{**row,"title":"bad\nname"}):
+            with self.assertRaises(ValueError):
+                brainville_export_fixture({"results":[bad]})
+        with self.assertRaises(ValueError):
+            brainville_export_fixture({"results":[row,{**row,"title":"conflict"}]})
+
+    def test_remaining_dispositions_have_explicit_gate_and_no_activation(self):
+        import json
+        from pathlib import Path
+        inventory=json.loads((Path(__file__).resolve().parents[1]/"data"/"dq01-wp6-candidates.json").read_text())
+        rows=[x for x in inventory["candidates"] if "remaining_route_gate" in x]
+        self.assertEqual(len(rows),27)
+        self.assertEqual(sum(not x.get("adapter") for x in rows),25)
+        for row in rows:
+            self.assertTrue(row["remaining_route_gate"]["next_evidence"])
+            self.assertFalse(row["enabled"])
+            self.assertFalse(row["operational_readiness"]["activation_authorized"])
+            self.assertFalse(row["operational_readiness"]["live_verified"])
+        brainville=next(x for x in rows if x["id"]==50)
+        self.assertEqual(brainville["permission"],"LICENSE_REQUIRED")
+        self.assertEqual(brainville["adapter"],"OFFLINE_LICENSED_EXPORT_FIXTURE")
+
+class WP6PrivateAlertContractTests(unittest.TestCase):
+    def test_all_seven_routes_have_exact_offline_entitlement(self):
+        from dq01_wp6_adapters import PRIVATE_ALERT_ROUTES, private_alert_fixture
+        for source_id, provider in PRIVATE_ALERT_ROUTES.items():
+            grant={"source_id":source_id,"provider":provider,"method":"OWNER_ALERT_FIXTURE",
+                   "status":"SYNTHETIC_ONLY","evidence":"synthetic fixture only",
+                   "detail_hosts":["careers.example.invalid"]}
+            row={"title":"Project Manager","source_url":"https://careers.example.invalid/jobs/pm",
+                 "alert_received_at":"2026-12-16T08:00:00Z"}
+            envelope={"source_id":source_id,"records":[row,row]}
+            args={"environment":"dev","owner_scope":"PRIVATE_OWNER_ONLY","permission_review":grant}
+            with self.subTest(source_id=source_id):
+                result=private_alert_fixture(source_id,envelope,**args)
+                self.assertEqual(result["storage"],"OFFLINE_FIXTURE_ONLY")
+                self.assertEqual(len(result["records"]),1)
+                self.assertFalse(result["coverage_verified"])
+                record=result["records"][0]
+                self.assertIsNone(record["publication_at"])
+                self.assertEqual(record["posting_status"],"UNKNOWN")
+                self.assertEqual(record["eligibility_state"],"UNKNOWN")
+                self.assertNotIn("alert_received_at",record)
+                for overrides in ({"environment":"prod"},{"owner_scope":"SHARED"},
+                                  {"permission_review":{**grant,"status":"APPROVED"}},
+                                  {"permission_review":{**grant,"source_id":999}}):
+                    with self.assertRaises(PermissionError):
+                        private_alert_fixture(source_id,envelope,**{**args,**overrides})
+                for bad in ("https://evil.example/jobs/pm","https://careers.example.invalid/unsubscribe",
+                            "https://careers.example.invalid/jobs/pm?token=secret",
+                            "https://careers.example.invalid/jobs%2fpm"):
+                    with self.assertRaises(ValueError):
+                        private_alert_fixture(source_id,{**envelope,"records":[{**row,"source_url":bad}]},**args)
+                with self.assertRaises(ValueError):
+                    private_alert_fixture(source_id,{**envelope,"records":[{**row,"sender_email":"private@example.invalid"}]},**args)
+                with self.assertRaises(ValueError):
+                    private_alert_fixture(source_id,{**envelope,"records":[row]*31},**args)
+
+if __name__ == "__main__":
+    unittest.main()

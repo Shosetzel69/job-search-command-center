@@ -15,3 +15,10 @@ export const PERSONAL_TABLES = Object.freeze([
   'profile_job_read_model',
   'profile_job_model_pointer',
 ]);
+
+export function privateSchemaLifecycleEnabled(env={}){
+ return env.APP_ENV==='dev'&&env.JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED==='true';
+}
+export function personalTablesForEnvironment(env={}){
+ return privateSchemaLifecycleEnabled(env)?Object.freeze([...PERSONAL_TABLES,'private_source_posting']):PERSONAL_TABLES;
+}

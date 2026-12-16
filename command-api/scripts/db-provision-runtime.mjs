@@ -1,7 +1,7 @@
 import { getMigrationPool, closeMigrationPool } from '../src/db/pool.js';
 import { databaseConfig, devTestSharedDbRoleAllowed } from '../src/db/config.js';
 
-import { PERSONAL_TABLES } from '../src/db/personal-table-registry.js';
+import { PERSONAL_TABLES,privateSchemaLifecycleEnabled } from '../src/db/personal-table-registry.js';
 
 const TABLES = Object.freeze([
   ...PERSONAL_TABLES,
@@ -36,12 +36,13 @@ function roleFromRuntimeUrl(env) {
 
 export async function provisionRuntimeRole(env = process.env, { db } = {}) {
   const runtimeRole = roleFromRuntimeUrl(env);
+  const activeTables=privateSchemaLifecycleEnabled(env)?[...TABLES,'private_source_posting']:TABLES;
   if (devTestSharedDbRoleAllowed(env)) {
     return {
       status:'skipped',
       mode:'dev_test_shared_role_exception',
       runtime_role:runtimeRole,
-      tables:TABLES.length,
+      tables:activeTables.length,
     };
   }
 
@@ -63,10 +64,10 @@ export async function provisionRuntimeRole(env = process.env, { db } = {}) {
   await migrationDb.query(`REVOKE ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public FROM ${roleIdent}`);
   await migrationDb.query(`GRANT USAGE ON SCHEMA public TO ${roleIdent}`);
 
-  const tables = TABLES.map(name => `public."${name}"`).join(', ');
+  const tables = activeTables.map(name => `public."${name}"`).join(', ');
   await migrationDb.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${tables} TO ${roleIdent}`);
 
-  return { status:'ok', mode:'strict', runtime_role:runtimeRole, tables:TABLES.length };
+  return { status:'ok', mode:'strict', runtime_role:runtimeRole, tables:activeTables.length };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

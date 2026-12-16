@@ -27,6 +27,8 @@ RUN python3 -m pip install --no-cache-dir --disable-pip-version-check -r require
 # engineering/control-plane directories. Preserve all provider connectors.
 COPY scripts/dev_installation.py \
     scripts/diagnostics.py \
+    scripts/dq01_wp6_adapters.py \
+    scripts/dq01_wp6_dispatch.py \
     scripts/finalize_source_registry.py \
     scripts/gcp_dev_run_supervisor.py \
     scripts/gcp_finalize_run.py \
@@ -74,9 +76,9 @@ COPY --from=optimized-evaluator /usr/local/bin/node /usr/local/bin/node
 COPY --from=optimized-evaluator /app/command-api/node_modules ./command-api/node_modules/
 COPY command-api/package.json ./command-api/package.json
 COPY command-api/src/ ./command-api/src/
-COPY command-api/scripts/db-evaluation-migrate-013.mjs command-api/scripts/refresh-optimized-nile.mjs ./command-api/scripts/
+COPY command-api/scripts/db-evaluation-migrate-013.mjs command-api/scripts/refresh-optimized-nile.mjs command-api/scripts/refresh-private-nile.mjs ./command-api/scripts/
 COPY shared/ ./shared/
-COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
+COPY data/sources.json data/source-categories.json data/nomenclatures.json data/dq01-wp6-candidates.json ./data/
 
 RUN python3 -m py_compile \
     scripts/geography_reference.py \

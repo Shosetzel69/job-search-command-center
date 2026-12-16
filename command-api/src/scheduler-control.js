@@ -3,6 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { evaluateSchedulerTick, schedulerActivationAllowed, SCHEDULER_AUDIENCE } from './scheduler-calendar.js';
 import { scheduledRefresh } from './admin-refresh.js';
 import { devPurgeActive } from './runtime-gcp.js';
+import {runPrivateRetention} from './private-retention.js';
 
 function devGcp(env) {
   return env.APP_ENV==='dev' && env.JSCC_RUNTIME_BACKEND==='gcp';
@@ -87,10 +88,12 @@ export async function executeSchedulerTick({claim,refresh,finish}) {
 }
 
 // Shared scheduler control; the only HTTP entry point is the scoped OIDC handler below.
-export async function runSchedulerTick(env=process.env,{now=new Date(),db}={}) {
+export async function runSchedulerTick(env=process.env,{now=new Date(),db,retention=runPrivateRetention}={}) {
   if(!devGcp(env)) return {outcome:'NO_OP',reason:'ENVIRONMENT_NOT_AUTHORIZED'};
   if(!schedulerActivationAllowed(env)) return {outcome:'NO_OP',reason:'ACTIVATION_BLOCKED'};
   const pool=db??getPool(env);
+  // Retention is independently gated and idempotent; never block shared dispatch.
+  try { await retention(env,{now,db:pool}); } catch { console.error(JSON.stringify({event:'private_retention',status:'FAILED'})); }
   return executeSchedulerTick({
     claim:()=>claimSlot(env,now,pool),
     refresh:onDispatchStart=>scheduledRefresh(env,{onDispatchStart}),

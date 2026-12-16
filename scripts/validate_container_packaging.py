@@ -13,6 +13,7 @@ ALLOWED_CANDIDATE_DATA = frozenset(
         "data/sources.json",
         "data/source-categories.json",
         "data/nomenclatures.json",
+        "data/dq01-wp6-candidates.json",
     }
 )
 

@@ -8,7 +8,7 @@ COPY frontend/index.html frontend/postcss.config.js frontend/tailwind.config.js 
 COPY frontend/src/ ./frontend/src/
 COPY frontend/public/ ./frontend/public/
 COPY shared/ ./shared/
-COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
+COPY data/sources.json data/source-categories.json data/nomenclatures.json data/dq01-wp6-candidates.json ./data/
 # Exact commit epoch may be supplied by a trusted source-packaging/build caller.
 ARG SOURCE_DATE_EPOCH
 RUN npm --prefix frontend run build
@@ -27,9 +27,10 @@ RUN cd command-api && npm install --omit=dev --ignore-scripts --no-audit --no-fu
 
 COPY command-api/src/ ./command-api/src/
 COPY command-api/migrations/ ./command-api/migrations/
+COPY command-api/migration-candidates/018_private_source_posting.sql ./command-api/migration-candidates/018_private_source_posting.sql
 COPY command-api/scripts/db-*.mjs ./command-api/scripts/
 COPY shared/ ./shared/
-COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
+COPY data/sources.json data/source-categories.json data/nomenclatures.json data/dq01-wp6-candidates.json ./data/
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist/
 
 RUN printf "export const BUILD_IDENTITY = Object.freeze({\\n  sourceSha: '%s',\\n  runtimeDataSha: '%s',\\n});\\n" "${GIT_SHA}" "${GIT_SHA}" > command-api/src/build-identity.generated.js

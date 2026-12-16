@@ -1,8 +1,8 @@
 // #589: read-only schema/migration metadata through the existing DEV diagnostic
 // transaction. No caller SQL, relation names, tenant IDs, data rows or credentials.
 import {createHash} from 'node:crypto';
-import {loadMigrations} from './migrations.js';
-import {PERSONAL_TABLES} from './personal-table-registry.js';
+import {loadMigrations,loadPrivate018Inventory} from './migrations.js';
+import {PERSONAL_TABLES,privateSchemaLifecycleEnabled} from './personal-table-registry.js';
 
 export const DEV_SCHEMA_TABLES=Object.freeze([...new Set([
  'schema_migrations','tenants','app_user','user_identity','email_password_credential','email_auth_challenge','email_auth_rate_limit','profile','user_session',
@@ -20,7 +20,8 @@ const boundedRows=(r,max)=>{
  return r.rows;
 };
 
-export async function collectDevSchemaInventory(tx,{readMigrations=loadMigrations}={}){
+export async function collectDevSchemaInventory(tx,{env={},readMigrations=privateSchemaLifecycleEnabled(env)?loadPrivate018Inventory:loadMigrations}={}){
+ const activeTables=privateSchemaLifecycleEnabled(env)?[...DEV_SCHEMA_TABLES,'private_source_posting'].sort():DEV_SCHEMA_TABLES;
  const expected=await readMigrations();
  require(Array.isArray(expected)&&expected.length>0&&expected.length<=128&&
   expected.every(x=>VERSION.test(x.version)&&SHA.test(x.checksum)&&
@@ -52,17 +53,17 @@ export async function collectDevSchemaInventory(tx,{readMigrations=loadMigration
             WHERE k.conrelid=c.oid ORDER BY k.conname LIMIT 129) AS constraints
      FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND c.relname::text=ANY($1::text[]) AND c.relkind IN ('r','p')
-    ORDER BY c.relname LIMIT 129`,[DEV_SCHEMA_TABLES]),128);
+    ORDER BY c.relname LIMIT 129`,[activeTables]),128);
  const tableMap=new Map();
  for(const row of rows){
-  require(DEV_SCHEMA_TABLES.includes(row.table_name)&&!tableMap.has(row.table_name),
+  require(activeTables.includes(row.table_name)&&!tableMap.has(row.table_name),
    'schema_table_metadata_invalid');
   for(const key of ['indexes','constraints'])require(Array.isArray(row[key])&&row[key].length<=128&&
     row[key].every(x=>typeof x==='string'&&NAME.test(x)),'schema_object_metadata_invalid');
   tableMap.set(row.table_name,{table:row.table_name,present:true,
    indexes:[...row.indexes].sort(),constraints:[...row.constraints].sort()});
  }
- const tables=DEV_SCHEMA_TABLES.map(name=>tableMap.get(name)||{table:name,present:false,indexes:[],constraints:[]});
+ const tables=activeTables.map(name=>tableMap.get(name)||{table:name,present:false,indexes:[],constraints:[]});
  const migration_state=migrations.every(x=>x.state==='MATCH')&&extra_versions.length===0?'MATCH':'DRIFT';
  const table_state=tables.every(x=>x.present)?'PRESENT':'MISSING';
  const schema={database:'jobsearch_dev',read_only:true,migration_state,table_state,

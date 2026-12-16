@@ -1,0 +1,2694 @@
+{
+  "version": 16,
+  "scope": "WP6 discovery only; not runtime registry",
+  "catalog_baseline": "f8a914aa5ab3b36dd3c83eee09c9479dc192f4e5",
+  "source_issue": 765,
+  "activation_authorized": false,
+  "candidates": [
+    {
+      "id": 1,
+      "name": "Freelancermap",
+      "catalog_match": "src-6351e67a",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "PERMISSION_PENDING",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://www.freelancermap.com/term-and-conditions.html",
+      "personal_review": {
+        "disposition": "PERSONAL_ALERT_CANDIDATE",
+        "evidence_status": "OFFICIAL_ALERT_DOCUMENTATION",
+        "route": "https://www.freelancermap.com/help.html"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PERSONAL_ALERT_OR_PUBLIC_ROUTE_REVIEW",
+        "evidence_url": "https://www.freelancermap.com/projects",
+        "assessment": "Official public project search and account-based alerts; automation rights and actual listing fixture still unverified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://www.freelancermap.com/project/senior-it-project-manager-non-erp-enterprise-applications-remote",
+        "scope": "INDEXED_DETAIL_PATH_ONLY",
+        "permission": "UNVERIFIED",
+        "original_employer_provenance": "UNVERIFIED",
+        "live_collection": "NOT_VERIFIED"
+      }
+    },
+    {
+      "id": 2,
+      "name": "emagine",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://portal.emagine.org/jobs",
+        "additional_evidence": "https://portal.emagine.org/jobs/178191/project-manager-junior-mid-senior",
+        "restriction": "Indexed numeric detail; expired marker observed on other postings; direct open unavailable. Terms/robots and real parser fixture pending. Synthetic reference test only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Malt",
+      "catalog_match": "src-b1f34459",
+      "discovery": "POLICY_EXCLUDED: preserve current exclusion, no activation.",
+      "permission": "POLICY_EXCLUDED",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://www.malt.com/",
+      "personal_review": {
+        "disposition": "POLICY_EXCLUDED",
+        "evidence_status": "PRIOR_POLICY_EVIDENCE",
+        "route": "https://www.malt.com/"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "POLICY_EXCLUDED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "POLICY_EXCLUDED",
+        "evidence_url": "https://help.malt.com/hc/en-150/articles/29534878703506-How-do-opportunities-work-for-freelancers",
+        "assessment": "Matching exists; retain exclusion, no collection.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "POLICY_EXCLUDED",
+        "next_evidence": "Explicit policy change required; no collection.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 4,
+      "name": "WorkRemotely.eu",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://workremotely.eu/how-it-works",
+        "additional_evidence": "https://workremotely.eu/how-it-works",
+        "restriction": "Official daily/weekly alerts with one email confirmation, no account; original employer apply link. Terms https://workremotely.eu/terms restrict substantial or repeated extraction, private API not public."
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "EMAIL_ALERT_NO_ACCOUNT",
+        "evidence_url": "https://workremotely.eu/how-it-works",
+        "assessment": "Official daily/weekly alerts with one email confirmation, no account; original employer apply link. Terms https://workremotely.eu/terms restrict substantial or repeated extraction, private API not public.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://workremotely.eu/how-it-works",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 5,
+      "name": "Euro Remote Talent",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "OFFICIAL_API_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://euroremotetalent.com/remote-jobs-api.json",
+        "additional_evidence": "https://www.euroremotetalent.com/remote-jobs-api",
+        "restriction": "Free documented JSON and RSS; source attribution and direct provider link required; at most one fetch/hour; no Google for Jobs. Direct API and RSS open unavailable; one direct JSON probe failed DNS before HTTP response. Employer provenance still pending.",
+        "freshness_constraint": "Official API docs state feed entry is delayed 24 hours after original job-board appearance; supplemental discovery only until a source meets last-24h freshness independently."
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "DELAYED_FEED_NOT_PRIMARY_LAST_24H_LIVE_RESPONSE_UNVERIFIED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_JSON_RSS_DOCUMENTED",
+        "evidence_url": "https://www.euroremotetalent.com/remote-jobs-api",
+        "assessment": "Free documented JSON and RSS; source attribution and direct provider link required; at most one fetch/hour; no Google for Jobs. Direct API and RSS open unavailable; one direct JSON probe failed DNS before HTTP response. Employer provenance still pending.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_DOCUMENTED_API_CANDIDATE",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 6,
+      "name": "InsideJobs",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_TERMS",
+        "route": "https://www.insidejobs.tech/terms",
+        "restriction": "Explicit scraping and bulk-export ban; identity matched to InsideJobs.tech"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PAID_EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://www.insidejobs.tech/terms",
+        "assessment": "Terms prohibit scraping/bulk export; €29/month current membership includes daily email and original links. No purchase.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 7,
+      "name": "Work Across",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://workacross.co/projects?location=REMOTE",
+        "additional_evidence": "https://www.workacross.co/about",
+        "restriction": "Original employer link, terms and robots pending"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_ORIGINAL_APPLY_ROUTE_REVIEW",
+        "evidence_url": "https://workacross.co/projects?location=REMOTE",
+        "assessment": "Public listings with direct-company or platform apply route; original links possible; automated collection terms/robots not established.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://workacross.co/projects/implementation-project-manager-healthcare-uk-singu-60bec83825",
+        "scope": "INDEXED_DETAIL_PATH_ONLY",
+        "permission": "UNVERIFIED",
+        "original_employer_provenance": "UNVERIFIED",
+        "live_collection": "NOT_VERIFIED"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Outvise",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.outvise.com/features/signup",
+        "restriction": "Public project inventory not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://www.outvise.com/features",
+        "assessment": "Vetted account/profile opportunities; no anonymous full inventory verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 9,
+      "name": "Consultport",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://consultport.com/for-consultants/",
+        "additional_evidence": "https://app.consultport.com/en/users/sign_up?role=consultant",
+        "restriction": "Registered profile required to pitch; anonymous listing not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://consultport.com/for-consultants/",
+        "assessment": "Consultant registration and matching; no public full inventory verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 10,
+      "name": "Riverflex",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PERSONAL_ALERT_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.riverflex.com/network",
+        "restriction": "Official email opportunity alerts; no account creation authorized"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_NETWORK_OR_EMAIL_ALERT",
+        "evidence_url": "https://www.riverflex.com/network",
+        "assessment": "Official network page offers roles and email opportunity alerts; no verified automated listing route.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://www.riverflex.com/network",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 11,
+      "name": "Uptalen",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.uptalen.com/freelancers",
+        "restriction": "Network membership; developer focus"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_OR_CONTACT_LOW_ROLE_FIT",
+        "evidence_url": "https://www.uptalen.com/freelancers",
+        "assessment": "Focus on senior freelance developers from Romania/Eastern Europe, application/profile matching; PM fit not established.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 12,
+      "name": "Jobgether",
+      "catalog_match": "src-c449712a",
+      "discovery": "EXISTING / POLICY_REVIEW: existing run authentication denial; Terms prohibit scraping https://jobgether.com/terms-of-use; official search API https://jobgether.com/developers describes edge rate limiting, cache and high-volume contact. API contract/aggregation permission pending; do not retry legacy endpoint or browser fallback.",
+      "permission": "SHARED_INGESTION_PENDING",
+      "method": "OFFICIAL_API",
+      "enabled": false,
+      "evidence_url": "https://jobgether.com/developers",
+      "adapter": "BOUNDED_OFFICIAL_API_CANDIDATE",
+      "personal_review": {
+        "disposition": "OFFICIAL_API_CANDIDATE",
+        "evidence_status": "OFFICIAL_API_DOC_SCHEMA_AND_FAIR_USE_VERIFIED",
+        "route": "https://jobgether.com/developers",
+        "restriction": "Official documentation supports unauthenticated GET /api/v1/jobs for user job searches, 25/page, reasonable volume and caching. Response contract documented; live probe inaccessible from research tool, robots and private retention policy pending. No legacy endpoint or browser bypass.",
+        "technical_blocker": "LIVE_API_RESPONSE_UNVERIFIED",
+        "validation_route": "Controlled DEV source validation, canonical src-c449712a; official bounded API response only, no legacy route, no publish or activate"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_API_RESPONSE_UNVERIFIED"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Freelance.de",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelance.de/IT-Projekte",
+        "restriction": "Official legal notice requires prior written consent to reproduce information/data; retain for manual use until explicit collection permission. Public posting title visible, employer restricted to EXPERT members.",
+        "terms_evidence": "https://www.freelance.de/impressum.html",
+        "additional_evidence": "https://www.freelance.de/projekte/projekt-1282859-IT-manager-m-w-d"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PAID_SAVED_SEARCH_OR_MANUAL",
+        "evidence_url": "https://www.freelance.de/pages/freelance-projekte-e-1.html",
+        "assessment": "Starter advertised €8/month with search agents and twice-daily notifications; restriction on copying remains; no purchase.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 14,
+      "name": "GULP",
+      "catalog_match": null,
+      "discovery": "IDENTITY_CONFIRMED: Randstad Professional former GULP https://www.gulp.de/freelancing/projekte ; access/route/permission pending.",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.gulp.de/job-projektboerse",
+        "additional_evidence": "https://www.gulp.de/freelancing/projekte",
+        "restriction": "General terms §4(1)(d),(g) restrict access outside supplied interfaces and reproduction unless authorized by applicable agreement or law. Conservative policy: manual directory/official alerts until explicit approved collection route.",
+        "technical_blocker": "PERMISSION_REVIEW_REQUIRED",
+        "terms_evidence": "https://www.gulp.de/agb/allgemeine-geschaeftsbedingungen"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "PERMISSION_REVIEW_REQUIRED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_OR_PROFILE_MATCHING",
+        "evidence_url": "https://www.gulp.de/freelancing/projekte/externe-projekte",
+        "assessment": "Official project search and profile matching; prior terms restriction remains, do not automate outside supplied interfaces.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 15,
+      "name": "Hays Germany",
+      "catalog_match": null,
+      "discovery": "RELATED_BRAND: Hays Romania src-6d75d5ec is existing distinct geography; do not equate or add before exact German URL/route confirmation.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.hays.de/jobsuche/stellenangebote-jobs",
+        "additional_evidence": "https://www.hays.de/jobsuche/stellenangebote-jobs-detail?description=project-manager-fuer-digitale-kampagnenprojekte-berlin&prospectNr=903056%2F1",
+        "restriction": "Query detail with exact prospect number; distinct from Hays Romania. Terms/robots and real parser fixture pending. Synthetic reference test only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 16,
+      "name": "SOLCOM",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.solcom.de/fuer-freelancer/projektliste",
+        "additional_evidence": "https://www.solcom.de/de/projektportal/projektangebote/senior-systemadministrator-windows-server-m-w-d-106865",
+        "restriction": "Official listing and indexed individual modern route; legacy GULP URLs not collected. Project dates are not publication dates. Terms/robots pending, synthetic fixtures only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Etengo",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://www.etengo.de/it-projektsuche",
+        "terms_evidence": "https://www.etengo.de/datenschutz/",
+        "additional_evidence": "https://www.etengo.de/it-projektsuche/104143/",
+        "restriction": "Official indexed detail has numeric identity, explicit publication date and onsite attendance. Terms/robots pending, not eligible by remote assumption."
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_FIXTURE_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_HTML_REFERENCE_REVIEW",
+        "evidence_url": "https://www.etengo.de/it-projektsuche/104143/",
+        "assessment": "Official indexed detail has numeric identity, explicit publication date and onsite attendance. Terms/robots pending, not eligible by remote assumption.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Westhouse",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.westhouse-group.com/en/find-projects-jobs/",
+        "additional_evidence": "https://www.westhouse-group.com/en/joblisting/cutover-project-manager-agile-m-w-d-hamburg-max-50-remote/",
+        "restriction": "Official list and joblisting route; remote percentage is not applicant eligibility. Terms/robots and current posting verification pending. Synthetic fixture."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Interlance",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.interlance.de/pages/jobs.php",
+        "restriction": "Numeric bn reference; no other query/action accepted. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.interlance.de/pages/jobs.php?bn=52867&bx="
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Projekt-Pool",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://projekt-pool.de/projekte/",
+        "restriction": "Public rendered list exposes Projekt Nr. and inline metadata; no verified direct posting URL or publication timestamp. Reference IDs only; no application action. Terms/robots pending.",
+        "additional_evidence": "https://projekt-pool.de/projekte/"
+      },
+      "adapter": "OFFLINE_INLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 21,
+      "name": "ProjectMatch",
+      "catalog_match": null,
+      "discovery": "AGGREGATOR_DEDUP_REQUIRED: official https://projectmatch.io/en identifies underlying boards (count varies by page); need origin IDs/links and reuse permission, not aggregate count as unique supply.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "PRELIMINARY_ONLY",
+        "route": "https://projectmatch.io/en"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "CONNECTOR_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PAID_PERSONAL_MATCH_API",
+        "evidence_url": "https://projectmatch.io/en",
+        "assessment": "14 sources, free account limited matches, seven-day no-account email trial after profile check, €49/month subscription includes API/MCP. No account, CV submission, subscription or permission to replicate underlying sources.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 22,
+      "name": "Uplink",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "GEOGRAPHY_INCOMPATIBLE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://uplink.tech/knowledge-base/en/freelancers/joining-uplink/",
+        "restriction": "Permanent residence in DE/AT/CH required"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "GEOGRAPHY_INCOMPATIBLE"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "GEOGRAPHY_INCOMPATIBLE",
+        "evidence_url": "https://uplink.tech/en/recruiters",
+        "assessment": "Provider states full-time freelancers must permanently reside in DACH; no suitable workaround.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "GEOGRAPHY_EXCLUDED",
+        "next_evidence": "Provider confirms Romanian residency accepted for eligible remote contract before review.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 23,
+      "name": "Nemensis",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://jobs.nemensis.de/en",
+        "additional_evidence": "https://jobs.nemensis.de/en/job/85652/20-remote-teilprojektleiter-elektrotechnik-m-w-d-energieinfrastruktur-energieanlagen",
+        "restriction": "Indexed public numeric detail. Excludes /apply route; direct open unavailable. Terms/robots pending, synthetic fixture only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Mund Consulting",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://mund-consulting.de/projekte/",
+        "restriction": "Public assignments; q parameter observed, terms/robots pending",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED",
+        "additional_evidence": "https://mund-consulting.de/projekt/1304/"
+      },
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 25,
+      "name": "Megapart",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.megapart.de/jobs",
+        "restriction": "Official page exposes unresolved job.id/jobTitle template. Probe rejects unrendered shell and recognizes only candidate inline IDs. No actual rendered rows, job identity or rights verified; robots inaccessible. Manual directory retained.",
+        "additional_evidence": "https://www.megapart.de/jobs",
+        "technical_blocker": "RENDERED_CONTRACT_UNVERIFIED",
+        "terms_evidence": "https://www.megapart.de/impressum"
+      },
+      "adapter": "OFFLINE_RENDERED_REFERENCE_PROBE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RENDERED_CONTRACT_UNVERIFIED"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 26,
+      "name": "Free-Work",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://www.free-work.com/fr/terms",
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_TERMS_SECTION_7",
+        "route": "https://www.free-work.com/fr/terms"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://www.free-work.com/en-gb/tech-it",
+        "assessment": "Official daily alerts for past 24 hours; registration/profile route. Prior reuse restriction remains.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://www.free-work.com/en-gb/tech-it",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 27,
+      "name": "LeHibou",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.lehibou.com/recherche/annonces",
+        "additional_evidence": "https://www.lehibou.com/conditions-generales-utilisation",
+        "restriction": "Terms reserve access to registered users and restrict reuse; no automatic ingestion"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_PUBLIC_LIST_OR_PERMISSION",
+        "evidence_url": "https://www.lehibou.com/recherche/annonces",
+        "assessment": "Public mission index visible; existing reuse restriction remains. No official alert contract confirmed.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 28,
+      "name": "Mindquest",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://mindquest.io/en/finance-it-freelancer-jobs?employmentType=Contract",
+        "restriction": "Terms prohibit copying/reproduction of platform content; retain manual directory and authorized personal alerts only. No automated extraction without permission.",
+        "terms_evidence": "https://mindquest.io/fr/terms-and-conditions-of-use",
+        "additional_evidence": "https://mindquest.io/en/finance-it-freelancer-jobs/94524/comptable-hf-75"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://mindquest.io/en/finance-it-freelancer-jobs",
+        "assessment": "Official filtered alert control visible; account requirements and alert reuse terms unverified. Existing copying restriction remains.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://mindquest.io/en/finance-it-freelancer-jobs",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 29,
+      "name": "Freelance Informatique",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelance-informatique.fr/offres-freelance",
+        "restriction": "Official list and mission detail identity pattern; exclude occupation/category links. Terms/robots and current posting verification pending. Synthetic fixture.",
+        "additional_evidence": "https://www.freelance-informatique.fr/mission-chef-de-projet-it-260825D002"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Silkhom",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.silkhom.com/nos-offres-demploi/",
+        "restriction": "Public historical detail opened; reference SK-26-002055 and date displayed, no current opening asserted. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.silkhom.com/annonce/chef-de-projet-applicatif-gpao-2/"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Insitoo Freelances",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://insitoo.com/en/mission-freelance/",
+        "restriction": "Public listing/detail evidence; example marked Poste pourvu; exclude closed positions. Terms/robots pending, synthetic fixtures only.",
+        "additional_evidence": "https://insitoo.com/mission-freelance/project-manager/",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
+      },
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 32,
+      "name": "Comet",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://app.comet.co/",
+        "restriction": "Profile matching and qualification, anonymous assignment list not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://www.comet.co/faq-article/hors-scope-pourquoi-mon-profil-ne-correspond-pas-aux-criteres-comet",
+        "assessment": "Qualification by profile; anonymous assignment inventory not verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 33,
+      "name": "Cherry Pick",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://app.cherry-pick.io/",
+        "restriction": "Profile platform; third-party Free-Work route restricted; no anonymous contract inventory confirmed"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://app.cherry-pick.io/",
+        "assessment": "Official freelancer entry and matching, no anonymous complete listing verified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 34,
+      "name": "FreelanceRepublik",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelancerepublik.com/freelance",
+        "restriction": "Public historical detail opened; visible 8-hex URL suffix corresponds to end of full mission UUID. Use URL suffix only for reference dedup, full UUID required for ingestion. Profile matching remains separate. Terms/robots pending, synthetic fixture only.",
+        "additional_evidence": "https://www.freelancerepublik.com/missions/chef-de-projet-technique-technico-fonctionnel-7a293316"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 35,
+      "name": "LittleBig Connection",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.littlebigconnection.com/en/rfp",
+        "restriction": "Public UUID project brief indexed; direct open unavailable; category and apply links excluded. Terms/robots pending, synthetic fixture only.",
+        "additional_evidence": "https://www.littlebigconnection.com/v2/project-brief/project-manager-for-network-focused-industrial-deployment/f61aa077-b286-4aa5-890e-d899b75ea849"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 36,
+      "name": "Freelance.com",
+      "catalog_match": null,
+      "discovery": "DISTINCT_NAME_CHECK: do not conflate with Freelancer.com src-198c2c6d; identity/domain/permission pending.",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://plateforme.freelance.com/freelances",
+        "restriction": "Platform matching/profile; public contract listing not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_MATCHING",
+        "evidence_url": "https://plateforme.freelance.com/en/freelances",
+        "assessment": "Profile and talent sourcing route, no verified public assignment export.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 37,
+      "name": "Freeling",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freeling.fr/missions",
+        "restriction": "Off-market source; original provenance/dedup review required; no copied job descriptions. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.freeling.fr/missions-marche/cmxg1jnzc008o4r94bs8g9zh1"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 38,
+      "name": "Wisefreelance",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://wisefreelance.com/",
+        "restriction": "Public numeric mission reference indexed; direct open unavailable; original provenance pending. Terms/robots pending, synthetic fixture only.",
+        "additional_evidence": "https://wisefreelance.com/missions/chef-de-projet-si-expert-power-bi-moteur-de-calcul-rwa-banqu-931"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 39,
+      "name": "ProUnity",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.pro-unity.com/freelance-missions/",
+        "restriction": "Official public mission listing and UUID detail route; locale duplicates require posting-ID dedup before detail collection; terms/robots and current posting evidence pending. Synthetic fixture, no live collection.",
+        "additional_evidence": "https://www.pro-unity.com/job/5d02e6b3-3ae1-4fb3-8e35-3e4b69c318ef/"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 40,
+      "name": "Connecting Expertise",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.connecting-expertise.com/freelancers",
+        "restriction": "Registered marketplace and supplier API; anonymous listings not established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_OR_SUPPLIER_API",
+        "evidence_url": "https://www.connecting-expertise.com/freelancers",
+        "assessment": "Free registration for freelancer applications; CE API described for suppliers. Personal listing export entitlement unverified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 41,
+      "name": "BrainBridge",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_ROUTE_VERIFIED_TERMS_ROBOTS_PENDING",
+        "route": "https://www.brainbridge-itstaffing.be/jobs/",
+        "additional_evidence": "https://www.brainbridge-itstaffing.be/job/14404-it-project-manager/",
+        "restriction": "Official list and indexed detail route; direct detail open unsuccessful. Contract start/end not publication dates; no applicant geography inferred. Terms/robots pending, synthetic fixtures only."
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 42,
+      "name": "Beelance",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://beelance.io/search",
+        "restriction": "Public index exists; observed examples dated 2022–2023. No current opening or stable individual detail URL established. Recheck freshness/terms before adapter."
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "PERMISSION_AND_LAST_24H_FRESHNESS_UNVERIFIED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_LIST_STALE_REVIEW",
+        "evidence_url": "https://beelance.io/search",
+        "assessment": "Public index exists; observed examples dated 2022–2023. No current opening or stable individual detail URL established. Recheck freshness/terms before adapter.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "PUBLIC_REFERENCE_OFFLINE",
+        "next_evidence": "Stable official detail paths observed; permission, current vacancy, publication and applicant geography remain unverified. Account alert alternative exists.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://beelance.io/missions/it-project-manager-2-finaxys",
+        "additional_evidence": "https://beelance.io/missions/it-project-manager-waterfall%2C-hybrid-and-agile-2-nv-bridgestone-europe-nv-sa",
+        "scope": "INDEXED_DETAIL_PATH_ONLY",
+        "permission": "UNVERIFIED",
+        "live_collection": "NOT_VERIFIED"
+      }
+    },
+    {
+      "id": 43,
+      "name": "Staff-IT",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://staffit.be/jobs",
+        "additional_evidence": "https://staffit.be/faq",
+        "restriction": "Public title and detail URL; rates member-only; terms/robots pending; offline fixture candidate; official FAQ excludes fully remote cross-border assignments; retain for Brussels near-site, never assume EU-remote.",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
+      },
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 44,
+      "name": "Striive",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://striive.com/nl/freelance/opdrachten/",
+        "restriction": "Exact UUID query; freelance eligibility not inferred from listing. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://striive.com/nl/opdrachten?id=e0e9390c-4d43-4da2-a915-3452219d3f15"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 45,
+      "name": "Freelance.nl",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.freelance.nl/opdrachten",
+        "restriction": "Public numeric detail; account-only features excluded. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.freelance.nl/opdracht/1195299-projectmanager-crm-erp"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 46,
+      "name": "Funle",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://funle.nl/opdrachten",
+        "additional_evidence": "https://funle.nl/voorwaarden",
+        "restriction": "Explicit prohibition on automated extraction"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "WEEKLY_EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://funle.nl/hoe-werkt-het",
+        "assessment": "Weekly free search-profile email; verification and password required, faster alerts paid. Scraping restriction retained.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://funle.nl/hoe-werkt-het",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 47,
+      "name": "Freelapp",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://freelapp.nl/",
+        "additional_evidence": "https://freelapp.nl/voorwaarden",
+        "restriction": "Terms prohibit automated extraction and own-service reuse"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_OR_ORIGINAL_SOURCE_REVIEW",
+        "evidence_url": "https://freelapp.nl/",
+        "assessment": "Aggregator advertises 80 sources; no authorized reusable API or verified alert contract established. Prior extraction restriction retained.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 48,
+      "name": "Editx",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "RESTRICTED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "RESTRICTED",
+        "evidence_status": "OFFICIAL_TERMS",
+        "route": "https://editx.eu/en/terms-of-use",
+        "restriction": "Explicit scraping restriction; public lists do not override it"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RESTRICTED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "EMAIL_ALERT_OR_MANUAL",
+        "evidence_url": "https://editx.eu/en/privacy-policy/",
+        "assessment": "Official job alert by email, unsubscribe available; automated extraction restriction retained. Account requirement unverified.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://editx.eu/en/terms-of-use",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 49,
+      "name": "Ework/Verama",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://app.verama.com/en/job-requests",
+        "restriction": "JS required on direct listing; rendered-link parser only. No account data, no bypass, permission review pending.",
+        "additional_evidence": "https://app.verama.com/job-requests/86790",
+        "terms_evidence": "https://app.verama.com/en/legal-information"
+      },
+      "adapter": "OFFLINE_RENDERED_LINK_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 50,
+      "name": "Brainville",
+      "catalog_match": null,
+      "discovery": "LICENSE_REQUIRED: https://developer.brainville.com/assignment-export/overview/ and https://developer.brainville.com/api/v2/market/ ; license holder restriction; no paid integration.",
+      "permission": "LICENSE_REQUIRED",
+      "method": null,
+      "enabled": false,
+      "evidence_url": "https://developer.brainville.com/assignment-export/overview/",
+      "personal_review": {
+        "disposition": "LICENSE_REQUIRED",
+        "evidence_status": "PRIOR_POLICY_EVIDENCE",
+        "route": "https://developer.brainville.com/assignment-export/overview/"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LICENSE_REQUIRED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "LICENSED_ASSIGNMENT_EXPORT",
+        "evidence_url": "https://developer.brainville.com/assignment-export/introduction/",
+        "assessment": "Official push/pull Assignment Export, license and activation required; price/entitlement not confirmed, no purchase.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_LICENSED_EXPORT_FIXTURE",
+      "reference_review": {
+        "reviewed_on": "2026-12-16",
+        "evidence_url": "https://developer.brainville.com/assignment-export/data-format/",
+        "additional_evidence": "https://developer.brainville.com/assignment-export/export-example/",
+        "scope": "DOCUMENTED_JSON_FIXTURE_ONLY",
+        "permission": "LICENSE_REQUIRED",
+        "live_collection": "NOT_VERIFIED"
+      }
+    },
+    {
+      "id": 51,
+      "name": "Right People Group",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://rightpeoplegroup.com/open-assignments",
+        "restriction": "Public assignments; exact child link shape observed; terms/robots pending",
+        "runtime_gate": "OWNER_SCOPE_AND_PER_PROVIDER_REVIEW_REQUIRED"
+      },
+      "adapter": "BOUNDED_PUBLIC_COLLECTOR_CANDIDATE",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 52,
+      "name": "7N",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ROUTE_UNAVAILABLE",
+        "evidence_status": "ROUTE_CHECK_UNSUCCESSFUL",
+        "route": "https://jobs.7n.com/",
+        "restriction": "Official careers link returns 404; consultant network exists; no anonymous assignment route established"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ROUTE_UNAVAILABLE"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "CONSULTANT_MATCHING_ROUTE_REVIEW",
+        "evidence_url": "https://www.7n.com/",
+        "assessment": "Official consultant network, anonymous open assignment inventory remains unverified; previous jobs subdomain unavailable.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ACCOUNT_MATCHING",
+        "next_evidence": "Confirmed applicant entitlement, permitted export or notification contract and sample; no login automation or account creation.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 53,
+      "name": "KeyMan",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://www.keyman.se/en/current-assignments/",
+        "restriction": "Public current assignment list; official individual detail has reference ID; application requires registered partner. Terms/robots pending.",
+        "additional_evidence": "https://www.keyman.se/en/data-it/senior-nordic-project-manager-hr-erp-workforce-management-wfm-16869/"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_FIXTURE_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_HTML_REFERENCE_REVIEW",
+        "evidence_url": "https://www.keyman.se/en/current-assignments/",
+        "assessment": "Public current assignment list; official individual detail has reference ID; application requires registered partner. Terms/robots pending.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 54,
+      "name": "Witted",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_DOCUMENTATION_OR_INDEXED_ROUTE",
+        "route": "https://witted.com/projects",
+        "restriction": "Official public list and detail pages; project geography must be verified, no automatic inference of Romania eligibility. Terms/robots pending.",
+        "additional_evidence": "https://witted.com/projects/flutter-app-developer-6b9304ad"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_FIXTURE_AND_PERMISSION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "PUBLIC_HTML_REFERENCE_REVIEW",
+        "evidence_url": "https://witted.com/projects",
+        "assessment": "Official public list and detail pages; project geography must be verified, no automatic inference of Romania eligibility. Terms/robots pending.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 55,
+      "name": "No Fluff Jobs",
+      "catalog_match": "src-418d4402",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://nofluffjobs.com/remote/pm",
+        "assessment": "Official remote PM index displays B2B. Existing registry connector revalidation needed; Poland locations not proof of RO eligibility.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-418d4402",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 20,
+          "valid": 0,
+          "incomplete": 20,
+          "invalid": 0,
+          "provider_request_attempts": 41,
+          "reason": "DETAIL_PARSE_UNVERIFIED",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        }
+      }
+    },
+    {
+      "id": 56,
+      "name": "Just Join IT",
+      "catalog_match": "src-08e07524",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://justjoin.it/job-offers/remote/pm",
+        "assessment": "Official remote PM index displays B2B. Existing connector revalidation needed; no fresh live parser run.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-08e07524",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 50,
+          "valid": 16,
+          "incomplete": 34,
+          "invalid": 0,
+          "provider_request_attempts": 35,
+          "reason": "DETAIL_FETCH_ERROR:1; DETAIL_TIME_BUDGET:33",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        }
+      }
+    },
+    {
+      "id": 57,
+      "name": "TITANS",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://join.titans.eu/en/project-manager-jobs",
+        "restriction": "Listing evidence confirms explicit Position filled/Successfully occupied markers. Individual detail not accessible to research tool; synthetic reference fixture, no proven vacancy or permission.",
+        "additional_evidence": "https://join.titans.eu/en/it-delivery-manager-crm-implementation-260806DCZ"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 58,
+      "name": "Bulldogjob",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://bulldogjob.com/companies/jobs",
+        "restriction": "Expired listings observed separately; explicit applicant eligibility and active status require detail verification. Search index evidence; direct detail open unsuccessful. Synthetic fixtures only.",
+        "additional_evidence": "https://bulldogjob.com/companies/jobs/259813-it-project-manager-flying-bisons",
+        "terms_evidence": "https://bulldogjob.com/terms/general"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 59,
+      "name": "The Protocol",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://theprotocol.it/praca",
+        "restriction": "UUID and offer route; B2B not evidence of cross-border eligibility. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://theprotocol.it/szczegoly/praca/kierownik-projektu---project-manager-k-m-warszawa%2Coferta%2C01000000-302a-ae26-ff37-08df195ac10b"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 60,
+      "name": "Inhire",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://inhire.io/job-offers",
+        "restriction": "Official indexed historical detail has numeric identity, explicit unavailable status and Poland-only remote scope. Reference parser only; direct detail open and actual list rendering unavailable, terms/robots pending.",
+        "additional_evidence": "https://inhire.io/praca/technical-project-manager-6-months-fixed-term-contract--remote-poland--job-arbeit-106424",
+        "technical_blocker": "RENDERED_LIST_AND_PERMISSION_UNVERIFIED"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "RENDERED_LIST_AND_PERMISSION_UNVERIFIED"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 61,
+      "name": "ITDS",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://itds.pl/it-jobs/",
+        "restriction": "Section 8 permits personal use within site functionality; automated collection not explicitly authorized. Exclude add-to-cart and application URLs. Search index evidence; direct detail open unsuccessful. Synthetic fixtures only.",
+        "additional_evidence": "https://itds.pl/it-jobs/senior-hybrid-cloud-infrastructure-project-manager/",
+        "terms_evidence": "https://itds.pl/terms-and-conditions/"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 62,
+      "name": "CoolPeople",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.cooljobs.eu/en/",
+        "restriction": "Official CoolJobs numeric detail, no applicant eligibility inference. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.cooljobs.eu/en/project-manager/44561"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 63,
+      "name": "JobServe",
+      "catalog_match": null,
+      "discovery": "RSS_CANDIDATE: official saved-search RSS alerts https://www.jobserve.com/ie/en/content/about/candidate-services.htm ; feed URL, access, scope and shared-ingestion rights pending.",
+      "permission": "EXPLICIT_REUSE_PERMISSION_REQUIRED",
+      "method": "RSS",
+      "enabled": false,
+      "evidence_url": "https://jobserve.com/us/en/content/about/terms-and-conditions.htm",
+      "adapter": "OFFLINE_CANDIDATE",
+      "personal_review": {
+        "disposition": "PERSONAL_RSS_CANDIDATE",
+        "evidence_status": "OFFICIAL_PERSONAL_USE_TERMS_AND_RSS_HELP",
+        "route": "https://www.jobserve.com/je/en/content/help/faqs/candidate.htm",
+        "terms_evidence": "https://www.jobserve.com/gb/en/content/about/terms-and-conditions.htm",
+        "restriction": "Owner's saved-search feed only; no shared corpus or redistribution"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 64,
+      "name": "TechnoJobs",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://technojobs.co.uk/contract-it-jobs",
+        "restriction": "UUID detail, UK restrictions must be evaluated explicitly. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://technojobs.co.uk/jobs/eda883ab-1ad7-45eb-80af-883f771d7a1e"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 65,
+      "name": "Contractor UK",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "PUBLIC_HTML_CANDIDATE",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.contractoruk.com/contract-jobs/in-remote?page=1",
+        "restriction": "Numeric detail; IR35 and UK remote not proof of Romania eligibility. Terms/robots and real parser fixture pending. Synthetic reference test only.",
+        "additional_evidence": "https://www.contractoruk.com/job/546349-project_manager"
+      },
+      "adapter": "OFFLINE_REFERENCE_ONLY",
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "LIVE_VALIDATION_AND_PERMISSION_PENDING"
+      },
+      "validation_plan": {
+        "fixture_gate": "ADAPTER_FIXTURE_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      }
+    },
+    {
+      "id": 66,
+      "name": "CWJobs",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ROUTE_UNAVAILABLE",
+        "evidence_status": "ROUTE_CHECK_UNSUCCESSFUL",
+        "route": "https://www.cwjobs.co.uk/jobs/contract",
+        "restriction": "Direct route not accessible in research tool; no verified permission or official reader API; UK-only remote not assumed EU"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ROUTE_UNAVAILABLE"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "MANUAL_OR_AUTHORIZED_ALERT_REVIEW",
+        "evidence_url": "https://www.cwjobs.co.uk/jobs/contract",
+        "assessment": "Prior public route inaccessible; official jobseeker alert/API contract not established in new research; recruiter registration is not a candidate solution.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "MANUAL_OR_PERMISSION",
+        "next_evidence": "Explicit provider permission plus stable listing/detail contract or authorized alert sample; no scraping fallback.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 67,
+      "name": "IT Jobs Watch",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "AGGREGATOR_DEDUP_REVIEW",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.itjobswatch.co.uk/search?j=1&q=Project+Manager&s=date",
+        "restriction": "Official contact offers API access requests; whether API includes listings, license and cost unverified. Syndicated listing provenance and robots unavailable. Keep manual directory; no browser collector until reviewed.",
+        "additional_evidence": "https://www.itjobswatch.co.uk/contact",
+        "technical_blocker": "API_SCOPE_AND_PROVENANCE_UNVERIFIED"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "API_SCOPE_AND_PROVENANCE_UNVERIFIED"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "LICENSE_OR_API_ENQUIRY",
+        "evidence_url": "https://www.itjobswatch.co.uk/contact",
+        "assessment": "Official API enquiry from previous review; scope, price, listing export and provenance remain unverified. RSS skill-trend pages are not proof of a job feed.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "LICENSE_OR_PAID_ENTITLEMENT",
+        "next_evidence": "Explicit license/paid entitlement and scope before real payload acquisition; no purchase or credential submission.",
+        "verified_live": false,
+        "activation_authorized": false
+      }
+    },
+    {
+      "id": 68,
+      "name": "Next Ventures",
+      "catalog_match": "src-5e2000e7",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://next-ventures.com/jobs/type/contract/",
+        "assessment": "Official contract list and indexed remote Europe project with travel. Existing connector revalidation needed; not a new source.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-5e2000e7",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 12,
+          "valid": 0,
+          "incomplete": 12,
+          "invalid": 0,
+          "provider_request_attempts": 1,
+          "reason": "UNTRUSTED_DETAIL_URL",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        },
+        "historical_retest": {
+          "run_id": 49659834643,
+          "job_id": 152956209424,
+          "source_sha": "bf9be50fdebe1a21a3b405644e4112d7063fc9bd",
+          "date": "2026-12-15",
+          "outcome": "failed",
+          "records": 0,
+          "error_code": "SCHEMA_ERROR",
+          "reason": "Next Ventures jobs page contained no extractable Ref listings"
+        }
+      }
+    },
+    {
+      "id": 69,
+      "name": "RED Global",
+      "catalog_match": "src-022e1882",
+      "discovery": "EXISTING / route and permission revalidation pending",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "EXISTING_REVALIDATE",
+        "evidence_status": "CATALOG_MATCH"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "HISTORICAL_PARTIAL_CURRENT_SHA_LIVE_REVALIDATION_PENDING"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "REVALIDATE_EXISTING_ROUTE",
+        "evidence_url": "https://redglobal.com/jobs",
+        "assessment": "Official listings and registered personalized alerts; existing connector revalidation needed.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "existing_connector_reconciliation": {
+        "catalog_id": "src-022e1882",
+        "registry_active": true,
+        "registry_approval": "approved",
+        "route": "public_board",
+        "implementation": "EXISTING_REUSE_NO_DUPLICATE",
+        "live_revalidation": "HISTORICAL_PARTIAL_EXACT_HEAD_PENDING",
+        "historical_validation": {
+          "run_id": 49658784233,
+          "job_id": 152951417404,
+          "source_sha": "e9820bdf730136ea45480a2e64d30402ff612c9b",
+          "date": "2026-12-15",
+          "outcome": "partial",
+          "records": 10,
+          "valid": 4,
+          "incomplete": 6,
+          "invalid": 0,
+          "provider_request_attempts": 9,
+          "reason": "DETAIL_REQUEST_CAP",
+          "publication": "none",
+          "scope_mode": "ENUMERATION_ONLY",
+          "eligible_yield_verified": false
+        }
+      }
+    },
+    {
+      "id": 70,
+      "name": "YunoJuno",
+      "catalog_match": null,
+      "discovery": "DISCOVERY_PENDING / identity, domain, permission and collection route unverified",
+      "permission": "UNVERIFIED",
+      "method": null,
+      "enabled": false,
+      "personal_review": {
+        "disposition": "ACCOUNT_FALLBACK",
+        "evidence_status": "OFFICIAL_PUBLIC_WEB_EVIDENCE_PARTIAL",
+        "route": "https://www.yunojuno.com/freelancers",
+        "additional_evidence": "https://help.yunojuno.com/en/articles/6193312-getting-started-as-a-contractor",
+        "restriction": "Personal profile; no anonymous listings verified"
+      },
+      "operational_readiness": {
+        "state": "NOT_READY",
+        "activation_authorized": false,
+        "live_verified": false,
+        "blocker": "ACCOUNT_FALLBACK"
+      },
+      "alternative_review": {
+        "reviewed_on": "2026-12-15",
+        "route_type": "ACCOUNT_APPROVED_NOTIFICATIONS",
+        "evidence_url": "https://help.yunojuno.com/en/articles/6777675-new-job-post-notifications",
+        "assessment": "Official notifications and Zapier example for approved contractors. No account or integration authorization.",
+        "live_collection": "NOT_VERIFIED",
+        "activation_authorized": false
+      },
+      "validation_plan": {
+        "fixture_gate": "ALTERNATIVE_DISPOSITION_REQUIRED",
+        "live_gate": "EXACT_PROVIDER_PERMISSION_AND_BOUNDED_RESPONSE_REQUIRED",
+        "runtime_gate": "PRIVATE_OR_EXISTING_ROUTE_ACCEPTANCE_REQUIRED",
+        "state": "NOT_READY"
+      },
+      "remaining_route_gate": {
+        "gate": "ALERT_ENTITLEMENT",
+        "next_evidence": "Owner-authorized subscription/account where required, actual redacted alert sample, permitted private processing and original employer link; no inbox access in this task.",
+        "verified_live": false,
+        "activation_authorized": false
+      },
+      "alert_contract": {
+        "stage": "OFFLINE_NORMALIZED_FIXTURE_ONLY",
+        "provider_documentation": "https://help.yunojuno.com/en/articles/6777675-new-job-post-notifications",
+        "fixture_contract": "private_alert_fixture",
+        "actual_message_format_verified": false,
+        "owner_entitlement_verified": false,
+        "private_processing_permission_verified": false,
+        "decoder_implemented": false,
+        "transport_implemented": false,
+        "live_verified": false,
+        "activation_authorized": false
+      }
+    }
+  ],
+  "use_policy": {
+    "purpose": "personal noncommercial job search for one owner only",
+    "storage": "private owner-scoped; no redistribution or shared multi-user corpus without separate permission",
+    "precedence": [
+      "official public API",
+      "public RSS",
+      "public HTML",
+      "permitted browser rendering",
+      "personal alerts as last resort"
+    ],
+    "limits": "minimal metadata and source links; bounded requests, honor cooldowns, no access-control circumvention",
+    "activation_authorized": false,
+    "approved": "2026-12-14",
+    "runtime_boundary": "Shared Retrieve writes canonical_jobs/source_postings globally. WP6 private-only sources must not enter that path; separate tenant storage/feed required before runtime activation.",
+    "alternative_review": "2026-12-15: all original 37 non-adapter dispositions reassessed; no account or subscription creation. No live-verified connector. API documentation is not actual HTTP acceptance."
+  }
+}

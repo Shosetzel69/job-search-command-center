@@ -358,6 +358,21 @@ def verify_dev_worker_ownership(env=None, storage=None):
         raise RuntimeError("DEV worker run ownership denied")
 
 
+def run_private_retrieve_hook(env=None, run=None):
+    """Reuse the already owned DEV worker; never change shared run accounting."""
+    import subprocess
+    env = os.environ if env is None else env
+    if (env.get("APP_ENV") != "dev" or env.get("RUN_TRIGGER") != "scheduled"
+            or env.get("JSCC_PRIVATE_ACQUISITION_ENABLED") != "true"
+            or env.get("JSCC_PRIVATE_SCHEMA_LIFECYCLE_ENABLED") != "true"):
+        return
+    try:
+        (run or subprocess.run)(["node", str(engine.ROOT / "command-api/scripts/refresh-private-nile.mjs")],
+            env=env, timeout=180, check=True, stdout=None, stderr=None)
+    except (OSError, subprocess.SubprocessError):
+        print("Private Retrieve hook failed; shared outcome unchanged", file=sys.stderr)
+
+
 def main() -> int:
     if "--validate-only" not in sys.argv:
         verify_dev_worker_ownership()
@@ -423,6 +438,9 @@ def main() -> int:
         validate_result()
     optimized.validate_state()
     validate_history()
+    if code == 0 and orchestration.nile_only_dev_retrieve():
+        verify_dev_worker_ownership()
+        run_private_retrieve_hook()
     return code
 
 

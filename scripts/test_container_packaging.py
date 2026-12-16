@@ -25,7 +25,7 @@ class ContainerPackagingGuardTests(unittest.TestCase):
 FROM python:3.12-slim
 WORKDIR /app
 COPY scripts/ ./scripts/
-COPY data/sources.json data/source-categories.json data/nomenclatures.json ./data/
+COPY data/sources.json data/source-categories.json data/nomenclatures.json data/dq01-wp6-candidates.json ./data/
 CMD ["python", "scripts/job_search_runner.py"]
 """
         validate_dockerfile_text(dockerfile)
@@ -70,6 +70,7 @@ CMD ["python", "scripts/job_search_runner.py"]
                     "data/sources.json",
                     "data/source-categories.json",
                     "data/nomenclatures.json",
+                    "data/dq01-wp6-candidates.json",
                 }
             ),
         )

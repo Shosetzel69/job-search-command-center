@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import portalInventory from '../../data/dq01-wp6-candidates.json';
+import { portalDirectoryRows } from './portal-directory.mjs';
 import {useText,LanguageContext} from './ui-language-context.jsx';
 import {runStatusKey,sourcePage,sourceCategoryLabel,roleFamilyLabel} from './ui-language.mjs';
 import { sourceCollectionMethod } from '../../shared/source-connectors.mjs';
@@ -473,11 +475,54 @@ function Categories({ categories, sources, token, notify, setCategories, setSour
   </div>;
 }
 
+function PortalDirectory({sources}) {
+  const {language}=React.useContext(LanguageContext);
+  const ro=language==='ro';
+  const [query,setQuery]=useState('');
+  const [filter,setFilter]=useState('all');
+  const labels={
+    PUBLIC_HTML_CANDIDATE:ro?'Web / browser - candidat':'Web / browser candidate',
+    OFFICIAL_API_CANDIDATE:ro?'API - candidat':'API candidate',
+    PERSONAL_RSS_CANDIDATE:ro?'RSS personal':'Personal RSS',
+    PERSONAL_ALERT_CANDIDATE:ro?'Alerte personale':'Personal alerts',
+    ACCOUNT_FALLBACK:ro?'Necesita cont':'Account required',
+    AGGREGATOR_DEDUP_REVIEW:ro?'Agregator - verificare':'Aggregator - review',
+    EXISTING_REVALIDATE:ro?'Registru existent':'Existing registry',
+    RESTRICTED:ro?'Colectare restrictionata':'Collection restricted',
+    POLICY_EXCLUDED:ro?'Exclus operational':'Operationally excluded',
+    LICENSE_REQUIRED:ro?'Licenta necesara':'License required',
+    GEOGRAPHY_INCOMPATIBLE:ro?'Geografie incompatibila':'Geography incompatible',
+    ROUTE_UNAVAILABLE:ro?'Ruta indisponibila':'Route unavailable',
+  };
+  const all=useMemo(()=>portalDirectoryRows(portalInventory,sources),[sources]);
+  const rows=useMemo(()=>portalDirectoryRows(portalInventory,sources,{query,filter}),[sources,query,filter]);
+  return <Panel title={ro?'Director portaluri WP6':'WP6 portal directory'} note={ro?'Catalog informativ. Vizibilitatea nu autorizeaza colectarea sau activarea.':'Reference directory. Visibility does not authorize collection or activation.'}>
+    <div className="flex flex-wrap items-center gap-2">
+      <input aria-label={ro?'Cauta portal':'Search portals'} value={query} onChange={e=>setQuery(e.target.value)} placeholder={ro?'Cauta portal':'Search portals'} className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"/>
+      <select aria-label={ro?'Tip portal':'Portal type'} value={filter} onChange={e=>setFilter(e.target.value)} className="max-w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="all">{ro?'Toate':'All'}</option>{[...new Set(all.map(x=>x.disposition))].sort().map(key=><option key={key} value={key}>{labels[key]||key}</option>)}</select>
+      <span className="text-xs text-slate-500">{rows.length} / {all.length}</span>
+    </div>
+    <div className="mt-3 divide-y divide-slate-100">{rows.map(row=><div key={row.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1"><div className="font-semibold text-slate-800">{row.name}</div>
+        <div className="text-xs text-slate-500">{row.note}</div>
+        <div className="text-xs text-slate-500">{ro?'WP6: colectare nevalidata':'WP6: collection not validated'} · {row.wp6Blocker.replaceAll('_',' ').toLowerCase()}</div>
+        {row.url&&<a href={row.url} target="_blank" rel="noopener noreferrer" className="break-all text-xs text-blue-700 underline">{row.url}</a>}
+      </div>
+      <Pill>{labels[row.disposition]||row.disposition}</Pill>
+      <Pill tone={row.registryActive?'blue':'slate'}>{row.registryActive?(ro?'Activ in registru':'Active in registry'):row.registryPresent?(ro?'Inactiv in registru':'Inactive in registry'):(ro?'Doar director':'Directory only')}</Pill>
+    </div>)}</div>
+  </Panel>;
+}
+
 function SourcesAdmin(props) {
   const t=useText();
   const [section,setSection] = useState('registry');
   const [quickFilter,setQuickFilter] = useState('total');
   const summary = adminSourceSummary(props.sources);
+  const {language}=React.useContext(LanguageContext);
+  const dev=String(props.environment||'').toLowerCase()==='dev';
+  const sourceTabs=SOURCE_SECTIONS.map(key => [key, t(({registry:'adminSources',approval:'sourceApprovalTab',categories:'sourceCategoriesTab'})[key])]);
+  if(dev)sourceTabs.push(['directory',language==='ro'?'Director portaluri':'Portal directory']);
   const counters = [
     ['total','Total',summary.total],
     ['active',t('adminActive'),summary.active],
@@ -492,7 +537,8 @@ function SourcesAdmin(props) {
   };
   return <div className="space-y-4">
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">{counters.map(([key,label,value]) => <button type="button" key={key} aria-pressed={quickFilter===key} onClick={()=>selectQuickFilter(key)} className={cx('min-h-20 rounded-xl border bg-white px-3 py-3 text-left shadow-sm transition',quickFilter===key?'border-blue-400 ring-2 ring-blue-50':'border-slate-200 hover:border-slate-300')}><div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</div><div className="mt-1 text-xl font-bold text-slate-900">{value}</div></button>)}</div>
-    <Tabs value={section} onChange={setSection} items={SOURCE_SECTIONS.map(key => [key, t(({registry:'adminSources',approval:'sourceApprovalTab',categories:'sourceCategoriesTab'})[key])])}/>
+    <Tabs value={section} onChange={setSection} items={sourceTabs}/>
+    {section === 'directory' && dev && <PortalDirectory sources={props.sources}/>}
     {section === 'registry' && <Registry {...props} quickFilter={quickFilter}/>} 
     {section === 'approval' && <Approval {...props}/>} 
     {section === 'categories' && <Categories {...props}/>} 
@@ -768,7 +814,7 @@ export default function AdminShell({
   const t=useText();
   const [section,setSection] = useState('overview');
   const governedSources = useMemo(() => sources.map(normalizeSource), [sources]);
-  const props = { sources:governedSources, setSources, categories:sourceCategories, setCategories:setSourceCategories, token, notify };
+  const props = { sources:governedSources, setSources, categories:sourceCategories, setCategories:setSourceCategories, token, notify, environment };
   return <div className="space-y-5">
     <Tabs value={section} onChange={setSection} items={ADMIN_SECTIONS.map(key => [key, t(({overview:'adminOverview',update:'adminUpdate',sources:'adminSources',nomenclatures:'adminNomenclatures',coverage:'adminCoverage',users:'adminUsers',logs:'adminLogs'})[key])])}/>
     {runStatus&&<div className="rb-admin-band"><span>{t('adminLastRun')}</span><Pill tone={runStatus.status==='completed'?'green':runStatus.status==='failed'?'red':runStatus.status==='completed_with_errors'?'amber':'blue'}>{t(runStatusKey(runStatus.status))}</Pill><span>{formatTime(runStatus.completed_at||runStatus.started_at)}</span></div>}

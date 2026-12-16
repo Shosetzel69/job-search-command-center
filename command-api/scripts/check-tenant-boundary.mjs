@@ -50,6 +50,8 @@ for (const path of files) {
   const source = await readFile(path, 'utf8');
 
   const personalHits = PERSONAL_TABLES.filter(table => sourceHasSqlReference(source, table));
+  // Staged WP6 schema has no general SQL access; lifecycle and repository only.
+  if(sourceHasSqlReference(source,'private_source_posting')&&!['db/tenant-gateway.js','private-source-posting.js'].includes(rel))fail(`${rel} references staged private posting outside its boundary`);
   if (personalHits.length && !PERSONAL_SQL_ALLOWED.has(rel)) {
     fail(`${rel} contains personal-table SQL outside the allowlist: ${personalHits.join(', ')}`);
   }
