@@ -1,0 +1,50 @@
+name: DEV G1 read-only probe
+on:
+  pull_request:
+    paths:
+      - scripts/gcp/remote_executor_dev_g1_probe.mjs
+      - .github/workflows/dev-g1-probe.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          node --check scripts/gcp/remote_executor_dev_g1_probe.mjs
+          node scripts/gcp/remote_executor_dev_g1_probe.mjs --describe
+  probe:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == 'Shosetzel69'
+    runs-on: ubuntu-24.04
+    environment: dev
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_WIF_PROVIDER: ${{ vars.JSCC_DEV_GCP_WIF_PROVIDER }}
+      GCP_WIF_SA: ${{ vars.JSCC_DEV_R2_DEPLOYER_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          test "$GCP_WIF_SA" = jscc-app-deployer-dev@jscc-dev.iam.gserviceaccount.com
+          test -n "$GCP_WIF_PROVIDER"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: jscc-dev
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_WIF_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
+      - name: Bounded hypothetical permissions only
+        env:
+          JSCC_G1_READONLY: "true"
+        run: |
+          set -euo pipefail
+          node scripts/gcp/remote_executor_dev_g1_probe.mjs | tee -a "$GITHUB_STEP_SUMMARY"
